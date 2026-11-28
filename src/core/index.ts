@@ -16,6 +16,7 @@ export { APP_EVENTS, DOCUMENT_KEYS, META_KEYS, META_KEY_NAMES, PREFIXES, RESERVE
 export type { AppDocument, AppEventName, AppTheme, DocumentScreen, JsonObject, JsonValue, Node, ThemeOverlay, ThemeState } from './types.js';
 export {
     COMMAND_NEEDS,
+    PAYLOAD_KINDS,
     COMPONENT_CATEGORIES,
     MAX_COLOR_LENGTH,
     MAX_EDIT_FACES,
@@ -52,6 +53,7 @@ export type {
     Bounds,
     CollectedTokens,
     CommandNeed,
+    PayloadKind,
     ColorForm,
     ComponentCategory,
     FieldValidators,

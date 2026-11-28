@@ -58,9 +58,11 @@ function relativeChain(scope: Scope): readonly Frame[] {
 }
 
 /** How `SUI-ON-NEED` says what a command needs */
-const NEED_WORDS: Readonly<Record<Exclude<CommandNeed, 'payload'>, string>> = {
+const NEED_WORDS: Readonly<Record<CommandNeed, string>> = {
     value: 'a value: give it "value" or "from"',
-    row: 'the row of a row template: aim it at "$row" from a node inside the row'
+    row: 'the row of a row template: aim it at "$row" from a node inside the row',
+    box: 'a box: give it "value" or "from", or run it on an event whose payload carries a box',
+    place: 'a place: give it "value" or "from", or run it on an event whose payload carries a place'
 };
 
 /** One check run over a tree whose nodes name root components */
@@ -221,21 +223,22 @@ class OnValidator {
     private checkComponentCommand(command: OnCommand, event: string, scope: Scope, statePath: string): void {
         const { chain } = scope;
         const name = command.command;
+        const self = chain[chain.length - 1] as Frame;
+        const need = (component: string, inRow: boolean): boolean => this.checkNeed(command, component, inRow, event, self.node.component, statePath);
         if (command.target !== undefined && parseTarget(command.target)?.form === 'row') {
             const declares = (frame: Frame): boolean => this.commandsOf(frame.node.component)?.includes(name) === true;
             const provider = scope.owner === undefined ? undefined : findRowProvider(relativeChain(scope), declares);
             if (!provider || command.target !== '$row') this.badTarget(command.target, event, chain, statePath);
-            else this.checkNeed(command, provider.node.component, true, statePath);
+            else need(provider.node.component, true);
             return;
         }
         if (command.target === '$parent') {
             const provider = findProvider(chain, (frame) => this.commandsOf(frame.node.component)?.includes(name) === true);
             if (!provider) this.badTarget(command.target, event, chain, statePath);
-            else this.checkNeed(command, provider.node.component, false, statePath);
+            else need(provider.node.component, false);
             return;
         }
 
-        const self = chain[chain.length - 1] as Frame;
         let located: Located | undefined =
             command.target === undefined
                 ? { kind: 'node', path: self.path, node: self.node }
@@ -261,18 +264,20 @@ class OnValidator {
             );
             return;
         }
-        if (this.checkNeed(command, located.node.component, false, statePath)) this.checkValue(command, located.node, statePath);
+        if (need(located.node.component, false)) this.checkValue(command, located.node, statePath);
     }
 
     /**
      * A command the component lists in `commandNeeds` must carry what it needs: `value` or `from` for `value`, and
-     * `$row` as its target for `row` (`inRow`). A `payload` command may act on the event's payload, which is only
-     * known at run time, so it is not checked. Reports `SUI-ON-NEED` and returns false when it does not
+     * `$row` as its target for `row` (`inRow`), and for a payload kind (`box`, `place`) `value` or `from` or an
+     * `event` whose payload the `emitter`'s shape says carries that kind (`eventPayloads`). Reports `SUI-ON-NEED` and
+     * returns false when it does not
      */
-    private checkNeed(command: OnCommand, component: string, inRow: boolean, statePath: string): boolean {
+    private checkNeed(command: OnCommand, component: string, inRow: boolean, event: string, emitter: string, statePath: string): boolean {
         const need = shapeOf(this.library, component)?.commandNeeds?.[command.command];
-        if (need === undefined || need === 'payload') return true;
-        const met = need === 'row' ? inRow : 'value' in command || command.from !== undefined;
+        if (need === undefined) return true;
+        const given = 'value' in command || command.from !== undefined;
+        const met = need === 'row' ? inRow : need === 'value' ? given : given || shapeOf(this.library, emitter)?.eventPayloads?.[event] === need;
         if (met) return true;
         this.errors.push(buildError('SUI-ON-NEED', { command: command.command, path: statePath, name: NEED_WORDS[need], statePath }));
         return false;
@@ -340,7 +345,8 @@ class OnValidator {
  *   which already saved the value the component wrote, so the two writes undo each other
  * - `SUI-ON-VALUE`: a literal `value` of a command the target's shape lists in `commandValues` is not a key of that map
  * - `SUI-ON-NEED`: a command the target's shape lists in `commandNeeds` lacks what it needs: `value` or `from` for
- *   `value`, `$row` as its target (from inside a row template) for `row`; a `payload` command is not checked
+ *   `value`, `$row` as its target (from inside a row template) for `row`, and for a payload kind (`box`, `place`)
+ *   `value` or `from` or an event the node's component lists in `eventPayloads` with that kind
  * - `SUI-ON-TARGET`: the target text is not a valid form (including dot climbing), the ancestor or a step does not
  *   exist, no ancestor provides the command for `$parent`, a component command targets a property or a path outside
  *   `$.app`, `set` and `toggle` do not target a property the component declares, or `from` names no such property,

@@ -4,10 +4,15 @@
 - **The validator refuses a command written without what its component says it needs (`SUI-ON-NEED`).** Breaking.
   `commandNeeds` was read only by editors, so `{ "command": "select", "target": "#tabs" }` passed and did nothing when
   run. `validateOn` now refuses a `value` command with neither `value` nor `from` and a `row` command not aimed at
-  `$row` from inside a row template; the message names the command and the path, never a value. A third need,
-  `payload`, marks a command that takes a value or else the payload of the event that runs it (a viewport's `lookAt`
-  on a `treeDiagram`'s `select`); the payload is only known at run time, so it is not checked. Test:
+  `$row` from inside a row template; the message names the command and the path, never a value. Test:
   `src/core/on/needs.test.ts`.
+- **A command can need a payload of a named kind, and a shape says which events carry one (`eventPayloads`).**
+  Breaking. The need `payload` is replaced by the payload kinds `box` and `place` (`PAYLOAD_KINDS`): a viewport's
+  `{ "lookAt": "box" }` takes a value or else a box from the event that runs it. A shape's `eventPayloads` names the
+  events whose payload carries a kind (`{ "select": "box" }`), each a declared event. `validateOn` refuses a payload
+  command with neither `value` nor `from` on an event whose component does not carry that kind (`SUI-ON-NEED`), so
+  `lookAt` on a button's `press` no longer passes and does nothing. Tests: `src/core/on/needs.test.ts` ("should
+  refuse a payload command without a value on a press, …"), `src/core/shape/shape.test.ts` (eventPayloads).
 - **A theme's tokens are layered the same way at mount and on a live mode switch.** Fix: at mount the theme's base
   tokens were laid over the mode overlay, and on a live switch the overlay over them, so a token a theme set for one
   mode (its `dark` overlay) showed only after a switch, and a switch replaced a colour the theme set for every mode with

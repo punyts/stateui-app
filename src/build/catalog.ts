@@ -313,6 +313,7 @@ export function rootEntry(component: ScannedComponent, shape: CatalogShape, size
             ...(shape.childComponents === undefined ? {} : { childComponents: shape.childComponents }),
             ...(shape.commandValues === undefined ? {} : { commandValues: shape.commandValues }),
             ...(shape.commandNeeds === undefined ? {} : { commandNeeds: shape.commandNeeds }),
+            ...(shape.eventPayloads === undefined ? {} : { eventPayloads: shape.eventPayloads }),
             ...(shape.tokens === undefined ? {} : { tokens: shape.tokens }),
             ...(shape.marks === undefined ? {} : { marks: shape.marks })
         },

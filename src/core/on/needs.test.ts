@@ -28,8 +28,10 @@ const LIBRARY: ComponentLibrary = {
     viewport: {
         tier: 'root',
         tag: 'ui-viewport',
-        shape: shapeOf({ properties: { content: { type: 'node' } }, events: ['select'], commands: ['lookAt'], commandNeeds: { lookAt: 'payload' } })
-    }
+        shape: shapeOf({ properties: { content: { type: 'node' } }, events: ['press'], commands: ['lookAt'], commandNeeds: { lookAt: 'box' } })
+    },
+    diagram: { tier: 'root', tag: 'ui-diagram', shape: shapeOf({ events: ['select', 'layout'], eventPayloads: { select: 'box' } }) },
+    places: { tier: 'root', tag: 'ui-places', shape: shapeOf({ events: ['select'], eventPayloads: { select: 'place' } }) }
 };
 
 function check(app: Node): [string, string | undefined][] {
@@ -92,15 +94,44 @@ describe('commandNeeds', () => {
         expect(errors).toEqual([[], [['SUI-ON-NEED', '$.app.children.b.on.press']]]);
     });
 
-    it('should leave a command that may act on the event payload unchecked', () => {
+    it('should accept a payload command without a value on an event whose payload carries that kind', () => {
         // Arrange
-        const app: Node = { component: 'viewport', content: { component: 'viewport', on: { select: { command: 'lookAt', target: '$parent' } } } } as Node;
+        const app: Node = { component: 'viewport', content: { component: 'diagram', on: { select: { command: 'lookAt', target: '$parent' } } } } as Node;
 
         // Act
         const errors = check(app);
 
         // Assert
         expect(errors).toEqual([]);
+    });
+
+    it('should refuse a payload command without a value on a press, on an event with no payload and on one of another kind', () => {
+        // Arrange
+        const button: Node = { component: 'viewport', content: press({ command: 'lookAt', target: '$parent' }) } as Node;
+        const layout: Node = { component: 'viewport', content: { component: 'diagram', on: { layout: { command: 'lookAt', target: '$parent' } } } } as Node;
+        const place: Node = { component: 'viewport', content: { component: 'places', on: { select: { command: 'lookAt', target: '$parent' } } } } as Node;
+
+        // Act
+        const errors = [check(button), check(layout), check(place)];
+
+        // Assert
+        expect(errors).toEqual([
+            [['SUI-ON-NEED', '$.app.content.on.press']],
+            [['SUI-ON-NEED', '$.app.content.on.layout']],
+            [['SUI-ON-NEED', '$.app.content.on.select']]
+        ]);
+    });
+
+    it('should accept a payload command on a press when it has a value or from', () => {
+        // Arrange
+        const valued: Node = { component: 'viewport', content: press({ command: 'lookAt', target: '$parent', value: { x: 0, y: 0, width: 10, height: 10 } }) } as Node;
+        const read: Node = { component: 'viewport', content: press({ command: 'lookAt', target: '$parent', from: '$.data.box' }) } as Node;
+
+        // Act
+        const errors = [check(valued), check(read)];
+
+        // Assert
+        expect(errors).toEqual([[], []]);
     });
 
     it('should name the command and the path in the message and never the value', () => {

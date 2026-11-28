@@ -7,8 +7,8 @@ import { tokenLayer } from '../theme/defaults.js';
 import { PREFIXES, RESERVED_KEYS } from '../types.js';
 import type { JsonValue } from '../types.js';
 import { fitsProperty, typesOf } from './fit.js';
-import { COMMAND_NEEDS, MAX_PATTERN_LENGTH, MAX_SUMMARY_LENGTH, PROPERTY_TYPES } from './types.js';
-import type { CommandNeed, PropertyShape, PropertyType, Shape } from './types.js';
+import { COMMAND_NEEDS, MAX_PATTERN_LENGTH, MAX_SUMMARY_LENGTH, PAYLOAD_KINDS, PROPERTY_TYPES } from './types.js';
+import type { CommandNeed, PayloadKind, PropertyShape, PropertyType, Shape } from './types.js';
 import type { ComponentToken } from '../theme/types.js';
 import { VALIDATORS, isValidatorName } from './validators.js';
 import { COMPONENT_CATEGORIES, MAX_PURPOSE_LENGTH, checkPurposes, isComponentCategory } from './categories.js';
@@ -541,6 +541,11 @@ export function finishShape(shape: Shape, context: RuleContext): void {
             context.errors.push(buildError('SUI-BUILD-SHAPE', { file: context.file, name: `commandNeeds.${command}` }));
         }
     }
+    for (const event of Object.keys(shape.eventPayloads ?? {})) {
+        if (!shape.events.includes(event)) {
+            context.errors.push(buildError('SUI-BUILD-SHAPE', { file: context.file, name: `eventPayloads.${event}` }));
+        }
+    }
     if (context.errors.length > 0) return;
     shape.properties[HIDDEN] = {
         type: 'boolean',
@@ -631,6 +636,22 @@ export const SHAPE_KEYS: readonly KeyRule<Shape>[] = [
                 return;
             }
             shape.commandNeeds = input as Record<string, CommandNeed>;
+        }
+    },
+    {
+        name: 'eventPayloads',
+        type: 'object',
+        required: false,
+        rule(value, shape, context) {
+            const input = asObject(value);
+            const valid =
+                Object.keys(input).length > 0 &&
+                Object.entries(input).every(([event, kind]) => EVENT_NAME.test(event) && (PAYLOAD_KINDS as readonly unknown[]).includes(kind));
+            if (!valid) {
+                context.errors.push(invalid(context, 'eventPayloads'));
+                return;
+            }
+            shape.eventPayloads = input as Record<string, PayloadKind>;
         }
     },
     {

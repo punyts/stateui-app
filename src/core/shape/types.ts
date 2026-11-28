@@ -122,13 +122,22 @@ export interface PropertyShape {
 
 /** A parsed `*.state.json`: defaults, validation rules and the catalog entry of one component */
 /**
- * What a command needs to act (`commandNeeds`): a value, the row of a row template, or a value or else the payload of
- * the event that runs it
+ * What an event's payload carries (`eventPayloads`), and so what a command may take from it: `box` a box of content
+ * ({ x, y, width, height }, itself or as its `box`), `place` a place on a map ({ lat, lng })
  */
-export type CommandNeed = 'value' | 'row' | 'payload';
+export type PayloadKind = 'box' | 'place';
+
+/** The closed list of what an event's payload may carry */
+export const PAYLOAD_KINDS: readonly PayloadKind[] = ['box', 'place'];
+
+/**
+ * What a command needs to act (`commandNeeds`): a value, the row of a row template, or a value or else the payload of
+ * the event that runs it, of one of the `PAYLOAD_KINDS`
+ */
+export type CommandNeed = 'value' | 'row' | PayloadKind;
 
 /** The closed list of what a command may need */
-export const COMMAND_NEEDS: readonly CommandNeed[] = ['value', 'row', 'payload'];
+export const COMMAND_NEEDS: readonly CommandNeed[] = ['value', 'row', ...PAYLOAD_KINDS];
 
 export interface Shape {
     /** One line, at most MAX_SUMMARY_LENGTH characters */
@@ -146,14 +155,20 @@ export interface Shape {
     commandValues?: Record<string, string>;
     /**
      * Commands that do nothing or fail without what they act on: `value` for one that needs a value (a key, a place),
-     * `row` for one that needs the row of a row template, sent through `$row` (`table`: `{ delete: "row" }`), and
-     * `payload` for one that takes a value or else the payload of the event that runs it (`viewport`: `{ lookAt:
-     * "payload" }`, the `box` a `select` carries). `validateOn` refuses a `value` command with neither `value` nor
-     * `from` and a `row` command not aimed at `$row` (`SUI-ON-NEED`); it cannot know an event's payload, so a
-     * `payload` command is not checked. An editor leaves out a `value` or `payload` command it cannot give a value,
-     * and a `row` command outside a row. Absent when the shape declares none
+     * `row` for one that needs the row of a row template, sent through `$row` (`table`: `{ delete: "row" }`), and a
+     * payload kind (`box`, `place`) for one that takes a value or else that payload from the event that runs it
+     * (`viewport`: `{ lookAt: "box" }`). `validateOn` refuses a `value` command with neither `value` nor `from`,
+     * a `row` command not aimed at `$row`, and a payload command with neither `value` nor `from` on an event whose
+     * component does not say in `eventPayloads` that it carries that kind (`SUI-ON-NEED`). An editor leaves out a
+     * `value` or payload command it cannot give a value, and a `row` command outside a row. Absent when the shape
+     * declares none
      */
     commandNeeds?: Record<string, CommandNeed>;
+    /**
+     * Events whose payload carries one of the `PAYLOAD_KINDS` (`treeDiagram`: `{ select: "box" }`), so a command that
+     * needs that kind may run on the event without a value. Absent when the shape declares none
+     */
+    eventPayloads?: Record<string, PayloadKind>;
     /** The components the `children` slot accepts (`accordion`: `disclosure`); a child of any other component is `SUI-NODE-CHILD`. Absent means any */
     childComponents?: string[];
     /** True when the component lays out children, so a node may carry `layout` */

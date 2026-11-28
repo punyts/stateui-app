@@ -9,6 +9,7 @@ export type { ComponentCategory } from './categories.js';
 export type { KeyRule, RuleContext } from './table.js';
 export {
     COMMAND_NEEDS,
+    PAYLOAD_KINDS,
     MAX_COLOR_LENGTH,
     MAX_EDIT_FACES,
     MAX_EDIT_VERTICES,
@@ -25,6 +26,7 @@ export {
 export type {
     Bounds,
     CommandNeed,
+    PayloadKind,
     FieldValidators,
     FileRefOptions,
     ObjectField,

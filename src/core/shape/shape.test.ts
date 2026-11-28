@@ -225,11 +225,37 @@ describe('parseShape', () => {
         it.each([
             [{ scrollTo: 'value' }, []],
             [{ scrollTo: 'key' }, ['scrollTo']],
+            [{ scrollTo: 'payload' }, ['scrollTo']],
             [{ scrollTo: true }, ['scrollTo']],
             [{}, ['scrollTo']]
         ])('should reject commandNeeds %j with commands %j', (commandNeeds, commands) => {
             // Act and Assert
             expect(parseCodes({ summary: 'x', commands, commandNeeds })).toEqual(['SUI-BUILD-SHAPE']);
+        });
+    });
+
+    describe('eventPayloads', () => {
+        it('should accept eventPayloads that name declared events with a payload kind, and a command that needs one', () => {
+            // Arrange
+            const input = { summary: 'x', events: ['select', 'change'], eventPayloads: { select: 'box', change: 'place' }, commands: ['lookAt'], commandNeeds: { lookAt: 'box' } };
+
+            // Act
+            const result = parseShape(input, 'x.state.json');
+
+            // Assert
+            expect(result.errors).toEqual([]);
+            expect(result.shape?.eventPayloads).toEqual({ select: 'box', change: 'place' });
+            expect(result.shape?.commandNeeds).toEqual({ lookAt: 'box' });
+        });
+
+        it.each([
+            [{ select: 'box' }, []],
+            [{ select: 'payload' }, ['select']],
+            [{ select: 1 }, ['select']],
+            [{}, ['select']]
+        ])('should reject eventPayloads %j with events %j', (eventPayloads, events) => {
+            // Act and Assert
+            expect(parseCodes({ summary: 'x', events, eventPayloads })).toEqual(['SUI-BUILD-SHAPE']);
         });
     });
 
