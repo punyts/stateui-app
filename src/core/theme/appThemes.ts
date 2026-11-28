@@ -103,21 +103,26 @@ function withinGroups(tokens: JsonObject, groups: readonly string[]): JsonObject
 
 /**
  * The overlays a theme applies, at mount and on a live switch alike: the catalog of `buildOverlayCatalog`, where each
- * overlay has the theme's own tokens within its kind's groups laid over it, and the theme's own overlay of that name
- * over those. So the layers are, last winning: the shipped overlay, the theme's tokens, the theme's own overlay. A
- * token a theme sets for every mode survives a mode switch, and a token it sets for one mode wins in that mode
+ * overlay the theme takes as its own has the theme's tokens within its kind's groups laid over it, and the theme's own
+ * overlay of that name over those. The theme takes the first shipped overlay of each kind (`light`, `default`, `full`)
+ * and every overlay it writes itself (a refinement of a shipped mode, or a name of its own). A shipped overlay the
+ * theme leaves alone (`dark` without the theme's `dark`, `contrast`, `reduced`) stays as shipped and wins over the
+ * theme's tokens, so high contrast and reduced motion always apply. So the layers are, last winning: the shipped
+ * overlay, the theme's tokens where the theme takes the overlay, the theme's own overlay
  */
 export function themeOverlays(source: ThemeSource): ThemeOverlays {
     const { overlays } = buildOverlayCatalog(source.overlays);
     const result: Record<string, Record<string, TokenOverlay>> = {};
     for (const [kind, named] of Object.entries(overlays)) {
         const own = isOverlayKind(kind) ? withinGroups(source.tokens, KIND_GROUPS[kind]) : {};
+        const first = Object.keys(SHIPPED_OVERLAYS[kind] ?? {})[0];
         result[kind] = {};
         for (const [name, overlay] of Object.entries(named)) {
             const shipped = (SHIPPED_OVERLAYS[kind] as Record<string, TokenOverlay> | undefined)?.[name];
             const refined = overlay !== shipped ? source.overlays?.[name] : undefined;
+            const taken = name === first || refined !== undefined;
             const refinement = refined?.kind === kind && isTree(refined.tokens) ? refined.tokens : {};
-            result[kind][name] = { tokens: mergeTokenTrees(overlay.tokens, own, refinement) };
+            result[kind][name] = { tokens: taken ? mergeTokenTrees(overlay.tokens, own, refinement) : overlay.tokens };
         }
     }
     return result;

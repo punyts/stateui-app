@@ -126,8 +126,9 @@ function follow(context: StartedContext): () => void {
 /**
  * Fills `$.theme` before the store exists: the instance's active names (`MountOptions.instance`) over the document's over
  * `{ mode: "light", brand: "default", motion: "full" }` (`system` resolved from the browser), and the tokens
- * `themeTokens` layers for them: the defaults, the shipped overlays, the theme's tokens, then the theme's own overlays,
- * so a token the theme sets for one mode shows at once, as after a live switch. In an app with
+ * `themeTokens` layers for them: the defaults, the theme's tokens, then the overlays `themeOverlays` layers (a shipped
+ * overlay the theme leaves alone, such as `contrast` or `reduced`, over the theme's tokens), so a token the theme sets
+ * for one mode shows at once, as after a live switch. In an app with
  * `appThemes`, `active.theme` names the theme (the instance's, the document's, or the first), whose tokens and overlays
  * are used. Once the store exists it applies overlays when `$.theme.active` changes and follows the browser while
  * `mode` or `motion` is `system`. The document was validated by then

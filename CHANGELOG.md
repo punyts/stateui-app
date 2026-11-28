@@ -11,11 +11,21 @@
 - **A theme's tokens are layered the same way at mount and on a live mode switch.** Fix: at mount the theme's base
   tokens were laid over the mode overlay, and on a live switch the overlay over them, so a token a theme set for one
   mode (its `dark` overlay) showed only after a switch, and a switch replaced a colour the theme set for every mode with
-  the shipped one. The layers are now, last winning: the defaults, the shipped overlay, the theme's tokens, the theme's
-  own overlay, both ways. `themeOverlays(source)` gives the catalog with each overlay so layered and
-  `themeTokens(source, names)` the whole tree; the mount step, its live switch and the runtime's `theme` message use
-  them. Tests: `src/core/theme/appThemes.test.ts` (themeOverlays and themeTokens),
-  `src/dom/theme/overlays.browser.test.ts` ("should show a token set for the mode it mounts in at once, …").
+  the shipped one. The layers are now, last winning: the defaults, the shipped overlay, the theme's tokens where the
+  theme takes the overlay, the theme's own overlay, both ways. A theme takes the first shipped overlay of each kind
+  (`light`, `default`, `full`) and each overlay it writes itself; a shipped overlay it leaves alone (`dark` without the
+  theme's `dark`, `contrast`, `reduced`) wins over its tokens, so high contrast and reduced motion apply to a theme that
+  sets colours or durations (every preset does), at mount, on a live switch and from the system.
+  `themeOverlays(source)` gives the catalog with each overlay so layered and `themeTokens(source, names)` the whole
+  tree; the mount step, its live switch and the runtime's `theme` message use them. Tests:
+  `src/core/theme/appThemes.test.ts` (themeOverlays and themeTokens), `src/dom/theme/overlays.browser.test.ts`
+  ("should show a token set for the mode it mounts in at once, …", "should give no motion with reduced at mount, …",
+  "should give the shipped contrast values over the theme tokens …").
+- **The runtime's `theme` message layers the overlays of the active app theme.** Fix: it built them from the
+  document's own `theme.tokens` and `themes`, so in an app with `appThemes` a `theme` message (sent again after every
+  `load`) wrote the shipped overlay over the active theme's tokens and its own mode overlay. It now layers the theme
+  `$.theme.active.theme` names at the time of the message. Test: `src/runtime/startRuntime.browser.test.ts` ("should
+  layer a theme message's overlay from the app theme that is active, as the mount does").
 - **Each runtime keeps the localizer of its own app when several runtimes share a page.** Fix: `createRuntime`
   registered its locale step under one page-wide name when it was made, so a runtime made later in the same page took
   the step over; the first runtime's next `load` then ran the other runtime's step and refused its own `locale`

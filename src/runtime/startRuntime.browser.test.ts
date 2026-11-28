@@ -331,6 +331,33 @@ describe('startRuntime in Chromium', () => {
         expect(ofType('error')).toEqual([]);
     });
 
+    it("should layer a theme message's overlay from the app theme that is active, as the mount does", async () => {
+        // Arrange
+        let store: { get(path: string): unknown } | undefined;
+        const unregister = registerMountStep('test-theme-store', { start: (context) => void (store = context.store as never) });
+        // Mounted in dark already, so the theme message sets the same name and the mount step applies nothing of its own
+        const document = {
+            theme: { active: { mode: 'dark' } },
+            appThemes: {
+                brand: {
+                    tokens: { color: { surface: { base: '#fafafa' } } },
+                    overlays: { dark: { kind: 'mode', tokens: { color: { accent: { base: '#ff8000' } } } } }
+                }
+            },
+            app: { component: 'panel' }
+        } as unknown as AppDocument;
+
+        // Act
+        send(message('load', { document, active: { mode: 'dark' } }));
+        await tick();
+        unregister();
+
+        // Assert
+        expect(ofType('error')).toEqual([]);
+        expect(store?.get('$.theme.tokens.color.accent.base')).toBe('#ff8000');
+        expect(store?.get('$.theme.tokens.color.surface.base')).toBe('#fafafa');
+    });
+
     it('should put the state over the document and the icons into $.runtime.icons before rendering', async () => {
         // Arrange
         const document: AppDocument = { data: { name: 'Ada' }, app: panel({ hello: { component: 'label', '<-text': '$.data.name' } }) };

@@ -179,7 +179,7 @@ describe('theme overlays in Chromium', () => {
     });
 
     describe('mountApp', () => {
-        it('should apply the active overlay of each kind at start with the document tokens on top', () => {
+        it('should apply the active overlay of each kind at start, a shipped overlay the theme leaves alone over its tokens', () => {
             // Arrange / Act
             const app = start({ active: { mode: 'dark', motion: 'reduced' }, tokens: { color: { accent: { base: '#ff0000' } } } });
             const target = deepest(host) as HTMLElement;
@@ -187,8 +187,51 @@ describe('theme overlays in Chromium', () => {
             // Assert
             expect(app.errors).toEqual([]);
             expect(getComputedStyle(target).backgroundColor).toBe(computed('#09090b'));
-            expect(getComputedStyle(target).color).toBe(computed('#ff0000'));
+            expect(getComputedStyle(target).color).toBe(computed('#60a5fa'));
             expect(getComputedStyle(target).transitionDuration).toBe('0s');
+        });
+
+        it('should give no motion with reduced at mount, on a live switch and from the system, for a theme that sets durations', () => {
+            // Arrange
+            const tokens = { motion: { duration: { fast: '150ms', base: '300ms', slow: '500ms' } } };
+            const media = fakeMedia({ [REDUCED]: true });
+
+            // Act
+            const mounted = start({ active: { motion: 'reduced' }, tokens });
+            const atMount = getComputedStyle(deepest(host) as HTMLElement).transitionDuration;
+            mounted.store!.set('$.theme.active.motion', 'full' as never);
+            const full = getComputedStyle(deepest(host) as HTMLElement).transitionDuration;
+            mounted.store!.set('$.theme.active.motion', 'reduced' as never);
+            const switched = getComputedStyle(deepest(host) as HTMLElement).transitionDuration;
+            mounted.dispose();
+            host.replaceChildren();
+            start({ active: { motion: 'system' }, tokens }, {}, media.hooks);
+            const system = getComputedStyle(deepest(host) as HTMLElement).transitionDuration;
+
+            // Assert
+            expect(atMount).toBe('0s');
+            expect(full).toBe('0.3s');
+            expect(switched).toBe('0s');
+            expect(system).toBe('0s');
+        });
+
+        it('should give the shipped contrast values over the theme tokens at mount and on a live switch', () => {
+            // Arrange
+            const theme = { active: { mode: 'contrast' }, tokens: { color: { accent: { base: '#4f5bd5' }, surface: { base: '#f0f0f0' } } } };
+
+            // Act
+            const app = start(theme);
+            const target = deepest(host) as HTMLElement;
+            const atMount = [getComputedStyle(target).color, getComputedStyle(target).backgroundColor];
+            app.store!.set('$.theme.active.mode', 'light' as never);
+            const inLight = [getComputedStyle(target).color, getComputedStyle(target).backgroundColor];
+            app.store!.set('$.theme.active.mode', 'contrast' as never);
+
+            // Assert
+            expect(app.errors).toEqual([]);
+            expect(atMount).toEqual([computed('#1e40af'), computed('#ffffff')]);
+            expect(inLight).toEqual([computed('#4f5bd5'), computed('#f0f0f0')]);
+            expect([getComputedStyle(target).color, getComputedStyle(target).backgroundColor]).toEqual(atMount);
         });
 
         it('should show a token set for the mode it mounts in at once, and the same tree after switching away and back', () => {

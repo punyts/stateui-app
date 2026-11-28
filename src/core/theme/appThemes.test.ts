@@ -128,6 +128,23 @@ describe('themeOverlays and themeTokens', () => {
         expect(tree.color.accent.base).toBe('#0050a0');
     });
 
+    it('should keep a shipped overlay the theme leaves alone over its tokens: dark without its own, contrast and reduced', () => {
+        // Arrange
+        const source = { tokens: { color: { accent: { base: '#0050a0' } }, motion: { duration: { base: '300ms' } } } };
+
+        // Act
+        const dark = themeTokens(source, { mode: 'dark', brand: 'default', motion: 'full' }) as unknown as { color: { accent: { base: string } }; motion: { duration: { base: string } } };
+        const contrast = themeTokens(source, { mode: 'contrast', brand: 'default', motion: 'reduced' }) as unknown as { color: { accent: { base: string } }; motion: { duration: { base: string } } };
+        const reduced = themeOverlays(source)['motion']?.['reduced']?.tokens as { motion: { duration: { base: string } } };
+
+        // Assert
+        expect(dark.color.accent.base).toBe('{palette.blue.400}');
+        expect(dark.motion.duration.base).toBe('300ms');
+        expect(contrast.color.accent.base).toBe('{palette.blue.800}');
+        expect(contrast.motion.duration.base).toBe('0ms');
+        expect(reduced.motion.duration.base).toBe('0ms');
+    });
+
     it('should carry in each overlay the theme tokens of its kind only, under its own refinement', () => {
         // Arrange / Act
         const overlays = themeOverlays(SOURCE);

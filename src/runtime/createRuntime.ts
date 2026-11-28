@@ -11,8 +11,7 @@ import type { ComponentLibrary } from '../core/resolve/index.js';
 import { isNodeValue } from '../core/resolve/merge.js';
 import type { FunctionCatalog } from '../core/functions/index.js';
 import type { ComponentOverlays } from '../core/locale/index.js';
-import { buildOverlayCatalog, themeOverlays as layeredOverlays, themeSource } from '../core/theme/index.js';
-import type { ThemeOverlays } from '../core/theme/index.js';
+import { THEME_KEY, themeOverlays, themeSource } from '../core/theme/index.js';
 import { PREFIXES } from '../core/types.js';
 import type { JsonValue } from '../core/types.js';
 import { LOCALE_STEP_NAME, createLocaleStep } from '../dom/locale/index.js';
@@ -216,8 +215,8 @@ export interface RuntimeCore {
  * - `command` runs a component command with the runner the dispatcher uses for `on` (`target` is a `$.app` node path;
  *   the other system commands are refused). `locale` applies a language overlay (`switchLocale`,
  *   from the document's `locales` and `options.componentOverlays`) and leaves `$.data` alone. `theme` applies the
- *   overlay `name` of `kind` (`applyOverlay`: the shipped overlays and the document's `themes`, layered with its
- *   tokens as `themeOverlays` does). A failure posts `error` and changes nothing. With no application mounted these,
+ *   overlay `name` of `kind` (`applyOverlay`: the overlays `themeOverlays` layers for the theme active then, the
+ *   `appThemes` entry `$.theme.active.theme` names or else the document's `theme.tokens` and `themes`). A failure posts `error` and changes nothing. With no application mounted these,
  *   `write` and `event` are counted as `unhandled`.
  *
  * It posts one `change` for each change of the store that is not a host write (`captureChanges` of
@@ -251,7 +250,8 @@ export function createRuntime(options: RuntimeCoreOptions): RuntimeCore {
     let capture: Capture | undefined;
     // Registered only while this runtime mounts its own app: another runtime in the page has a locale step of its own
     const localeStep = createLocaleStep(options.componentOverlays ?? {});
-    let themeOverlays: ThemeOverlays = buildOverlayCatalog(undefined).overlays;
+    /** The document of the last `load`, whose active theme the `theme` message layers */
+    let loadedDocument: LoadMessage['document'] | undefined;
     let passwordData = new Set<string>();
     let postedErrors = 0;
     let disposed = false;
@@ -432,7 +432,7 @@ export function createRuntime(options: RuntimeCoreOptions): RuntimeCore {
         urls.set(message.files);
         documentIcons = appIconNames(message.document.icons);
         passwordData = passwordDataPaths(message.document);
-        themeOverlays = layeredOverlays(themeSource(message.document, undefined));
+        loadedDocument = message.document;
         const pageLocale = mountSteps().find(([name]) => name === LOCALE_STEP_NAME)?.[1];
         const unregisterLocale = registerMountStep(LOCALE_STEP_NAME, localeStep.step);
         const unregister = registerMountStep(STEP_NAME, {
@@ -624,7 +624,10 @@ export function createRuntime(options: RuntimeCoreOptions): RuntimeCore {
             store.set(`$.theme.active.${message.kind}` as never, 'system' as never);
             return;
         }
-        const errors = applyOverlay(store as unknown as ThemeStore, message.kind, message.name, themeOverlays);
+        // The overlays of the theme active now: an app with appThemes layers that theme's tokens and overlays
+        const active = store.get(`$.theme.active.${THEME_KEY}` as never) as unknown;
+        const source = themeSource(loadedDocument ?? {}, typeof active === 'string' ? active : undefined);
+        const errors = applyOverlay(store as unknown as ThemeStore, message.kind, message.name, themeOverlays(source));
         if (errors.length > 0) postErrors(errors);
     }
 
