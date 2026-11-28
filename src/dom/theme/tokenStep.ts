@@ -6,15 +6,13 @@ import {
     OVERLAY_KINDS,
     THEME_KEY,
     activeAfterSwitch,
-    buildOverlayCatalog,
     hasAppTheme,
     startTheme,
+    themeOverlays,
     themeSource,
+    themeTokens,
     themeWords,
-    composeOverlays,
     hasOverlay,
-    mergeOverDefaults,
-    mergeTokenTrees,
     overlayError
 } from '../../core/theme/index.js';
 import type { ThemeSource } from '../../core/theme/index.js';
@@ -55,21 +53,19 @@ function readActive(context: StartedContext): Record<string, string> {
 }
 
 /**
- * The whole token tree of a theme: the overlays the active names pick (`system` resolved from the browser) merged over
- * the default tree, the theme's own tokens last, and the groups of the component tokens opened
+ * The whole token tree of a theme as `themeTokens` layers it, with the overlays the active names pick (`system`
+ * resolved from the browser), and the groups of the component tokens opened
  */
-function themeTokens(source: ThemeSource, active: Readonly<Record<string, string>>, context: MountContext): JsonObject {
-    const { overlays } = buildOverlayCatalog(source.overlays);
-    const resolved = resolveSystem(active, context.hooks);
-    const tokens = mergeOverDefaults(mergeTokenTrees(composeOverlays(overlays, resolved), source.tokens)) as JsonObject;
+function mountTokens(source: ThemeSource, active: Readonly<Record<string, string>>, context: MountContext): JsonObject {
+    const tokens = themeTokens(source, resolveSystem(active, context.hooks)) as JsonObject;
     for (const token of context.componentTokens) openGroups(tokens, token.path);
     return tokens;
 }
 
 /**
  * Keeps the tokens in step with `$.theme.active` once the store exists. A change to `active.<kind>` applies that
- * overlay (the browser's choice for `system`), and a change of a media query re-applies `mode` or `motion` while it is
- * `system`. A name that is not an overlay is reported and changes nothing. In an app with `appThemes`, a change to
+ * overlay as `themeOverlays` layers it (the browser's choice for `system`), so the tree is the one a mount in those
+ * names starts with, and a change of a media query re-applies `mode` or `motion` while it is `system`. A name that is not an overlay is reported and changes nothing. In an app with `appThemes`, a change to
  * `active.theme` rebuilds the tokens from the new theme with the overlay names `activeAfterSwitch` keeps; a name the
  * app does not have is `SUI-STATE-INVALID` and the active theme is set back
  */
@@ -77,7 +73,7 @@ function follow(context: StartedContext): () => void {
     const { store, hooks, document } = context;
     let theme = context.state.theme.active[THEME_KEY];
     let source = themeSource(document, theme);
-    let overlays = buildOverlayCatalog(source.overlays).overlays;
+    let overlays = themeOverlays(source);
     const applied: Record<string, string> = resolveSystem(readActive(context), hooks);
 
     const sync = (kind: string): void => {
@@ -107,10 +103,10 @@ function follow(context: StartedContext): () => void {
         }
         theme = name;
         source = themeSource(document, name);
-        overlays = buildOverlayCatalog(source.overlays).overlays;
+        overlays = themeOverlays(source);
         const active = activeAfterSwitch(readActive(context), overlays, source.overlays);
         Object.assign(applied, resolveSystem(active, hooks));
-        store.set(TOKENS_PATH, themeTokens(source, active, context) as never);
+        store.set(TOKENS_PATH, mountTokens(source, active, context) as never);
         for (const kind of OVERLAY_KINDS) {
             if (store.get(`${ACTIVE_PATH}.${kind}`) !== active[kind]) store.set(`${ACTIVE_PATH}.${kind}`, active[kind] as never);
         }
@@ -129,8 +125,9 @@ function follow(context: StartedContext): () => void {
 
 /**
  * Fills `$.theme` before the store exists: the instance's active names (`MountOptions.instance`) over the document's over
- * `{ mode: "light", brand: "default", motion: "full" }` (`system` resolved from the browser), the overlay of each kind
- * merged over the default tree, and the theme's tokens last, so its own values win at start. In an app with
+ * `{ mode: "light", brand: "default", motion: "full" }` (`system` resolved from the browser), and the tokens
+ * `themeTokens` layers for them: the defaults, the shipped overlays, the theme's tokens, then the theme's own overlays,
+ * so a token the theme sets for one mode shows at once, as after a live switch. In an app with
  * `appThemes`, `active.theme` names the theme (the instance's, the document's, or the first), whose tokens and overlays
  * are used. Once the store exists it applies overlays when `$.theme.active` changes and follows the browser while
  * `mode` or `motion` is `system`. The document was validated by then
@@ -142,7 +139,7 @@ registerMountStep(THEME_STEP, {
         const active: Record<string, string> = { ...DEFAULT_ACTIVE, ...(document.theme?.active ?? {}), ...context.instanceActive };
         if (theme === undefined) delete active[THEME_KEY];
         else active[THEME_KEY] = theme;
-        context.state.theme = { tokens: themeTokens(themeSource(document, theme), active, context), active };
+        context.state.theme = { tokens: mountTokens(themeSource(document, theme), active, context), active };
         if (isReported(REPORT.mount)) report(REPORT.mount, 'Theme applied', { active: { ...active } });
     },
     start: follow

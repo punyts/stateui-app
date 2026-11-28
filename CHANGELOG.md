@@ -1,6 +1,14 @@
 # Changelog
 
 ## Unreleased
+- **A theme's tokens are layered the same way at mount and on a live mode switch.** Fix: at mount the theme's base
+  tokens were laid over the mode overlay, and on a live switch the overlay over them, so a token a theme set for one
+  mode (its `dark` overlay) showed only after a switch, and a switch replaced a colour the theme set for every mode with
+  the shipped one. The layers are now, last winning: the defaults, the shipped overlay, the theme's tokens, the theme's
+  own overlay, both ways. `themeOverlays(source)` gives the catalog with each overlay so layered and
+  `themeTokens(source, names)` the whole tree; the mount step, its live switch and the runtime's `theme` message use
+  them. Tests: `src/core/theme/appThemes.test.ts` (themeOverlays and themeTokens),
+  `src/dom/theme/overlays.browser.test.ts` ("should show a token set for the mode it mounts in at once, …").
 - **Each runtime keeps the localizer of its own app when several runtimes share a page.** Fix: `createRuntime`
   registered its locale step under one page-wide name when it was made, so a runtime made later in the same page took
   the step over; the first runtime's next `load` then ran the other runtime's step and refused its own `locale`

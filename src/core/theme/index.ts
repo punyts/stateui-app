@@ -38,5 +38,5 @@ export {
 } from './overlays/index.js';
 export type { OverlayCatalog, OverlayKind, ThemeOverlays, TokenOverlay, ValidateOverlayOptions } from './overlays/index.js';
 export { DEFAULT_TOKEN_DESCRIPTIONS, TOKEN_DESCRIPTIONS_FILE } from './descriptions.js';
-export { THEME_KEY, activeAfterSwitch, appThemeNames, hasAppTheme, startTheme, themeSource, themeWords } from './appThemes.js';
+export { THEME_KEY, activeAfterSwitch, appThemeNames, hasAppTheme, startTheme, themeOverlays, themeSource, themeTokens, themeWords } from './appThemes.js';
 export type { ThemeSource } from './appThemes.js';

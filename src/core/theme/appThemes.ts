@@ -1,8 +1,10 @@
 import type { AppDocument, JsonObject, ThemeOverlay } from '../types.js';
-import { hasOverlay } from './overlays/catalog.js';
+import { buildOverlayCatalog, composeOverlays, hasOverlay, mergeTokenTrees } from './overlays/catalog.js';
 import { SHIPPED_OVERLAYS } from './overlays/shipped.js';
-import { OVERLAY_KINDS, SYSTEM, SYSTEM_KINDS } from './overlays/types.js';
-import type { ThemeOverlays } from './overlays/types.js';
+import { KIND_GROUPS, OVERLAY_KINDS, SYSTEM, SYSTEM_KINDS, isOverlayKind } from './overlays/types.js';
+import type { ThemeOverlays, TokenOverlay } from './overlays/types.js';
+import type { TokenTree } from './types.js';
+import { mergeOverDefaults } from './validate.js';
 
 /** The key of `$.theme.active` that names the active theme of an app with `appThemes` */
 export const THEME_KEY = 'theme';
@@ -75,4 +77,57 @@ export function activeAfterSwitch(
         else result[kind] = Object.keys(SHIPPED_OVERLAYS[kind] ?? {})[0] as string;
     }
     return result;
+}
+
+function isTree(value: unknown): value is JsonObject {
+    return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/** The part of `tokens` at or below the given group paths (`font.family`, `color`), as a sparse tree */
+function withinGroups(tokens: JsonObject, groups: readonly string[]): JsonObject {
+    const result: JsonObject = {};
+    for (const group of groups) {
+        const segments = group.split('.');
+        let value: unknown = tokens;
+        for (const segment of segments) value = isTree(value) ? value[segment] : undefined;
+        if (value === undefined) continue;
+        let cursor = result;
+        for (const segment of segments.slice(0, -1)) {
+            const next = cursor[segment];
+            cursor = isTree(next) ? next : (cursor[segment] = {});
+        }
+        cursor[segments.at(-1) as string] = structuredClone(value) as JsonObject;
+    }
+    return result;
+}
+
+/**
+ * The overlays a theme applies, at mount and on a live switch alike: the catalog of `buildOverlayCatalog`, where each
+ * overlay has the theme's own tokens within its kind's groups laid over it, and the theme's own overlay of that name
+ * over those. So the layers are, last winning: the shipped overlay, the theme's tokens, the theme's own overlay. A
+ * token a theme sets for every mode survives a mode switch, and a token it sets for one mode wins in that mode
+ */
+export function themeOverlays(source: ThemeSource): ThemeOverlays {
+    const { overlays } = buildOverlayCatalog(source.overlays);
+    const result: Record<string, Record<string, TokenOverlay>> = {};
+    for (const [kind, named] of Object.entries(overlays)) {
+        const own = isOverlayKind(kind) ? withinGroups(source.tokens, KIND_GROUPS[kind]) : {};
+        result[kind] = {};
+        for (const [name, overlay] of Object.entries(named)) {
+            const shipped = (SHIPPED_OVERLAYS[kind] as Record<string, TokenOverlay> | undefined)?.[name];
+            const refined = overlay !== shipped ? source.overlays?.[name] : undefined;
+            const refinement = refined?.kind === kind && isTree(refined.tokens) ? refined.tokens : {};
+            result[kind][name] = { tokens: mergeTokenTrees(overlay.tokens, own, refinement) };
+        }
+    }
+    return result;
+}
+
+/**
+ * The whole token tree of a theme with the overlays `names` picks (by kind; `system` resolved by the caller): the
+ * defaults, then the theme's tokens, then the overlays of `themeOverlays`. The runtime and the tools that show a
+ * theme's values per mode use this one order
+ */
+export function themeTokens(source: ThemeSource, names: Readonly<Record<string, string>>): TokenTree {
+    return mergeOverDefaults(mergeTokenTrees(source.tokens, composeOverlays(themeOverlays(source), names)));
 }

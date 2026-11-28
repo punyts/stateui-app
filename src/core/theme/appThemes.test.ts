@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ComponentLibrary } from '../resolve/index.js';
 import type { AppDocument, JsonObject } from '../types.js';
 import { validateDocument } from '../validate/index.js';
-import { activeAfterSwitch, startTheme, themeSource } from './appThemes.js';
+import { activeAfterSwitch, startTheme, themeOverlays, themeSource, themeTokens } from './appThemes.js';
 import './index.js';
 import { buildOverlayCatalog } from './overlays/catalog.js';
 
@@ -95,6 +95,51 @@ describe('activeAfterSwitch', () => {
 
         // Assert
         expect(active).toEqual({ mode: 'system', brand: 'default', motion: 'system' });
+    });
+});
+
+describe('themeOverlays and themeTokens', () => {
+    const SOURCE = deepFreeze({
+        tokens: { color: { accent: { base: '#0050a0' }, surface: { base: '#f0f0f0' } }, radius: { sm: '3px' } },
+        overlays: { dark: { kind: 'mode', tokens: { color: { accent: { base: '#80c0ff' } } } } }
+    }) as { tokens: JsonObject; overlays: Record<string, { kind: string; tokens: JsonObject }> };
+
+    it('should lay a token set for one mode over the theme tokens, and the theme tokens over the shipped overlay', () => {
+        // Arrange
+        const names = { mode: 'dark', brand: 'default', motion: 'full' };
+
+        // Act
+        const tree = themeTokens(SOURCE, names) as unknown as { color: { accent: { base: string }; surface: { base: string } }; radius: { sm: string } };
+
+        // Assert
+        expect(tree.color.accent.base).toBe('#80c0ff');
+        expect(tree.color.surface.base).toBe('#f0f0f0');
+        expect(tree.radius.sm).toBe('3px');
+    });
+
+    it('should give a mode without its own token the theme token, not the shipped one', () => {
+        // Arrange
+        const names = { mode: 'light', brand: 'default', motion: 'full' };
+
+        // Act
+        const tree = themeTokens(SOURCE, names) as unknown as { color: { accent: { base: string } } };
+
+        // Assert
+        expect(tree.color.accent.base).toBe('#0050a0');
+    });
+
+    it('should carry in each overlay the theme tokens of its kind only, under its own refinement', () => {
+        // Arrange / Act
+        const overlays = themeOverlays(SOURCE);
+
+        // Assert
+        const light = overlays['mode']?.['light']?.tokens as { color: { accent: { base: string } }; radius?: unknown };
+        const dark = overlays['mode']?.['dark']?.tokens as { color: { accent: { base: string }; surface: { base: string } } };
+        expect(light.color.accent.base).toBe('#0050a0');
+        expect(light.radius).toBeUndefined();
+        expect(dark.color.accent.base).toBe('#80c0ff');
+        expect(dark.color.surface.base).toBe('#f0f0f0');
+        expect((overlays['brand']?.['default']?.tokens as { radius: { sm: string } }).radius.sm).toBe('3px');
     });
 });
 

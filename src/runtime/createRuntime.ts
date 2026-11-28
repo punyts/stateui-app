@@ -11,7 +11,7 @@ import type { ComponentLibrary } from '../core/resolve/index.js';
 import { isNodeValue } from '../core/resolve/merge.js';
 import type { FunctionCatalog } from '../core/functions/index.js';
 import type { ComponentOverlays } from '../core/locale/index.js';
-import { buildOverlayCatalog } from '../core/theme/index.js';
+import { buildOverlayCatalog, themeOverlays as layeredOverlays, themeSource } from '../core/theme/index.js';
 import type { ThemeOverlays } from '../core/theme/index.js';
 import { PREFIXES } from '../core/types.js';
 import type { JsonValue } from '../core/types.js';
@@ -216,8 +216,9 @@ export interface RuntimeCore {
  * - `command` runs a component command with the runner the dispatcher uses for `on` (`target` is a `$.app` node path;
  *   the other system commands are refused). `locale` applies a language overlay (`switchLocale`,
  *   from the document's `locales` and `options.componentOverlays`) and leaves `$.data` alone. `theme` applies the
- *   overlay `name` of `kind` (`applyOverlay`: the shipped overlays and the document's `themes`). A failure posts
- *   `error` and changes nothing. With no application mounted these, `write` and `event` are counted as `unhandled`.
+ *   overlay `name` of `kind` (`applyOverlay`: the shipped overlays and the document's `themes`, layered with its
+ *   tokens as `themeOverlays` does). A failure posts `error` and changes nothing. With no application mounted these,
+ *   `write` and `event` are counted as `unhandled`.
  *
  * It posts one `change` for each change of the store that is not a host write (`captureChanges` of
  * `@punyts/state-sync`: a user's typing, a controller, a command), batched to a microtask and folded; `$.runtime`,
@@ -431,7 +432,7 @@ export function createRuntime(options: RuntimeCoreOptions): RuntimeCore {
         urls.set(message.files);
         documentIcons = appIconNames(message.document.icons);
         passwordData = passwordDataPaths(message.document);
-        themeOverlays = buildOverlayCatalog(message.document.themes).overlays;
+        themeOverlays = layeredOverlays(themeSource(message.document, undefined));
         const pageLocale = mountSteps().find(([name]) => name === LOCALE_STEP_NAME)?.[1];
         const unregisterLocale = registerMountStep(LOCALE_STEP_NAME, localeStep.step);
         const unregister = registerMountStep(STEP_NAME, {

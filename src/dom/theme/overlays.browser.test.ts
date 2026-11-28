@@ -191,6 +191,28 @@ describe('theme overlays in Chromium', () => {
             expect(getComputedStyle(target).transitionDuration).toBe('0s');
         });
 
+        it('should show a token set for the mode it mounts in at once, and the same tree after switching away and back', () => {
+            // Arrange
+            const theme = { active: { mode: 'dark' }, tokens: { color: { accent: { base: '#0050a0' } } } };
+            const themes = { dark: { kind: 'mode', tokens: { color: { accent: { base: '#ff8000' } } } } };
+
+            // Act
+            const app = start(theme, { themes });
+            const target = deepest(host) as HTMLElement;
+            const atMount = getComputedStyle(target).color;
+            const mounted = snapshot(app);
+            app.store!.set('$.theme.active.mode', 'light' as never);
+            const inLight = getComputedStyle(target).color;
+            app.store!.set('$.theme.active.mode', 'dark' as never);
+
+            // Assert
+            expect(app.errors).toEqual([]);
+            expect(atMount).toBe(computed('#ff8000'));
+            expect(inLight).toBe(computed('#0050a0'));
+            expect(getComputedStyle(target).color).toBe(computed('#ff8000'));
+            expect(snapshot(app)).toEqual(mounted);
+        });
+
         it('should apply a document overlay named in theme.active', () => {
             // Arrange / Act
             const app = start({ active: { brand: 'acme' } }, { themes: { acme: { kind: 'brand', tokens: { radius: { sm: '1px' } } } } });
