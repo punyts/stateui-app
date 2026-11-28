@@ -4,7 +4,7 @@ import { isObject } from '../resolve/merge.js';
 import { entryShape } from '../resolve/index.js';
 import type { ComponentLibrary, ResolveResult } from '../resolve/index.js';
 import { nodeChildren } from '../shape/index.js';
-import type { Shape } from '../shape/index.js';
+import type { CommandNeed, Shape } from '../shape/index.js';
 import { PREFIXES, RESERVED_KEYS, isAppEvent } from '../types.js';
 import type { JsonValue } from '../types.js';
 import { parseTarget, readCommand, readEntry } from './parse.js';
@@ -56,6 +56,12 @@ const ROW_MARKER = '$row';
 function relativeChain(scope: Scope): readonly Frame[] {
     return scope.owner === undefined ? scope.chain : scope.chain.slice(0, scope.owner + 1);
 }
+
+/** How `SUI-ON-NEED` says what a command needs */
+const NEED_WORDS: Readonly<Record<Exclude<CommandNeed, 'payload'>, string>> = {
+    value: 'a value: give it "value" or "from"',
+    row: 'the row of a row template: aim it at "$row" from a node inside the row'
+};
 
 /** One check run over a tree whose nodes name root components */
 class OnValidator {
@@ -219,11 +225,13 @@ class OnValidator {
             const declares = (frame: Frame): boolean => this.commandsOf(frame.node.component)?.includes(name) === true;
             const provider = scope.owner === undefined ? undefined : findRowProvider(relativeChain(scope), declares);
             if (!provider || command.target !== '$row') this.badTarget(command.target, event, chain, statePath);
+            else this.checkNeed(command, provider.node.component, true, statePath);
             return;
         }
         if (command.target === '$parent') {
             const provider = findProvider(chain, (frame) => this.commandsOf(frame.node.component)?.includes(name) === true);
             if (!provider) this.badTarget(command.target, event, chain, statePath);
+            else this.checkNeed(command, provider.node.component, false, statePath);
             return;
         }
 
@@ -253,7 +261,21 @@ class OnValidator {
             );
             return;
         }
-        this.checkValue(command, located.node, statePath);
+        if (this.checkNeed(command, located.node.component, false, statePath)) this.checkValue(command, located.node, statePath);
+    }
+
+    /**
+     * A command the component lists in `commandNeeds` must carry what it needs: `value` or `from` for `value`, and
+     * `$row` as its target for `row` (`inRow`). A `payload` command may act on the event's payload, which is only
+     * known at run time, so it is not checked. Reports `SUI-ON-NEED` and returns false when it does not
+     */
+    private checkNeed(command: OnCommand, component: string, inRow: boolean, statePath: string): boolean {
+        const need = shapeOf(this.library, component)?.commandNeeds?.[command.command];
+        if (need === undefined || need === 'payload') return true;
+        const met = need === 'row' ? inRow : 'value' in command || command.from !== undefined;
+        if (met) return true;
+        this.errors.push(buildError('SUI-ON-NEED', { command: command.command, path: statePath, name: NEED_WORDS[need], statePath }));
+        return false;
     }
 
     /**
@@ -317,6 +339,8 @@ class OnValidator {
  * - `SUI-ON-LINKED`: a `set` or `toggle` on `change` or `input` writes the target of one of the node's own `<-` links,
  *   which already saved the value the component wrote, so the two writes undo each other
  * - `SUI-ON-VALUE`: a literal `value` of a command the target's shape lists in `commandValues` is not a key of that map
+ * - `SUI-ON-NEED`: a command the target's shape lists in `commandNeeds` lacks what it needs: `value` or `from` for
+ *   `value`, `$row` as its target (from inside a row template) for `row`; a `payload` command is not checked
  * - `SUI-ON-TARGET`: the target text is not a valid form (including dot climbing), the ancestor or a step does not
  *   exist, no ancestor provides the command for `$parent`, a component command targets a property or a path outside
  *   `$.app`, `set` and `toggle` do not target a property the component declares, or `from` names no such property,

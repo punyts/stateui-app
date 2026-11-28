@@ -114,6 +114,7 @@ export const ERROR_CATALOG = {
     'SUI-ON-EVENT': { template: 'Component "{component}" at {path} has no event "{event}"' },
     'SUI-ON-COMMAND': { template: 'Component "{component}" at {path} has no command "{command}"' },
     'SUI-ON-VALUE': { template: 'The value of command "{command}" at {path} is not a key of "{name}"' },
+    'SUI-ON-NEED': { template: 'Command "{command}" at {path} needs {name}' },
     'SUI-ON-SHAPE':{ template: '"on" entry at {path} must be one command object or a list of them' },
     'SUI-ON-TARGET': { template: 'Target {target} of "{event}" at {path} does not resolve' },
     'SUI-ON-LINKED': {

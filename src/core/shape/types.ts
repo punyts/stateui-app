@@ -121,11 +121,14 @@ export interface PropertyShape {
 }
 
 /** A parsed `*.state.json`: defaults, validation rules and the catalog entry of one component */
-/** What a command needs to act (`commandNeeds`): a value, or the row of a row template */
-export type CommandNeed = 'value' | 'row';
+/**
+ * What a command needs to act (`commandNeeds`): a value, the row of a row template, or a value or else the payload of
+ * the event that runs it
+ */
+export type CommandNeed = 'value' | 'row' | 'payload';
 
 /** The closed list of what a command may need */
-export const COMMAND_NEEDS: readonly CommandNeed[] = ['value', 'row'];
+export const COMMAND_NEEDS: readonly CommandNeed[] = ['value', 'row', 'payload'];
 
 export interface Shape {
     /** One line, at most MAX_SUMMARY_LENGTH characters */
@@ -143,9 +146,12 @@ export interface Shape {
     commandValues?: Record<string, string>;
     /**
      * Commands that do nothing or fail without what they act on: `value` for one that needs a value (a key, a place),
-     * `row` for one that needs the row of a row template, sent through `$row` (`table`: `{ delete: "row" }`). An
-     * editor leaves out a `value` command it cannot give a value, and a `row` command outside a row. Absent when the
-     * shape declares none
+     * `row` for one that needs the row of a row template, sent through `$row` (`table`: `{ delete: "row" }`), and
+     * `payload` for one that takes a value or else the payload of the event that runs it (`viewport`: `{ lookAt:
+     * "payload" }`, the `box` a `select` carries). `validateOn` refuses a `value` command with neither `value` nor
+     * `from` and a `row` command not aimed at `$row` (`SUI-ON-NEED`); it cannot know an event's payload, so a
+     * `payload` command is not checked. An editor leaves out a `value` or `payload` command it cannot give a value,
+     * and a `row` command outside a row. Absent when the shape declares none
      */
     commandNeeds?: Record<string, CommandNeed>;
     /** The components the `children` slot accepts (`accordion`: `disclosure`); a child of any other component is `SUI-NODE-CHILD`. Absent means any */
