@@ -60,6 +60,6 @@ export type {
     LogicUnitKind,
     LogicWrite
 } from './types.js';
-export { LOGIC_FUNCTION_NAMES, LOGIC_FUNCTIONS, LogicError, SCOPE_NAMES, calledNames, condition, evaluate, resolvePath, resolveValue, templateExpressions } from './values.js';
+export { LOGIC_FUNCTION_NAMES, LOGIC_FUNCTIONS, LogicError, SCOPE_NAMES, calledNames, condition, evaluate, expressionReferences, resolvePath, resolveValue, templateExpressions } from './values.js';
 export type { Scope } from './values.js';
 export { WorkingCopy, covers, placed, within } from './working.js';

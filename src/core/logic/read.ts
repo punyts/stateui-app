@@ -8,7 +8,7 @@ import { MAX_TABLE_CELLS, compileTable } from './table.js';
 import { LOGIC_COMMAND_KEYS, LOGIC_COMMANDS, LOGIC_SIDES, MAX_DELAY, MAX_EFFECT_CACHE } from './types.js';
 import { isFunctionPath } from '../functions/table.js';
 import type { FunctionLookup, LogicSide, LogicCommand, LogicCompute, LogicDocument, LogicEffect, LogicMachine, LogicRule, LogicTable, LogicTableInput, LogicTableRow, LogicTransition, LogicTrigger } from './types.js';
-import { LOGIC_FUNCTION_NAMES, LogicError, SCOPE_NAMES, calledNames, compileExpression, templateExpressions, withCaptures } from './values.js';
+import { LOGIC_FUNCTION_NAMES, LogicError, SCOPE_NAMES, calledNames, compileExpression, templateExpressions, withCaptures, withReferences } from './values.js';
 
 /** What a unit's `run` must be */
 const RUN_SHAPE = '"run" must be a function path: "$.functions.<group>.<name>", or "$.components.<component>.functions.<name>" for a component function';
@@ -126,9 +126,18 @@ class Reader {
             this.errors.push(buildError('SUI-LOGIC-EXPRESSION', { path, name: `{${unknown[1] as string}} in a path is not a capture of this trigger (${known})`, statePath: path }));
             return;
         }
+        const named = withReferences(filled);
+        // A node reference reads the node's state, so it names one node and a path below it, as a command's target does
+        const resolve = this.options.resolve;
+        const unresolved = resolve === undefined ? undefined : named.references.find((reference) => resolve(reference) === undefined);
+        if (unresolved !== undefined) {
+            const why = this.options.explain?.(unresolved);
+            this.errors.push(buildError('SUI-LOGIC-PATH', { target: why === undefined ? unresolved : `${unresolved} (${why})`, path, statePath: path }));
+            return;
+        }
         let compiled: ReturnType<typeof compileExpression>;
         try {
-            compiled = compileExpression(filled);
+            compiled = compileExpression(named.text);
         } catch (error) {
             this.errors.push(buildError('SUI-LOGIC-EXPRESSION', { path, name: (error as LogicError).message, statePath: path }));
             return;

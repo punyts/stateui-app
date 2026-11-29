@@ -5,7 +5,7 @@ import { cloneJson, isObject } from '../resolve/merge.js';
 import { parseShape } from '../shape/index.js';
 import type { Shape } from '../shape/index.js';
 import type { JsonObject, JsonValue, Node } from '../types.js';
-import { createLogicEngine, createLogicIndex, readLogic } from './index.js';
+import { createLogicEngine, createLogicIndex, expressionReferences, readLogic } from './index.js';
 import type { LogicDocument, LogicFailure, LogicHost, LogicWrite } from './index.js';
 
 /**
@@ -24,7 +24,7 @@ const LIBRARY: ComponentLibrary = Object.freeze({
     panel: { tier: 'root', tag: 'ui-panel', shape: shapeOf({ properties: {}, events: [] }) },
     form: { tier: 'root', tag: 'ui-form', shape: shapeOf({ properties: {}, events: [], commands: ['reset'] }) },
     button: { tier: 'root', tag: 'ui-button', shape: shapeOf({ properties: { pressed: { type: 'object', default: {} } }, events: ['press'], '@transient': ['pressed'] }) },
-    textField: { tier: 'root', tag: 'ui-text-field', shape: shapeOf({ properties: { value: { type: 'string', default: '' } }, events: ['change'] }) },
+    textField: { tier: 'root', tag: 'ui-text-field', shape: shapeOf({ properties: { value: { type: 'string', default: '' }, error: { type: 'string', default: '', runtime: true } }, events: ['change'] }) },
     numberField: { tier: 'root', tag: 'ui-number-field', shape: shapeOf({ properties: { value: { type: ['number', 'string'], default: '' } }, events: ['change'] }) }
 });
 
@@ -143,19 +143,75 @@ describe('Save a record: the rules the editor writes', () => {
         expect(memory.get('$.route.screen')).toBe('about');
     });
 
-    it('should refuse a number source written as an expression that names a node, so the editor writes the plain reference', () => {
-        // Arrange: an expression reads $. paths only; a #name in one does not compile
-        const logic = saveRules({ title: '#title.value', pages: '{{ coalesce(#pages.value, null) }}' }, CLEAR);
-        const plain = saveRules({ title: '#title.value', pages: '#pages.value' }, CLEAR);
+    it("should read a node reference in an expression as the node's state", () => {
+        // Arrange
+        const memory = host();
+        const logic = saveRules({ title: '#title.value', pages: "{{ #pages.value == '' ? null : #pages.value }}" }, CLEAR);
+        const engine = createLogicEngine(logic, memory.host);
+        engine.start();
+        type(memory, engine, `${HOME}.textField.value`, 'Emma');
+        type(memory, engine, `${HOME}.numberField.value`, '');
+
+        // Act
+        const read = readLogic(logic, { resolve: memory.index.resolve });
+        press(memory, engine);
+
+        // Assert
+        expect(read.errors).toEqual([]);
+        expect(memory.failures).toEqual([]);
+        expect(saved(memory)).toEqual([{ title: 'Emma', pages: null }]);
+    });
+
+    it('should refuse a node reference in an expression that names no node, and take a # inside a string as text', () => {
+        // Arrange
+        const logic = {
+            rules: {
+                addBookPressed: { when: { path: '#addBook.pressed', if: "#nobody.value != ''" }, do: [{ command: 'save-data', into: '$.data.books', value: { title: "{{ '#fff' }}" } }] }
+            }
+        } as unknown as LogicDocument;
         const { index } = host();
 
         // Act
-        const refused = readLogic(logic, { resolve: index.resolve });
-        const accepted = readLogic(plain, { resolve: index.resolve });
+        const read = readLogic(logic, { resolve: index.resolve, explain: index.explain });
 
         // Assert
-        expect(refused.errors.map((error) => [error.code, error.statePath])).toEqual([['SUI-LOGIC-EXPRESSION', '$.logic.rules.addBookPressed.do.0.value.pages']]);
-        expect(accepted.errors).toEqual([]);
+        expect(read.errors.map((error) => [error.code, error.statePath])).toEqual([['SUI-LOGIC-PATH', '$.logic.rules.addBookPressed.when.if']]);
+        expect(expressionReferences("#title.value != '#fff' && #pages.value > 0 && #title.value != \"#x\"")).toEqual(['#title.value', '#pages.value']);
+    });
+
+    it('should not save while a required field is empty, and mark the field required until it is filled', () => {
+        // Arrange: the guard Save a record writes, and its browser rule that says which field is empty
+        const logic = {
+            rules: {
+                addBookPressed: {
+                    when: { path: '#addBook.pressed', if: '!empty(#title.value)' },
+                    do: [{ command: 'save-data', into: '$.data.books', value: { title: '#title.value' }, as: 'addBookSaved', await: 'applied' }]
+                },
+                addBookSaved: { when: { result: 'addBookSaved', is: 'accepted' }, do: CLEAR },
+                addBookRequired: {
+                    when: { path: '#addBook.pressed' },
+                    runs: 'browser',
+                    do: [{ command: 'set', target: '#title.error', value: "{{ empty(#title.value) ? 'required' : '' }}" }]
+                }
+            }
+        } as unknown as LogicDocument;
+        const memory = host();
+        const engine = createLogicEngine(logic, memory.host);
+        engine.start();
+
+        // Act
+        press(memory, engine, 1);
+        const refused = { saved: saved(memory), error: memory.get(`${HOME}.textField.error`) };
+        type(memory, engine, `${HOME}.textField.value`, 'Persuasion');
+        press(memory, engine, 2);
+
+        // Assert
+        expect(readLogic(logic, { resolve: memory.index.resolve }).errors).toEqual([]);
+        expect(memory.failures).toEqual([]);
+        expect(refused).toEqual({ saved: [], error: 'required' });
+        expect(saved(memory)).toEqual([{ title: 'Persuasion' }]);
+        expect(memory.get(`${HOME}.textField.error`)).toBe('');
+        expect(memory.get(`${HOME}.textField.value`)).toBe('');
     });
 
     it('should save an empty number source as "" and a typed one as its number', () => {

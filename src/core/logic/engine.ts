@@ -756,7 +756,7 @@ export function createLogicEngine(logic: LogicDocument, host: LogicHost): LogicE
         const started = isReported(category) ? reportClock() : undefined;
         const copy = new WorkingCopy((path) => host.get(path));
         for (const captures of runFor) {
-            const scope: Scope = { read: (path) => copy.get(path), captures, functions, call };
+            const scope: Scope = { read: (path) => copy.get(path), captures, functions, call, resolve };
             try {
                 const values: Record<string, JsonValue> = {};
                 for (const input of plan.inputs) {
@@ -823,7 +823,7 @@ export function createLogicEngine(logic: LogicDocument, host: LogicHost): LogicE
         const found = tableLookup(plan.compiled, values);
         if (isReported(REPORT.table)) report(REPORT.table, 'Table looked up', { table: unit.name, row: typeof found === 'number' ? found : 'none' });
         if (typeof found !== 'number') return null;
-        const scope: Scope = { read: (path) => host.get(path), captures: {}, inputs: values, functions, call };
+        const scope: Scope = { read: (path) => host.get(path), captures: {}, inputs: values, functions, call, resolve };
         const outputs: Record<string, JsonValue> = {};
         for (const [output, value] of Object.entries((plan.compiled.rows[found] as CompiledTable['rows'][number]).outputs)) outputs[output] = resolveValue(value, scope, host);
         return outputs;
@@ -844,6 +844,8 @@ export function createLogicEngine(logic: LogicDocument, host: LogicHost): LogicE
         const run = host.functions?.expression(path);
         return run === undefined ? undefined : (...args) => run(...(args.map((arg) => cloneJson((arg ?? null) as JsonValue)) as JsonValue[]));
     };
+    /** A node reference an expression reads (`#title.value`), resolved by the host as a command's target is */
+    const resolve = (reference: string): string | undefined => host.resolve?.(reference);
 
     /**
      * The first transition of the unit's current state that one of the changes triggers. A trigger fires only when the
@@ -882,7 +884,8 @@ export function createLogicEngine(logic: LogicDocument, host: LogicHost): LogicE
                         previous: previous ?? null,
                         captures: match.captures,
                         functions,
-                        call
+                        call,
+                        resolve
                     };
                     try {
                         if (!passes(transition.when, scope, trigger)) {
@@ -936,7 +939,7 @@ export function createLogicEngine(logic: LogicDocument, host: LogicHost): LogicE
                 if (deepEqual(value, before)) continue;
                 if (value === undefined && removedWithParent(match.path, change, (path) => proposed.get(path))) continue;
                 const trigger = value ?? null;
-                const scope: Scope = { read: (path) => proposed.get(path), trigger, previous: before ?? null, captures: match.captures, functions, call };
+                const scope: Scope = { read: (path) => proposed.get(path), trigger, previous: before ?? null, captures: match.captures, functions, call, resolve };
                 let reason: string | undefined;
                 try {
                     if (passes(rule.trigger, scope, trigger)) reason = String(resolveValue(rule.reason, scope, host));
@@ -973,7 +976,8 @@ export function createLogicEngine(logic: LogicDocument, host: LogicHost): LogicE
             ...(hit.previous === undefined ? {} : { previous: hit.previous }),
             ...(hit.result === undefined ? {} : { result: hit.result }),
             functions,
-            call
+            call,
+            resolve
         };
         const context: CommandContext = { copy, scope, host, guard, results: [], after: [], calls: [], durable: [] };
         const from = fromOf(hit.state);
@@ -1030,7 +1034,7 @@ export function createLogicEngine(logic: LogicDocument, host: LogicHost): LogicE
             if (hit.transition.from !== undefined && hit.transition.from !== state) return;
             const path = source.replace(/\{([A-Za-z_][A-Za-z0-9_]*)\}/g, (whole, name: string) => hit.captures[name] ?? whole);
             const trigger = path.includes('*') ? hit.trigger : (host.get(path) ?? null);
-            const scope: Scope = { read: (at) => host.get(at), trigger: trigger ?? null, previous: hit.previous ?? null, captures: hit.captures, functions, call };
+            const scope: Scope = { read: (at) => host.get(at), trigger: trigger ?? null, previous: hit.previous ?? null, captures: hit.captures, functions, call, resolve };
             try {
                 if (!passes(hit.transition.when, scope, trigger)) return;
                 run(unit, { ...hit, ...(state === undefined ? {} : { state }), trigger: trigger ?? null }, 'timer', [path]);
@@ -1082,7 +1086,7 @@ export function createLogicEngine(logic: LogicDocument, host: LogicHost): LogicE
         const state = stateOf(unit);
         for (const [index, transition] of unit.transitions.entries()) {
             if (transition.when.result !== name || (transition.from !== undefined && transition.from !== state)) continue;
-            const scope: Scope = { read: (path) => host.get(path), result, captures: {}, functions, call };
+            const scope: Scope = { read: (path) => host.get(path), result, captures: {}, functions, call, resolve };
             try {
                 if (!passes(transition.when, scope, result.status)) continue;
                 return { transition, index, ...(state === undefined ? {} : { state }), captures: {}, result };
@@ -1127,7 +1131,7 @@ export function createLogicEngine(logic: LogicDocument, host: LogicHost): LogicE
                 const cancel = host.schedule?.(ms, () => {
                     if (stopped || stateOf(unit) !== state) return;
                     armed.delete(unit.id);
-                    const scope: Scope = { read: (path) => host.get(path), captures: {}, functions, call };
+                    const scope: Scope = { read: (path) => host.get(path), captures: {}, functions, call, resolve };
                     try {
                         if (!passes(transition.when, scope, undefined)) {
                             arm();

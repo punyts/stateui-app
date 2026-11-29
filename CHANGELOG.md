@@ -1,6 +1,13 @@
 # Changelog
 
 ## Unreleased
+- **An expression reads a node's state by node reference.** `#title.value` in a `{{ }}` template or a trigger's
+  `if` reads the state path the host resolves it to (`Scope.resolve`), as a command's target does, so a rule can test
+  a field: `{ "when": { "path": "#addBook.pressed", "if": "!empty(#title.value)" } }`. It no longer fails to
+  compile. `readLogic` refuses a reference that names no node (`SUI-LOGIC-PATH`); a `#` in a quoted text is text.
+  `expressionReferences` (new export) lists them. Tests: "should read a node reference in an expression as the node's
+  state", "should refuse a node reference in an expression that names no node, …" and "should not save while a
+  required field is empty, …" in `src/core/logic/saveRecord.test.ts`.
 - **`readLogic` refuses a call of a function expressions lack.** An expression that calls a name outside
   `LOGIC_FUNCTION_NAMES` (the fixed library and `lookup`, new export) is `SUI-LOGIC-EXPRESSION` ("it calls sizee,
   which is no function of logic expressions …") and its unit is dropped, as one that does not compile; it failed every

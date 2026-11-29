@@ -31,6 +31,62 @@ export interface Scope {
     functions?: Readonly<Record<string, (...args: unknown[]) => unknown>>;
     /** The expression function at a function path (`$.functions.<group>.<name>`), when one is loaded */
     call?(path: string): ((...args: unknown[]) => unknown) | undefined;
+    /** A node reference in an expression (`#title.value`) as a state path; undefined when it does not resolve */
+    resolve?(reference: string): string | undefined;
+}
+
+/** A node reference at a place in an expression: `#`, a node id, then steps of names */
+const EXPRESSION_REFERENCE = /#[A-Za-z_][A-Za-z0-9_-]*(?:\.[A-Za-z_$][A-Za-z0-9_$]*)*/y;
+
+/**
+ * The node references of an expression (`#title.value != ''`), each once, in the order they first appear. A `#` inside
+ * a string literal (`'#fff'`) is text, never a reference
+ */
+export function expressionReferences(text: string): string[] {
+    return referencesIn(text).references;
+}
+
+/**
+ * The expression with each node reference replaced by the name `$$node<i>` (`i` its place in `references`), which the
+ * expression library reads as a plain name
+ */
+export function withReferences(text: string): { text: string; references: string[] } {
+    return referencesIn(text);
+}
+
+function referencesIn(text: string): { text: string; references: string[] } {
+    if (!text.includes('#')) return { text, references: [] };
+    const references: string[] = [];
+    let out = '';
+    let quote = '';
+    for (let index = 0; index < text.length; index += 1) {
+        const char = text[index] as string;
+        if (quote !== '') {
+            out += char;
+            if (char === '\\' && index + 1 < text.length) out += text[(index += 1)] as string;
+            else if (char === quote) quote = '';
+            continue;
+        }
+        if (char === "'" || char === '"' || char === '`') {
+            quote = char;
+            out += char;
+            continue;
+        }
+        if (char === '#') {
+            EXPRESSION_REFERENCE.lastIndex = index;
+            const found = EXPRESSION_REFERENCE.exec(text);
+            if (found) {
+                const reference = found[0];
+                let at = references.indexOf(reference);
+                if (at < 0) at = references.push(reference) - 1;
+                out += `$$node${at}`;
+                index += reference.length - 1;
+                continue;
+            }
+        }
+        out += char;
+    }
+    return { text: out, references };
 }
 
 function entries(value: unknown): unknown[] {
@@ -201,11 +257,18 @@ function setIn(target: Record<string, unknown>, steps: readonly string[], value:
  * Runs an expression. State paths (`$.data.x`) are read from the scope; for a path that does not exist the nearest
  * existing parent is read, so `$.data.items.length` still works. `$trigger`, `$previous`, `$result`, `$key`, the
  * captures and a table's inputs are
- * names; functions come from `LOGIC_FUNCTIONS`. Throws `LogicError` on a compile or run error
+ * names; functions come from `LOGIC_FUNCTIONS`. A node reference (`#title.value`) reads the state path the scope
+ * resolves it to. Throws `LogicError` on a compile or run error, and when a node reference does not resolve
  */
 export function evaluate(text: string, scope: Scope): unknown {
-    const expression = compileExpression(withCaptures(text, scope.captures));
+    const named = withReferences(withCaptures(text, scope.captures));
+    const expression = compileExpression(named.text);
     const context: Record<string, unknown> = { ...LOGIC_FUNCTIONS, ...scope.functions };
+    named.references.forEach((reference, index) => {
+        const path = scope.resolve?.(reference);
+        if (path === undefined) throw new LogicError(`${reference} does not resolve`);
+        context[`$$node${index}`] = scope.read(path);
+    });
     for (const [name, key] of Object.entries(scope.captures)) context[`${name}`] = key;
     for (const [name, input] of Object.entries(scope.inputs ?? {})) context[`$${name}`] = input;
     if (scope.trigger !== undefined) context['$trigger'] = scope.trigger;

@@ -558,6 +558,10 @@ see Functions below) for the rest. A cell sets a value in state; listeners (rule
   cryptographic. These and the engine's `lookup` are `LOGIC_FUNCTION_NAMES`; `readLogic` refuses an expression that
   calls any other name (`SUI-LOGIC-EXPRESSION`, `calledNames` finds the calls outside quoted texts), since it fails
   every time it runs. A call at a function path is checked against the functions loaded (`SUI-LOGIC-FUNCTION`).
+  An expression reads a node's state by node reference too: `#title.value` inside `{{ }}` or an `if` is resolved as a
+  command's target is and read when the expression runs (`"if": "!empty(#title.value)"`); a `#` inside a quoted text
+  is text (`'#fff'`), and `expressionReferences` lists the references. A reference that names no node is
+  `SUI-LOGIC-PATH`, and one that does not resolve when the expression runs fails the transition.
 - **Deriving at start.** `engine.start()` first runs, once, each rule or table that only derives values: every
   trigger a `path` without `was` or `after`, every command `set`, `merge`, `copy` or `query`, and no machine.
   Each fires for every concrete path its trigger matches that has a value (`$.data.products.{id}.price` fires for each
