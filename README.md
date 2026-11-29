@@ -544,6 +544,8 @@ see Functions below) for the rest. A cell sets a value in state; listeners (rule
   `$result.reason`), `navigate` (moves `$.route` to the screen `target`, with `value` as the params; see the route
   below) and `reject`. A rule whose only command is `reject` is a **guard**:
   it refuses the change. Trigger and command paths may be under `$.app`, `$.data`, `$.server`, `$.screens` and `$.route`.
+  `LOGIC_COMMAND_SHAPES` says what each command needs and every key it takes; `readLogic` refuses a command that lacks
+  one it needs or carries one it does not take (`"set" does not take "sort"`), and an editor reads the same table.
 - **Values.** `{{ expression }}` templates; `$.path` (a screen name with a dash is read whole, so
   `$.screens.new-order.total` is that screen's, `withScreenNames`), `#node.path` (a node key or composed name, unique in the current
   screen, else in the app node; while validating, in the app node, else among the screens), `$trigger`,

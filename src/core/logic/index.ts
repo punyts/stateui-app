@@ -18,6 +18,7 @@ export type { ReadLogicOptions, ReadLogicResult } from './read.js';
 export {
     LOGIC_COMMANDS,
     LOGIC_COMMAND_KEYS,
+    LOGIC_COMMAND_SHAPES,
     LOGIC_FAILED_EVENT,
     LOGIC_ORIGIN,
     LOGIC_SIDES,
@@ -31,6 +32,8 @@ export type {
     LogicChange,
     LogicCommand,
     LogicCommandName,
+    LogicCommandKey,
+    LogicCommandShape,
     LogicDocument,
     LogicFailure,
     LogicHost,

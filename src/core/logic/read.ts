@@ -5,7 +5,7 @@ import type { JsonObject, JsonValue } from '../types.js';
 import { captureNames, compilePattern, fillCaptures, isStatePath, mayTouch } from '@punyts/state';
 import { expressionPaths, writeSteps } from './writtenPaths.js';
 import { MAX_TABLE_CELLS, compileTable } from './table.js';
-import { LOGIC_COMMAND_KEYS, LOGIC_COMMANDS, LOGIC_SIDES, MAX_DELAY, MAX_EFFECT_CACHE } from './types.js';
+import { LOGIC_COMMAND_KEYS, LOGIC_COMMAND_SHAPES, LOGIC_COMMANDS, LOGIC_SIDES, MAX_DELAY, MAX_EFFECT_CACHE } from './types.js';
 import { isFunctionPath } from '../functions/table.js';
 import type { FunctionLookup, LogicSide, LogicCommand, LogicCompute, LogicDocument, LogicEffect, LogicMachine, LogicRule, LogicTable, LogicTableInput, LogicTableRow, LogicTransition, LogicTrigger } from './types.js';
 import { LOGIC_FUNCTION_NAMES, LogicError, SCOPE_NAMES, calledNames, compileExpression, templateExpressions, withCaptures, withReferences } from './values.js';
@@ -56,24 +56,6 @@ interface TriggerPlace {
     machine?: boolean;
     from?: boolean;
 }
-
-/** The keys each command needs */
-const REQUIRED: Record<LogicCommand['command'], readonly ('target' | 'from' | 'into' | 'value')[]> = {
-    set: ['target'],
-    merge: ['target', 'value'],
-    copy: ['from', 'target'],
-    toggle: ['target'],
-    increment: ['target'],
-    reset: ['target'],
-    'save-data': ['into', 'value'],
-    'delete-data': ['target'],
-    'pull-data': ['from', 'target'],
-    query: ['from', 'into'],
-    notify: ['target'],
-    call: ['target'],
-    reject: [],
-    navigate: ['target']
-};
 
 /** The keys whose text is a path */
 const PATH_KEYS = ['target', 'from', 'into'] as const;
@@ -361,14 +343,17 @@ class Reader {
         const command = name as LogicCommand['command'];
         if (command === 'reject' && !guard) this.shape(path, '"reject" must be the only command of a rule');
         if (command === 'call' && !machine) this.shape(path, '"call" runs only in a machine, which waits for its result');
-        if (command === 'call' && !Object.hasOwn(value, 'as')) this.shape(path, '"call" needs "as"');
         if (Object.hasOwn(value, 'await')) {
             if (value['await'] !== 'durable' && value['await'] !== 'applied') this.shape(`${path}.await`, '"await" must be "durable" or "applied"');
             else if (command !== 'save-data' && command !== 'delete-data') this.shape(`${path}.await`, '"await" is for save-data and delete-data, whose result waits until the write is durable');
             else if (!Object.hasOwn(value, 'as')) this.shape(`${path}.await`, '"await" needs "as": the result that waits');
         }
-        for (const key of REQUIRED[command]) {
+        const shape = LOGIC_COMMAND_SHAPES[command];
+        for (const key of shape.needs) {
             if (!Object.hasOwn(value, key)) this.shape(path, `"${command}" needs "${key}"`);
+        }
+        for (const key of Object.keys(value)) {
+            if (key !== 'command' && (LOGIC_COMMAND_KEYS as readonly string[]).includes(key) && !(shape.takes as readonly string[]).includes(key)) this.shape(`${path}.${key}`, `"${command}" does not take "${key}"`);
         }
         for (const key of PATH_KEYS) {
             if (!Object.hasOwn(value, key)) continue;

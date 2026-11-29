@@ -260,6 +260,7 @@ export type { Breakpoint, FieldSpec, LayoutDefinition, LayoutType } from './layo
 export {
     LOGIC_COMMANDS,
     LOGIC_COMMAND_KEYS,
+    LOGIC_COMMAND_SHAPES,
     LOGIC_FAILED_EVENT,
     LOGIC_FUNCTION_NAMES,
     LOGIC_FUNCTIONS,
@@ -289,6 +290,8 @@ export type {
     LogicChange,
     LogicCommand,
     LogicCommandName,
+    LogicCommandKey,
+    LogicCommandShape,
     InstantiateModuleOptions,
     InstantiateModuleResult,
     LogicDocument,

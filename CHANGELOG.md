@@ -1,6 +1,12 @@
 # Changelog
 
 ## Unreleased
+- **`LOGIC_COMMAND_SHAPES` says what each logic command needs and takes.** A new export: per command, `needs` (the
+  keys it cannot act without) and `takes` (every key it reads). `readLogic` reads it in place of its own table, and
+  now refuses a key a command does not take (`SUI-LOGIC-SHAPE`, `"toggle" does not take "reason"`), which it used to
+  pass and the engine ignored. Magnetic's logic forms read the same table for the keys a sentence holds. Breaking.
+  Test: "should refuse a key a command does not take and one it needs missing, by LOGIC_COMMAND_SHAPES"
+  (`src/core/logic/logic.test.ts`).
 - **`appLanguages` and `matchLanguage` pick an app's language from a browser's.** `appLanguages(body)` lists
   the languages an app body holds, its default first, then those of its app and screen overlays; `matchLanguage(header,
   codes)` answers the code an `Accept-Language` header asks for first, by weight, matching a regional tag to its plain

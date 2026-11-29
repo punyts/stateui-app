@@ -10,6 +10,7 @@ import type { FunctionCode } from '../functions/index.js';
 import { hostFunctions } from '../functions/fixtures/hostFunctions.js';
 import { validateDocument } from '../validate/index.js';
 import {
+    LOGIC_COMMAND_SHAPES,
     WorkingCopy,
     createLogicEngine,
     createLogicIndex,
@@ -1791,6 +1792,24 @@ describe('createLogicEngine: await durable', () => {
         expect(read({ command: 'set', target: '$.data.y', value: 1, await: 'durable' }).join()).toContain('"await" is for save-data and delete-data');
         expect(read({ command: 'save-data', into: '$.data.contacts', value: {}, as: 'r', await: 'soon' }).join()).toContain('"await" must be "durable" or "applied"');
         expect(read({ command: 'save-data', into: '$.data.contacts', value: {}, await: 'durable' }).join()).toContain('"await" needs "as"');
+    });
+
+    it('should refuse a key a command does not take and one it needs missing, by LOGIC_COMMAND_SHAPES', () => {
+        // Arrange
+        const read = (command: JsonObject) => readLogic({ rules: { r: { when: { path: '$.data.x' }, do: [command] } } } as JsonValue).errors.map((error) => error.message);
+
+        // Act
+        const sorted = read({ command: 'set', target: '$.data.y', value: 1, sort: 'name' });
+        const reasoned = read({ command: 'toggle', target: '$.data.y', reason: 'no' });
+        const missing = read({ command: 'copy', target: '$.data.y' });
+        const taken = read({ command: 'increment', target: '$.data.y', value: 2 });
+
+        // Assert
+        expect(sorted.join()).toContain('"set" does not take "sort"');
+        expect(reasoned.join()).toContain('"toggle" does not take "reason"');
+        expect(missing.join()).toContain('"copy" needs "from"');
+        expect(taken).toEqual([]);
+        expect(LOGIC_COMMAND_SHAPES.call.needs).toContain('as');
     });
 });
 
