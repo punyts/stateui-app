@@ -229,6 +229,7 @@ export type { ArticulationName, SharedName } from './articulation/index.js';
 export {
     MAX_MISSING_PER_LANGUAGE,
     appLanguages,
+    applyOwnerLocale,
     buildAppOverlay,
     DEFAULT_LOCALE,
     extractBaseOverlay,
@@ -242,7 +243,7 @@ export {
     validateDocumentLocales,
     validateLocaleOverlay
 } from './locale/index.js';
-export type { AppOverlayOptions, ComponentOverlays, LocaleOverlayOptions } from './locale/index.js';
+export type { AppOverlayOptions, ComponentOverlays, LocaleOverlayOptions, OwnerLocale, OwnerLocaleOptions, OwnerText } from './locale/index.js';
 export {
     ALIGNS,
     BREAKPOINTS,

@@ -1,6 +1,10 @@
 # Changelog
 
 ## Unreleased
+- **`applyOwnerLocale` lays an owner's texts under an app's own translations.** A new export of `/core` with
+  `OwnerLocale`, `OwnerText` and `OwnerLocaleOptions`: the owner's languages become the app's, and a text whose
+  words are an owner text takes the owner's translation wherever the app names none; with the component library it
+  also overrides a component's own text. Test: `src/core/locale/ownerLocale.test.ts`.
 - **`LOGIC_COMMAND_SHAPES` says what each logic command needs and takes.** A new export: per command, `needs` (the
   keys it cannot act without) and `takes` (every key it reads). `readLogic` reads it in place of its own table, and
   now refuses a key a command does not take (`SUI-LOGIC-SHAPE`, `"toggle" does not take "reason"`), which it used to

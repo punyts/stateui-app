@@ -7,5 +7,7 @@ export { validateDocumentLocales } from './documentValidator.js';
 export { MAX_MISSING_PER_LANGUAGE, findUntranslated, validateAppLocale } from './validateAppLocale.js';
 export { validateComponentOverlay } from './validateComponentOverlay.js';
 export { validateLocaleOverlay } from './validateLocaleOverlay.js';
+export { applyOwnerLocale } from './ownerLocale.js';
+export type { OwnerLocale, OwnerLocaleOptions, OwnerText } from './ownerLocale.js';
 export type { AppOverlayOptions, ComponentOverlays } from './buildAppOverlay.js';
 export type { LocaleOverlayOptions } from './types.js';
