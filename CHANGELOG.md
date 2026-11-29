@@ -1,6 +1,10 @@
 # Changelog
 
 ## Unreleased
+- **`appLanguages` and `matchLanguage` pick an app's language from a browser's.** `appLanguages(body)` lists
+  the languages an app body holds, its default first, then those of its app and screen overlays; `matchLanguage(header,
+  codes)` answers the code an `Accept-Language` header asks for first, by weight, matching a regional tag to its plain
+  language (`pt-PT` to `pt`, then `pt-BR`), ignoring `*` and `q=0`. Tests: `src/core/locale/matchLanguage.test.ts`.
 - **An expression reads a node's state by node reference.** `#title.value` in a `{{ }}` template or a trigger's
   `if` reads the state path the host resolves it to (`Scope.resolve`), as a command's target does, so a rule can test
   a field: `{ "when": { "path": "#addBook.pressed", "if": "!empty(#title.value)" } }`. It no longer fails to

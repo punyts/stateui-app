@@ -228,6 +228,7 @@ export {
 export type { ArticulationName, SharedName } from './articulation/index.js';
 export {
     MAX_MISSING_PER_LANGUAGE,
+    appLanguages,
     buildAppOverlay,
     DEFAULT_LOCALE,
     extractBaseOverlay,
@@ -235,6 +236,7 @@ export {
     findUntranslated,
     isContentKey,
     isLanguageCode,
+    matchLanguage,
     validateAppLocale,
     validateComponentOverlay,
     validateDocumentLocales,
