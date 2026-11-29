@@ -123,6 +123,22 @@ export const LOGIC_FUNCTIONS: Readonly<Record<string, (...args: unknown[]) => un
     }
 };
 
+/** The names a logic expression may call a function by: the fixed library and the engine's `lookup` */
+export const LOGIC_FUNCTION_NAMES: readonly string[] = Object.freeze([...Object.keys(LOGIC_FUNCTIONS), 'lookup']);
+
+/**
+ * The names an expression calls as functions (`size(`), each once, outside its quoted texts. A call at a path
+ * (`$.functions.text.upper(`) is not one: function paths are checked against the functions loaded
+ */
+export function calledNames(text: string): string[] {
+    const bare = text.replace(/'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"|`(?:[^`\\]|\\.)*`/g, "''");
+    const names: string[] = [];
+    for (const found of bare.matchAll(/(?<![\w$.])([A-Za-z_][\w$]*)\s*\(/g)) {
+        if (!names.includes(found[1] as string)) names.push(found[1] as string);
+    }
+    return names;
+}
+
 const compiled = new Map<string, CompiledExpression>();
 const MAX_CACHED = 512;
 

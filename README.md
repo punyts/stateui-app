@@ -555,7 +555,9 @@ see Functions below) for the rest. A cell sets a value in state; listeners (rule
   `today()` the local date as `YYYY-MM-DD`, for a "due today" comparison. `random(seed)` is a number in [0, 1) and `random(seed, n)` a whole number from 0 to n - 1; the
   value depends only on the seed (read as its JSON text), so every replica and the authority compute the same one: seed it
   from state (`random($.data.game.id + ':' + $.data.game.turn, 6)`). A missing seed or a bad `n` gives `null`; it is not
-  cryptographic.
+  cryptographic. These and the engine's `lookup` are `LOGIC_FUNCTION_NAMES`; `readLogic` refuses an expression that
+  calls any other name (`SUI-LOGIC-EXPRESSION`, `calledNames` finds the calls outside quoted texts), since it fails
+  every time it runs. A call at a function path is checked against the functions loaded (`SUI-LOGIC-FUNCTION`).
 - **Deriving at start.** `engine.start()` first runs, once, each rule or table that only derives values: every
   trigger a `path` without `was` or `after`, every command `set`, `merge`, `copy` or `query`, and no machine.
   Each fires for every concrete path its trigger matches that has a value (`$.data.products.{id}.price` fires for each

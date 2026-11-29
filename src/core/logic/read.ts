@@ -8,7 +8,7 @@ import { MAX_TABLE_CELLS, compileTable } from './table.js';
 import { LOGIC_COMMAND_KEYS, LOGIC_COMMANDS, LOGIC_SIDES, MAX_DELAY, MAX_EFFECT_CACHE } from './types.js';
 import { isFunctionPath } from '../functions/table.js';
 import type { FunctionLookup, LogicSide, LogicCommand, LogicCompute, LogicDocument, LogicEffect, LogicMachine, LogicRule, LogicTable, LogicTableInput, LogicTableRow, LogicTransition, LogicTrigger } from './types.js';
-import { LogicError, SCOPE_NAMES, compileExpression, templateExpressions, withCaptures } from './values.js';
+import { LOGIC_FUNCTION_NAMES, LogicError, SCOPE_NAMES, calledNames, compileExpression, templateExpressions, withCaptures } from './values.js';
 
 /** What a unit's `run` must be */
 const RUN_SHAPE = '"run" must be a function path: "$.functions.<group>.<name>", or "$.components.<component>.functions.<name>" for a component function';
@@ -131,6 +131,12 @@ class Reader {
             compiled = compileExpression(filled);
         } catch (error) {
             this.errors.push(buildError('SUI-LOGIC-EXPRESSION', { path, name: (error as LogicError).message, statePath: path }));
+            return;
+        }
+        // A call by a name the expression library lacks fails every time it runs: the names are a closed list
+        const unknownCall = calledNames(filled).find((name) => !LOGIC_FUNCTION_NAMES.includes(name) && compiled.variables.includes(name));
+        if (unknownCall !== undefined) {
+            this.errors.push(buildError('SUI-LOGIC-EXPRESSION', { path, name: `it calls ${unknownCall}, which is no function of logic expressions (they are ${LOGIC_FUNCTION_NAMES.join(', ')})`, statePath: path }));
             return;
         }
         const functions = this.options.functions;

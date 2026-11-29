@@ -1,6 +1,12 @@
 # Changelog
 
 ## Unreleased
+- **`readLogic` refuses a call of a function expressions lack.** An expression that calls a name outside
+  `LOGIC_FUNCTION_NAMES` (the fixed library and `lookup`, new export) is `SUI-LOGIC-EXPRESSION` ("it calls sizee,
+  which is no function of logic expressions …") and its unit is dropped, as one that does not compile; it failed every
+  time it ran. `calledNames` (new export) finds the calls outside quoted texts; a call at a function path is checked as
+  before. Test: "should refuse an expression that calls a function by a name the expression library lacks, …" in
+  `src/core/logic/logic.test.ts`.
 - **The validator refuses a command written without what its component says it needs (`SUI-ON-NEED`).** Breaking.
   `commandNeeds` was read only by editors, so `{ "command": "select", "target": "#tabs" }` passed and did nothing when
   run. `validateOn` now refuses a `value` command with neither `value` nor `from` and a `row` command not aimed at

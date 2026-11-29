@@ -2053,6 +2053,24 @@ describe('readLogic: functions', () => {
         expect(Object.keys(result.logic.computes ?? {})).toEqual(['tax']);
         expect(Object.keys(result.logic.rules ?? {})).toEqual(['label']);
     });
+
+    it('should refuse an expression that calls a function by a name the expression library lacks, and not one quoted or at a path', () => {
+        // Arrange
+        const logic = {
+            rules: {
+                typo: { when: { path: '$.data.items' }, do: [{ command: 'set', target: '$.data.count', value: '{{ sizee($.data.items) }}' }] },
+                fine: { when: { path: '$.data.items' }, do: [{ command: 'set', target: '$.data.label', value: "{{ upper('nope(') + string(coalesce($.data.items, 0)) }}" }] }
+            }
+        } as unknown as JsonValue;
+
+        // Act
+        const result = readLogic(logic);
+
+        // Assert
+        expect(result.errors.map((error) => [error.code, error.statePath])).toEqual([['SUI-LOGIC-EXPRESSION', '$.logic.rules.typo.do.0.value']]);
+        expect(result.errors[0]?.message).toContain('it calls sizee, which is no function of logic expressions');
+        expect(Object.keys(result.logic.rules ?? {})).toEqual(['fine']);
+    });
 });
 
 describe('values: random', () => {
