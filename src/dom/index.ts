@@ -4,9 +4,9 @@ export { createNodeLocale, registerLocaleStep, switchLocale } from './locale/ind
 export type { LocaleStepHandle, LocaleStore, NodeLocale, NodeLocaleOptions, NodeLocaleStore } from './locale/index.js';
 export { generateSharedSheet } from './articulation/index.js';
 export { generateLayoutBase, generateLayoutSheet, generateLayoutSheets } from './layout/index.js';
-export { mountApp, mountSteps, registerMountStep } from './mount/index.js';
+export { EMBEDDED_REQUESTS, MAX_ANSWER_BYTES, fetchRequests, mountApp, mountSteps, noRequests, pageRequests, registerMountStep } from './mount/index.js';
 export { APP_OPEN_EVENT, answerAppRequests } from './embed/index.js';
-export type { AppAsk, AppHost, AppOpenRequest, AttachedApp, EmbeddedApp, OpenedApp } from './embed/index.js';
+export type { AppAsk, AppHost, AppOpenRequest, AttachedApp, EmbeddedApp, EmbeddedState, OpenedApp } from './embed/index.js';
 export { NAVIGATE_EVENT, ROUTE_STEP } from './route/index.js';
 export type { NavigateRequest } from './route/index.js';
 export type { AppState, MountContext, MountedApp, MountOptions, MountStep, StartedContext } from './mount/index.js';

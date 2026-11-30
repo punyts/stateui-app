@@ -12,7 +12,7 @@ export { FUNCTION_KINDS, FUNCTION_PATH, FunctionTable, HOST_GROUP, catalogOf, fu
 export type { FunctionCatalog, FunctionCode, FunctionEntry, FunctionKind, FunctionPointer, HostFunction, LoadedFunction } from './functions/index.js';
 export { MAX_DATA_BYTES, MAX_DEPTH, MAX_DOCUMENT_BYTES, MAX_NODES, checkLimits } from './limits.js';
 export type { PeerShare } from './types.js';
-export { APP_EVENTS, DOCUMENT_KEYS, META_KEYS, META_KEY_NAMES, PREFIXES, RESERVED_KEYS, RESERVED_KEY_NAMES, SYNC_NOTICES, isAppEvent } from './types.js';
+export { APP_EVENTS, DOCUMENT_KEYS, MESSAGE_PREFIX, META_KEYS, META_KEY_NAMES, PREFIXES, RESERVED_KEYS, RESERVED_KEY_NAMES, SYNC_NOTICES, isAppEvent } from './types.js';
 export type { AppDocument, AppEventName, AppTheme, DocumentScreen, JsonObject, JsonValue, Node, ThemeOverlay, ThemeState } from './types.js';
 export {
     COMMAND_NEEDS,
@@ -284,7 +284,14 @@ export {
     readLogic,
     readModule,
     MAX_TABLE_CELLS,
-    compileTable
+    compileTable,
+    REQUEST_METHODS,
+    EdgeFailure,
+    MAX_ROUTE_LENGTH,
+    edgeAnswer,
+    edgeCall,
+    routeFields,
+    routeProblem
 } from './logic/index.js';
 export type {
     LogicAnswer,
@@ -318,6 +325,11 @@ export type {
     LogicEffectInfo,
     LogicEffectRequest,
     LogicEffectStatus,
+    LogicEffectError,
+    LogicEdgeAnswer,
+    LogicEdgeCall,
+    LogicRequestAdapter,
+    RequestMethod,
     LogicTableRow,
     LogicTraceEvent,
     LogicTraceOutcome,
@@ -474,7 +486,7 @@ export { checkSharedData } from './validate/index.js';
 export type { AppValidation, AppValidationError, AssembleOptions, AssembleResult, PartSource, ValidateAppOptions } from './assemble/index.js';
 export { splitDocument } from './convert/index.js';
 export type { SplitInput, SplitProblem, SplitRename, SplitResult } from './convert/index.js';
-export { NAVIGATE_COMMAND, ROUTE_PATH, checkNavigate, initialRoute, isRouteRefusal, paramDefaults, routeTo } from './route/index.js';
+export { NAVIGATE_COMMAND, ROUTE_PATH, checkNavigate, initialRoute, isRouteRefusal, keptRoutes, paramDefaults, routeTo } from './route/index.js';
 export type { NavigateProblem, RouteScreens, RouteState } from './route/index.js';
 export { APP_COMPONENT, findAppNodes, screenPath } from './route/index.js';
 export { FRAGMENT_PREFIX, formatFragment, parseFragment, sameRoute } from './route/index.js';

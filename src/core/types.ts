@@ -33,6 +33,11 @@ export interface DocumentScreen {
     title?: string;
     /** Typed param declarations by name */
     params?: JsonObject;
+    /**
+     * The screen keeps the params a person last had on it (`$.route.kept`, in their instance): a `navigate` that names
+     * no params returns to them instead of the defaults
+     */
+    keep?: boolean;
     root: Node;
     /** Overlays of the screen's content by language code, relative to the screen's root (`$.screens.{name}`) */
     locales?: Record<string, JsonObject>;
@@ -77,8 +82,11 @@ export interface AppDocument {
 /** The app events the host raises, which the root node's (`$.app`) `on` entries may use */
 export const APP_EVENTS = ['sync.rejected', 'sync.requested', 'logic.failed'] as const;
 
-/** An app event: one of `APP_EVENTS`, or `notify.<name>` raised by the logic's `notify` command */
-export type AppEventName = (typeof APP_EVENTS)[number] | `notify.${string}`;
+/**
+ * An app event: one of `APP_EVENTS`, `notify.<name>` raised by the logic's `notify` command, or `message.<name>`, a
+ * message the app's host or the `appFrame` around it sends in (JSON only)
+ */
+export type AppEventName = (typeof APP_EVENTS)[number] | `notify.${string}` | `message.${string}`;
 
 /**
  * The messages an app's toasts (`$.app.toasts`, a `toastRegion`) show by themselves when the root node has no entry
@@ -92,9 +100,15 @@ export const SYNC_NOTICES = { unsaved: 'syncUnsaved', rejected: 'syncRejected', 
 /** `notify.<name>`: the app events the logic's `notify` command raises */
 const NOTIFY_EVENT = /^notify.[A-Za-z][A-Za-z0-9_-]{0,63}$/;
 
-/** True for a name in `APP_EVENTS` or a `notify.<name>` event */
+/** The start of the app events a host or an `appFrame` sends into an app: `message.<name>` */
+export const MESSAGE_PREFIX = 'message.';
+
+/** `message.<name>`: a message sent into the app */
+const MESSAGE_EVENT = /^message\.[A-Za-z][A-Za-z0-9_-]{0,63}$/;
+
+/** True for a name in `APP_EVENTS`, a `notify.<name>` or a `message.<name>` event */
 export function isAppEvent(name: unknown): name is string {
-    return typeof name === 'string' && ((APP_EVENTS as readonly string[]).includes(name) || NOTIFY_EVENT.test(name));
+    return typeof name === 'string' && ((APP_EVENTS as readonly string[]).includes(name) || NOTIFY_EVENT.test(name) || MESSAGE_EVENT.test(name));
 }
 
 export const DOCUMENT_KEYS = ['theme', 'themes', 'appThemes', 'locale', 'data', 'app', 'screens', 'start', 'composed', 'locales', 'logic', 'icons', 'ephemeral', 'local', 'secret', 'share', 'external'] as const;

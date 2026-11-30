@@ -25,8 +25,10 @@ export {
     MAX_CHAIN_DEPTH,
     MAX_DELAY,
     MAX_EFFECT_CACHE,
-    NOTIFY_PREFIX
+    NOTIFY_PREFIX,
+    REQUEST_METHODS
 } from './types.js';
+export { EdgeFailure, MAX_ROUTE_LENGTH, edgeAnswer, edgeCall, routeFields, routeProblem } from './request.js';
 export type {
     LogicAnswer,
     LogicChange,
@@ -54,6 +56,11 @@ export type {
     LogicEffectInfo,
     LogicEffectRequest,
     LogicEffectStatus,
+    LogicEffectError,
+    LogicEdgeAnswer,
+    LogicEdgeCall,
+    LogicRequestAdapter,
+    RequestMethod,
     LogicTableRow,
     LogicTraceEvent,
     LogicTraceOutcome,

@@ -344,7 +344,7 @@ value is `SUI-STATE-RUNTIME`.
 
 Layouts, node overrides, ordered keys, `on` entries and the node limit cover the screens as they cover `app`.
 `core/route/` holds the route: `ROUTE_PATH` (`$.route`), `APP_COMPONENT` (`app`), `screenPath(name)`
-(`$.screens.{name}`), `findAppNodes(value, path)` (the paths of the `app` nodes in a tree), `RouteState` (`{ screen, params }`), `paramDefaults(declarations)`
+(`$.screens.{name}`), `findAppNodes(value, path)` (the paths of the `app` nodes in a tree), `RouteState` (`{ screen, params, kept? }`), `paramDefaults(declarations)`
 and `initialRoute(document)`, the `start` screen with copies of its params' defaults (undefined without screens).
 
 **Navigating.** `{ "command": "navigate", "target": "product", "value": { "id": "$row.id" } }` moves `$.route` to a
@@ -360,6 +360,14 @@ only; a command with `from` by screen only). A node whose component has a string
 `menuItem`) is checked the same way, with its `params`: the errors are at the node's `.screen` or `.params`. A
 component command named `navigate` is shadowed by the system command. An `on` command in a screen whose target is
 under `$.app` (the app's `toasts`) is found from the root at `$.app`.
+
+**Kept views.** A screen with `keep: true` keeps the params a person last had on it: `routeTo(screens, screen, params,
+current)` records them in `$.route.kept` (`{ <screen>: params }`), and a `navigate` to that screen that names no params
+(none, `null` or `{}`) returns to them while they still fit, else to the defaults. `$.route` is the person's instance
+state, so the kept views go with them across sessions and devices; `layInstance` keeps those of screens that still keep
+their params and still fit (`keptRoutes(screens, kept)`). `checkNavigate` does not ask a keeping screen's required
+params of a navigate that names none. Node state a person changes (a viewport's pan and zoom) is kept in the instance
+as before. Tests: `src/core/route/navigate.test.ts` ("routeTo: kept views"), `src/core/snapshot/instance.test.ts`.
 
 **The app node.** An app is its screens. In an app with screens `$.app` is an `app` node: its `layout` (any layout
 type) places the screens, which are its layout items, by each screen root's `placement`; it holds the app-wide things
@@ -530,6 +538,22 @@ see Functions below) for the rest. A cell sets a value in state; listeners (rule
   records map with no call. Removing the request makes the status `idle`. With no function at the path the host's
   `effect(request, signal)` answers (the MCP server asks its agent); with neither, the status is an error. Effects run
   after a chain settles, never inside one, and `engine.effects()` reports each one's token, running call and cache size.
+  `error` (a path) gets `{ reason, status? }` when a call fails and is removed when an answer comes.
+- **Request effects.** An effect with `route` (and `method`, one of `REQUEST_METHODS`: `GET`, the default, `POST`,
+  `PUT`, `PATCH`, `DELETE`) instead of `run` calls a route of the browser edge: a path relative to the page's origin
+  (`/apps/{app}/screens`; `routeProblem` refuses a host, a scheme, a query, `.`/`..` and partial `{name}` steps). Each
+  `{name}` step is the request's field of that name, URL-encoded (`.` and `..` are refused); `GET` and `DELETE` send the other fields as the query,
+  the other methods as the JSON body (`edgeCall`). A 2xx answer is the `value`, or records for an effect with `records`
+  or `window` (`{ first?, records, total? }`); any other status fails with the body's `message` or `error` and the
+  status (`edgeAnswer`). The engine calls the host's `request(call, signal)` adapter (`LogicRequestAdapter`); without
+  one the effect fails. A request effect calls as the person, so it runs in the browser: its side defaults to
+  `browser`, `runs: "server"` is `SUI-LOGIC-RUNS`, and so is a `$.server` path in any of its paths, with or without
+  `runs`. `mountApp` passes `MountOptions.request`, by default `fetchRequests(origin)` of the page (same-origin
+  cookies, JSON, `redirect: 'error'`, a path that leaves the origin refused, at most `MAX_ANSWER_BYTES` bytes of answer
+  read, by `Content-Length` and then counted on the stream: `boundedText`). An `embedded` app (one inside another)
+  gets `EMBEDDED_REQUESTS`, which calls nothing, unless its host passes an adapter (`OpenedApp.options.request`). A
+  runtime in a frame gets `noRequests(reason)` unless `RuntimeOptions.request` gives one; an in-page runtime uses the
+  page's (`pageRequests`). Tests: `src/core/logic/request.test.ts`.
   ```json
   "fetchOrders": { "request": "$.data.orders.request", "run": "$.functions.host.ordersFetch", "status": "$.data.orders.status",
     "records": { "into": "$.data.orders.records", "key": "id" }, "window": "#orderList", "cache": 20 }
@@ -582,7 +606,7 @@ see Functions below) for the rest. A cell sets a value in state; listeners (rule
   (`@punyts/stateui-mcp`), except the units with `runs: "browser"`, which `mountApp` runs in the page on the person's
   own changes; their writes reach the server as the person's do, so its units and guards run on them. Every unit takes
   `runs` (`"server"`, the default, or `"browser"`); `logicFor(logic, side)` gives the units of one side. A browser unit
-  may not be a guard (it protects the data, and a browser can be bypassed), an effect (its secrets are on the server),
+  may not be a guard (it protects the data, and a browser can be bypassed), an effect that runs a function (its secrets are on the server; a request effect runs only in the browser),
   use `call` (the server answers it) or name a `$.server` path (it never reaches a browser): `SUI-LOGIC-RUNS`, with
   the place and the reason. `logicRunOrder(logic)` lists the units in the order the engine runs them, with the paths
   each reads and writes, for build tools. The engine itself (`createLogicEngine`, `createLogicIndex`, `readLogic`) has no
@@ -800,10 +824,10 @@ const { store, errors, dispose } = mountApp(host, document, library, { onRaised 
 **Apps inside an app.** `MountOptions.apps` is the page's `AppHost` (`src/dom/embed/`): with it, `mountApp` answers the
 `ui-app-open` event (`APP_OPEN_EVENT`, bubbling and composed) that a component such as `embeddedApp` raises below its
 host. The detail is an `AppOpenRequest`: what is asked (`AppAsk`: `app`, the name the host knows it by, never a URL;
-`screen?`; `live`), the `element` to mount in, `onRaised`, `onNavigate` and `respond`. `answerAppRequests` stops the
+`screen?`; `live`; `by?`, `address` when `app` is a statenet address, as `appFrame` asks), the `element` to mount in, `onRaised`, `onNavigate` and `respond`. `answerAppRequests` stops the
 event, calls `apps.open(ask)` and mounts the `OpenedApp` it gives (`document`, `library`, `options?`, `hooks?`) with
 `mountApp` and `{ route: false, embedded: true }`, on the asked screen; `respond` gets an `EmbeddedApp`
-(`navigate(screen)`, `dispose()`). The app inside has its own store, resolver and root, and the events of its nodes with an `@id` and the
+(`navigate(screen)`, `dispose()`, `state` (`EmbeddedState`: `get(path)` and `follow(root, changed)`, the app's live state read only), `message(name, payload)`, which raises the app event `message.<name>` in it, and `grant(grant)` when `OpenedApp.grant` takes grants). The app inside has its own store, resolver and root, and the events of its nodes with an `@id` and the
 screens it moves to itself reach `onRaised` and `onNavigate`. `OpenedApp.follows` is another app's store (a live one, for a preview):
 its `$.data` is copied in at mount and each change after is followed. `mounted` and `disposed` tell the host when the
 app comes and goes. A refused or failed open is a warning naming the app, and the request's promise rejects.
@@ -910,7 +934,7 @@ Code is in `src/runtime/`. `protocol` holds the closed set of messages and the v
 
 **`createRuntime({ host, nonce, library, post, inPage?, chunkBase?, ...RuntimeOptions })`** mounts on `host` and returns a `RuntimeCore`: `handle(data)` takes one message of the host (dropped and counted when it is not valid or has another nonce), `post(message, transfer?)` sends the runtime's own, `app()` is the `MountedApp` mounted now, `key(event)` takes the host's chords, `failure(event)` reports an error of the page, `foreign()` counts a message from another source, and `stats()` and `dispose()`. With `inPage: true` the host element is part of a larger page rather than a frame's body: the app is mounted `embedded`, and `inspect` and `watch` find only the nodes inside `host` and answer in `host`'s own pixels, dividing out any zoom (a CSS transform) around it, as a frame's answers are. `chunkBase` is the URL the 3D chunk script is looked for under (`./` by default). Test: `createRuntime.browser.test.ts`. `apps` (an `AppHost`) is passed to the app it loads as `MountOptions.apps`, so an `embeddedApp` inside it reaches the page's app host. Each runtime has a locale step of its own (`createLocaleStep`), registered under `LOCALE_STEP_NAME` only while it mounts its app and then given back to a step the page registered, so several runtimes in one page each switch their own app's language, also after a new `load`.
 
-**Messages.** Every message is `{ v: 1, nonce, type, ...fields }` (`PROTOCOL_VERSION`). Host to runtime: `load` (`document`, optional `state` = `{ data, app }`, `instance` (an `AppInstance`, laid over the definition as `MountOptions.instance`), `icons`, `mode`: `standalone`, `persisted` or `full`, `chunks`: `{ "3d"?: hash }`, see 3D chunk below, `keys`, the chords the host takes, and `files`, see File URLs below), `write` (`writes`: `{ path, value }` or `{ path, remove: true }` below `$.data`, `$.app`, `$.screens`, `$.theme`, `$.locale`, the sync status `$.runtime.sync` or the requests `$.runtime.requests`, and optional `icons`; a whole node below `$.app` or `$.screens.{name}` is mounted, and a write of the protected `$.route` is refused), `event` (`name` from `APP_EVENTS`, `payload?`), `command` (`target`, `command`, `value?`), `locale` (`locale`), `theme` (`kind`, `name`), `grant` (`grant`, see File URLs below), `ping` (`id`), `inspect` (`id` and `at` or `paths`), `fileProgress`, `fileResult`, `fileData`, `fileReleased` and `fileExported` (see Files below). Runtime to host: `ready`, `change` (`change`: `{ id, path, op, value? }`, `op` one of `CHANGE_OPS`), `raised` (`id`, `event`, `value?`, `row?`), `error` (`errors`: `{ code, message, severity?, statePath?, component? }`) `pong` (`id`), `file`, `fileCancel`, `fileRead`, `fileRelease`, `fileExport`, `key` (`key`), `decide` (`action`: `approve`, `reject` or `withdraw`, `id`, `note?` with `reject`) and `inspected` (`id`, `at?`, `nodes`).
+**Messages.** Every message is `{ v: 1, nonce, type, ...fields }` (`PROTOCOL_VERSION`). Host to runtime: `load` (`document`, optional `state` = `{ data, app }`, `instance` (an `AppInstance`, laid over the definition as `MountOptions.instance`), `icons`, `mode`: `standalone`, `persisted` or `full`, `chunks`: `{ "3d"?: hash }`, see 3D chunk below, `keys`, the chords the host takes, and `files`, see File URLs below), `write` (`writes`: `{ path, value }` or `{ path, remove: true }` below `$.data`, `$.app`, `$.screens`, `$.theme`, `$.locale`, the sync status `$.runtime.sync` or the requests `$.runtime.requests`, and optional `icons`; a whole node below `$.app` or `$.screens.{name}` is mounted, and a write of the protected `$.route` is refused), `event` (`name` from `APP_EVENTS` or a `message.<name>`, `payload?`), `command` (`target`, `command`, `value?`), `locale` (`locale`), `theme` (`kind`, `name`), `grant` (`grant`, see File URLs below), `ping` (`id`), `inspect` (`id` and `at` or `paths`), `fileProgress`, `fileResult`, `fileData`, `fileReleased` and `fileExported` (see Files below). Runtime to host: `ready`, `change` (`change`: `{ id, path, op, value? }`, `op` one of `CHANGE_OPS`), `raised` (`id`, `event`, `value?`, `row?`), `error` (`errors`: `{ code, message, severity?, statePath?, component? }`) `pong` (`id`), `file`, `fileCancel`, `fileRead`, `fileRelease`, `fileExport`, `key` (`key`), `decide` (`action`: `approve`, `reject` or `withdraw`, `id`, `note?` with `reject`) and `inspected` (`id`, `at?`, `nodes`).
 
 **`validateMessage(value)`** returns `{ ok: true, message }` or `{ ok: false, reason }`. The reason is `invalid` (not an object of the protocol, wrong version, no nonce, a wrong or extra field, a write or change outside the paths above or through `__proto__`, a change to `$.runtime`, an `event` that is not an app event), `unknown` (a type outside the set) or `oversized` (over `MESSAGE_BYTE_LIMITS` for its type, or not serialisable). It does not compare the nonce. Limits (`limits.ts`): load 3 MiB, write and change 512 KiB, event, raised, error and command 64 KiB, the small types 1 KiB; 500 writes per message; 50 errors per error message. The `icons` map (`isIconsMap`) has at most 256 icons named in lower-case words, each `{ outline, filled? }` with at most 32 paths of at most 8 KiB, only SVG path data characters, and at most 256 KiB in all.
 

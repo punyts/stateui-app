@@ -93,6 +93,11 @@ describe('validateDocument with screens', () => {
         expect(codesAndPaths(validateDocument(documentWith('screens.home.locales', []), LIBRARY).errors)).toEqual(['SUI-DOC-SCREEN $.screens.home']);
     });
 
+    it('should take keep as true or false on a screen and refuse anything else', () => {
+        expect(validateDocument(documentWith('screens.product.keep', true), LIBRARY).errors).toEqual([]);
+        expect(codesAndPaths(validateDocument(documentWith('screens.product.keep', 'yes'), LIBRARY).errors)).toEqual(['SUI-DOC-SCREEN $.screens.product']);
+    });
+
     it('should need an app node with no children at $.app and none elsewhere', () => {
         // Arrange
         const notApp = documentWith('app', { component: 'panel', children: { header: { component: 'text' } } });

@@ -1,0 +1,278 @@
+import { describe, expect, it } from 'vitest';
+import { cloneJson, isObject } from '../resolve/merge.js';
+import type { JsonObject, JsonValue } from '../types.js';
+import { isAppEvent } from '../types.js';
+import { requestToken } from './effects.js';
+import { EdgeFailure, createLogicEngine, edgeAnswer, edgeCall, logicFor, readLogic, routeProblem } from './index.js';
+import type { LogicDocument, LogicEdgeAnswer, LogicEdgeCall, LogicHost, LogicWrite } from './index.js';
+
+function walk(state: JsonValue, path: string): JsonValue | undefined {
+    let current: JsonValue | undefined = state;
+    for (const step of path === '$' ? [] : path.slice(2).split('.')) {
+        if (!isObject(current) || !Object.hasOwn(current, step)) return undefined;
+        current = current[step];
+    }
+    return current;
+}
+
+/** A host over a plain state object that applies each commit */
+function stateHost(initial: JsonObject, overrides: Partial<LogicHost> = {}) {
+    const root = cloneJson(initial) as JsonObject;
+    const apply = (write: LogicWrite): void => {
+        const steps = write.path.slice(2).split('.');
+        let current = root;
+        for (const step of steps.slice(0, -1)) {
+            if (!isObject(current[step])) current[step] = {};
+            current = current[step] as JsonObject;
+        }
+        const last = steps[steps.length - 1] as string;
+        if (write.value === undefined) delete current[last];
+        else current[last] = cloneJson(write.value);
+    };
+    const host: LogicHost = {
+        get: (path) => walk(root, path),
+        commit: (writes) => {
+            for (const write of writes) apply(write);
+        },
+        failed: () => undefined,
+        ...overrides
+    };
+    return { host, get: (path: string) => walk(root, path) };
+}
+
+const flush = async (): Promise<void> => {
+    for (let index = 0; index < 8; index += 1) await Promise.resolve();
+};
+
+const SCREENS: LogicDocument = Object.freeze({
+    effects: {
+        loadScreens: {
+            request: '$.data.screens.request',
+            method: 'GET',
+            route: '/apps/{app}/screens',
+            status: '$.data.screens.status',
+            value: '$.data.screens.list',
+            error: '$.data.screens.error'
+        }
+    }
+}) as LogicDocument;
+
+describe('routeProblem', () => {
+    it('should take a path of the page’s origin with literal and whole {name} steps', () => {
+        // Act
+        const problems = ['/', '/apps', '/apps/{app}/screens', '/a.b~c-d_e'].map(routeProblem);
+
+        // Assert
+        expect(problems).toEqual([undefined, undefined, undefined, undefined]);
+    });
+
+    it('should refuse another host, a scheme, a query, dot steps, empty steps and partial fields', () => {
+        // Act
+        const problems = ['', 'apps', '//evil.example/x', 'https://evil.example/x', '/apps?x=1', '/apps/../admin', '/apps/./x', '/apps//x', '/apps/x{id}', '/apps\\x', 3].map((route) =>
+            routeProblem(route as JsonValue)
+        );
+
+        // Assert
+        expect(problems.every((problem) => typeof problem === 'string')).toBe(true);
+    });
+});
+
+describe('edgeCall', () => {
+    it('should fill {name} steps from the request and send the other fields as the query of a GET', () => {
+        // Act
+        const call = edgeCall({ method: 'GET', route: '/apps/{app}/screens' }, { app: 'shop one', page: 2, filter: { open: true }, none: null });
+
+        // Assert
+        expect(call).toEqual({ method: 'GET', path: '/apps/shop%20one/screens?page=2&filter=%7B%22open%22%3Atrue%7D' });
+    });
+
+    it('should send the other fields as the JSON body of a POST, and a request that is not an object as it is', () => {
+        // Act
+        const fields = edgeCall({ method: 'POST', route: '/apps/{app}/notes' }, { app: 'shop', text: 'Hi' });
+        const whole = edgeCall({ method: 'PUT', route: '/flags' }, ['a', 'b']);
+
+        // Assert
+        expect(fields).toEqual({ method: 'POST', path: '/apps/shop/notes', body: { text: 'Hi' } });
+        expect(whole).toEqual({ method: 'PUT', path: '/flags', body: ['a', 'b'] });
+    });
+
+    it('should fail when a {name} step has no text or number field', () => {
+        // Act
+        const missing = (): LogicEdgeCall => edgeCall({ route: '/apps/{app}' }, { other: 1 });
+        const empty = (): LogicEdgeCall => edgeCall({ route: '/apps/{app}' }, { app: '' });
+
+        // Assert
+        expect(missing).toThrow(EdgeFailure);
+        expect(empty).toThrow('the request has no text or number field "app" for the route');
+    });
+});
+
+describe('edgeAnswer', () => {
+    it('should answer a value, or records for an effect with records', () => {
+        // Act
+        const value = edgeAnswer({}, { status: 200, value: { ok: true } });
+        const records = edgeAnswer({ records: { into: '$.data.r', key: 'id' } }, { status: 200, value: { first: 0, records: [{ id: 'a' }], total: 1 } });
+        const empty = edgeAnswer({}, { status: 204 });
+
+        // Assert
+        expect(value).toEqual({ value: { ok: true } });
+        expect(records).toEqual({ first: 0, records: [{ id: 'a' }], total: 1 });
+        expect(empty).toEqual({});
+    });
+
+    it('should fail with the body’s message and the status outside 2xx', () => {
+        // Act
+        const failure = (answer: LogicEdgeAnswer): EdgeFailure | undefined => {
+            try {
+                edgeAnswer({}, answer);
+                return undefined;
+            } catch (error) {
+                return error as EdgeFailure;
+            }
+        };
+
+        // Assert
+        expect(failure({ status: 403, value: { message: 'not yours' } })).toEqual(expect.objectContaining({ message: 'not yours', status: 403 }));
+        expect(failure({ status: 500 })).toEqual(expect.objectContaining({ message: 'the route answered 500', status: 500 }));
+    });
+});
+
+describe('createLogicEngine: request effects', () => {
+    it('should call the route through the host’s adapter and write the value, clearing an earlier error', async () => {
+        // Arrange
+        const calls: LogicEdgeCall[] = [];
+        const memory = stateHost(
+            { data: { screens: { error: { reason: 'old' } } } },
+            {
+                request: (call) => {
+                    calls.push(call);
+                    return Promise.resolve({ status: 200, value: ['home', 'about'] });
+                }
+            }
+        );
+        const engine = createLogicEngine(SCREENS, memory.host);
+        engine.start();
+
+        // Act
+        memory.host.commit([{ path: '$.data.screens.request', value: { app: 'shop' } }]);
+        engine.changes([{ path: '$.data.screens.request', value: { app: 'shop' } }]);
+        await flush();
+
+        // Assert
+        expect(calls).toEqual([{ method: 'GET', path: '/apps/shop/screens' }]);
+        expect(memory.get('$.data.screens.list')).toEqual(['home', 'about']);
+        expect(memory.get('$.data.screens.status')).toEqual(expect.objectContaining({ token: requestToken({ app: 'shop' }), state: 'ready' }));
+        expect(memory.get('$.data.screens.error')).toBeUndefined();
+    });
+
+    it('should write the reason and the HTTP status at the error path when the route refuses', async () => {
+        // Arrange
+        const memory = stateHost({ data: { screens: { request: { app: 'shop' } } } }, { request: () => Promise.resolve({ status: 404, value: { error: 'no such app' } }) });
+
+        // Act
+        createLogicEngine(SCREENS, memory.host).start();
+        await flush();
+
+        // Assert
+        expect(memory.get('$.data.screens.error')).toEqual({ reason: 'no such app', status: 404 });
+        expect(memory.get('$.data.screens.status')).toEqual(expect.objectContaining({ state: 'error', reason: 'no such app' }));
+    });
+
+    it('should fail without a request adapter', async () => {
+        // Arrange
+        const memory = stateHost({ data: { screens: { request: { app: 'shop' } } } });
+
+        // Act
+        createLogicEngine(SCREENS, memory.host).start();
+        await flush();
+
+        // Assert
+        expect(memory.get('$.data.screens.error')).toEqual({ reason: 'no request adapter is given, so no route can be called' });
+    });
+});
+
+describe('readLogic: request effects', () => {
+    it('should read a request effect, run it in the browser and list its error path in its writes', () => {
+        // Act
+        const result = readLogic(SCREENS as unknown as JsonValue);
+
+        // Assert
+        expect(result.errors).toEqual([]);
+        expect(logicFor(SCREENS, 'browser').effects).toHaveProperty('loadScreens');
+        expect(logicFor(SCREENS, 'server').effects ?? {}).not.toHaveProperty('loadScreens');
+    });
+
+    it('should refuse a route beside run, a bad route or method, a method without a route and a request effect on the server', () => {
+        // Arrange
+        const logic = {
+            effects: {
+                both: { request: '$.data.r', run: '$.functions.host.f', route: '/x', status: '$.data.s' },
+                away: { request: '$.data.r', route: 'https://evil.example/x', status: '$.data.s' },
+                verb: { request: '$.data.r', route: '/x', method: 'TRACE', status: '$.data.s' },
+                bare: { request: '$.data.r', run: '$.functions.host.f', method: 'GET', status: '$.data.s' },
+                server: { request: '$.data.r', route: '/x', runs: 'server', status: '$.data.s' }
+            }
+        } as unknown as JsonValue;
+
+        // Act
+        const result = readLogic(logic);
+
+        // Assert
+        expect(result.errors.map((error) => error.statePath)).toEqual(
+            expect.arrayContaining(['$.logic.effects.both.run', '$.logic.effects.away.route', '$.logic.effects.verb.method', '$.logic.effects.bare.method', '$.logic.effects.server'])
+        );
+    });
+});
+
+describe('isAppEvent: messages', () => {
+    it('should take message.<name> and refuse a message with no name', () => {
+        // Act
+        const named = isAppEvent('message.refresh');
+        const bare = isAppEvent('message.');
+        const odd = isAppEvent('message.1st');
+
+        // Assert
+        expect([named, bare, odd]).toEqual([true, false, false]);
+    });
+});
+
+describe('review fixes: request effects', () => {
+    it('should refuse a filled {name} step of "." or "..", which would leave the route', () => {
+        // Act
+        const up = (): unknown => edgeCall({ route: '/apps/{id}/archive' }, { id: '..' });
+        const here = (): unknown => edgeCall({ route: '/apps/{id}/archive' }, { id: '.' });
+        const dotted = edgeCall({ route: '/apps/{id}' }, { id: '...' });
+
+        // Assert
+        expect(up).toThrow(EdgeFailure);
+        expect(here).toThrow('which would leave the route');
+        expect(dotted.path).toBe('/apps/...');
+    });
+
+    it('should refuse $.server in any path of a request effect, with or without runs', () => {
+        // Arrange
+        const logic = {
+            effects: {
+                request: { request: '$.server.r', route: '/x', status: '$.data.s' },
+                value: { request: '$.data.r', route: '/x', status: '$.data.s', value: '$.server.v' },
+                status: { request: '$.data.r', route: '/x', status: '$.server.s' },
+                error: { request: '$.data.r', route: '/x', status: '$.data.s', error: '$.server.e' },
+                records: { request: '$.data.r', route: '/x', status: '$.data.s', records: { into: '$.server.orders', key: 'id' } },
+                browser: { request: '$.data.r', route: '/x', status: '$.data.s', value: '$.server.v', runs: 'browser' }
+            }
+        } as unknown as JsonValue;
+
+        // Act
+        const result = readLogic(logic);
+
+        // Assert
+        expect(result.errors.filter((error) => error.code === 'SUI-LOGIC-RUNS').map((error) => error.statePath)).toEqual([
+            '$.logic.effects.request.request',
+            '$.logic.effects.value.value',
+            '$.logic.effects.status.status',
+            '$.logic.effects.error.error',
+            '$.logic.effects.records.records.into',
+            '$.logic.effects.browser.value'
+        ]);
+    });
+});

@@ -6,6 +6,7 @@ import type { ComponentLibrary } from '../../core/resolve/index.js';
 import type { RouteState } from '../../core/route/index.js';
 import type { AppInstance } from '../../core/snapshot/index.js';
 import type { FunctionCatalog } from '../../core/functions/index.js';
+import type { LogicRequestAdapter } from '../../core/logic/index.js';
 import type { AppDocument, AppEventName, JsonObject, JsonValue, Node } from '../../core/types.js';
 import type { AppMode } from '../../core/validate/index.js';
 import type { AppHost } from '../embed/types.js';
@@ -117,6 +118,12 @@ export interface MountOptions {
      * The page's app host: what an `embeddedApp` below asks for an app by name. Without it the component shows its label
      */
     apps?: AppHost;
+    /**
+     * Makes the calls of the document's request effects (`LogicEffect.route`). Absent: `fetchRequests` of the page's own
+     * origin, the browser edge that served it; for an `embedded` app none (`EMBEDDED_REQUESTS`), so an app inside another
+     * never calls a route with the viewer's cookies unless its host passes an adapter
+     */
+    request?: LogicRequestAdapter;
     /**
      * True when the app is mounted inside another app's component: `$.runtime.embedded` is set, so the app leaves the
      * document's title alone. The app host's answer sets it, with `route: false`

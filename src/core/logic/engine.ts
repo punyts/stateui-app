@@ -356,7 +356,7 @@ export function logicRunOrder(logic: LogicDocument): LogicUnitPlace[] {
             kind: 'effect' as const,
             name,
             reads: [effect.request],
-            writes: unique([effect.status, ...(effect.records ? [effect.records.into] : []), ...(effect.window === undefined ? [] : [effect.window]), ...(effect.value === undefined ? [] : [effect.value])])
+            writes: unique([effect.status, ...(effect.records ? [effect.records.into] : []), ...(effect.window === undefined ? [] : [effect.window]), ...(effect.value === undefined ? [] : [effect.value]), ...(effect.error === undefined ? [] : [effect.error])])
         })),
         ...guards.map((guard) => ({ kind: 'guard' as const, name: guard.name, reads: guard.trigger.path?.startsWith('$.') ? [guard.trigger.path] : [], writes: [] }))
     ];

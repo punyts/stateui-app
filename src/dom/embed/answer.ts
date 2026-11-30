@@ -1,11 +1,12 @@
 import { report } from '@punyts/core';
 import type { Store } from '@punyts/state';
-import type { AppDocument } from '../../core/types.js';
+import { MESSAGE_PREFIX } from '../../core/types.js';
+import type { AppDocument, AppEventName, JsonValue } from '../../core/types.js';
 import type { ComponentLibrary } from '../../core/resolve/index.js';
 import type { DispatchHooks } from '../on/types.js';
 import type { MountedApp, MountOptions } from '../mount/types.js';
 import { APP_OPEN_EVENT } from './types.js';
-import type { AppHost, AppOpenRequest, AttachedApp, EmbeddedApp, OpenedApp } from './types.js';
+import type { AppHost, AppOpenRequest, AttachedApp, EmbeddedApp, EmbeddedState, OpenedApp } from './types.js';
 
 type Mount = (host: Element, document: AppDocument, library: ComponentLibrary, hooks: DispatchHooks, options: MountOptions) => MountedApp;
 
@@ -19,6 +20,7 @@ function isOpenRequest(value: unknown): value is AppOpenRequest {
     return (
         typeof request.app === 'string' &&
         typeof request.live === 'boolean' &&
+        (request.by === undefined || request.by === 'name' || request.by === 'address') &&
         request.element instanceof Element &&
         typeof request.respond === 'function' &&
         typeof request.onRaised === 'function' &&
@@ -34,6 +36,21 @@ function isAttached(opened: OpenedApp | AttachedApp): opened is AttachedApp {
 /** A plain copy of a JSON value read from a store, which hands out live views */
 function copy<T>(value: T): T {
     return value === undefined ? value : (JSON.parse(JSON.stringify(value)) as T);
+}
+
+/** The store of a mounted app as `EmbeddedState`: plain copies of what it holds, read only */
+function stateOf(store: Store<unknown>): EmbeddedState {
+    return {
+        get: (path) => copy(store.get(path as never) as JsonValue | undefined),
+        follow(root, changed) {
+            const paths = [root, `${root}.$all`];
+            const listener = (path: string, value: unknown, _old: unknown, action: string): void => {
+                changed(path, action === 'delete' ? undefined : copy(value as JsonValue));
+            };
+            store.on(paths as never, listener as never);
+            return () => store.off(paths as never, listener as never);
+        }
+    };
 }
 
 /**
@@ -54,7 +71,7 @@ function embed(request: AppOpenRequest, opened: OpenedApp, mount: Mount): Embedd
     const store = app.store;
     if (store === undefined) {
         app.dispose();
-        throw new Error(`The app ${request.app} did not mount: ${app.errors.map((error) => error.code).join(', ')}`);
+        throw new Error(`The app did not mount: ${app.errors.map((error) => error.code).join(', ')}`);
     }
     if (request.screen !== undefined && request.screen !== app.visibleScreen()) app.navigate(request.screen);
     const follow = (path: string, value: unknown, _old: unknown, action: string): void => {
@@ -78,6 +95,11 @@ function embed(request: AppOpenRequest, opened: OpenedApp, mount: Mount): Embedd
             if (why === undefined) shown = app.visibleScreen();
             return why;
         },
+        state: stateOf(store as Store<unknown>),
+        ...(opened.grant === undefined ? {} : { grant: opened.grant }),
+        message: (name: string, payload: JsonValue | undefined) => {
+            if (!disposed) app.raise(`${MESSAGE_PREFIX}${name}` as AppEventName, payload);
+        },
         dispose: () => {
             if (disposed) return;
             disposed = true;
@@ -92,7 +114,9 @@ function embed(request: AppOpenRequest, opened: OpenedApp, mount: Mount): Embedd
 /**
  * Answers the `ui-app-open` requests raised below `host` through the page's app host, mounting each app the host opens
  * with `mount` (`mountApp`, passed in so this module does not import it), or having the host attach one it mounts
- * itself (`AttachedApp`). Returns the listener's disposer
+ * itself (`AttachedApp`). An app mounted here gives the asking component its live state read only (`state`), the
+ * host's `grant` when it has one, and `message`, which raises `message.<name>` in the app. Returns the listener's
+ * disposer
  */
 export function answerAppRequests(host: Element, apps: AppHost, mount: Mount): () => void {
     const answer = (event: Event): void => {
@@ -100,9 +124,11 @@ export function answerAppRequests(host: Element, apps: AppHost, mount: Mount): (
         if (!isOpenRequest(request)) return;
         event.stopPropagation();
         const { app, live } = request;
-        const ask = { app, live, ...(request.screen === undefined ? {} : { screen: request.screen }) };
+        const ask = { app, live, ...(request.by === undefined ? {} : { by: request.by }), ...(request.screen === undefined ? {} : { screen: request.screen }) };
         const result = apps.open(ask).then((opened) => (isAttached(opened) ? opened.attach(request) : embed(request, opened, mount)));
-        result.catch((error: unknown) => report.warning('An embedded app was not opened', { app, reason: String(error) }));
+        // An address names an owner, and an instance a person: it is never logged, a name the page knows is
+        const named = request.by === 'address' ? { by: 'address' } : { app };
+        result.catch((error: unknown) => report.warning('An embedded app was not opened', { ...named, reason: String(error) }));
         request.respond(result);
     };
     host.addEventListener(APP_OPEN_EVENT, answer);

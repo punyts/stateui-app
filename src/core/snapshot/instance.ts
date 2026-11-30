@@ -1,7 +1,7 @@
 import { buildError } from '../errors/index.js';
 import type { BuildError } from '../errors/index.js';
 import { cloneJson, isObject } from '../resolve/merge.js';
-import { initialRoute, isRouteRefusal, routeTo } from '../route/index.js';
+import { initialRoute, isRouteRefusal, keptRoutes, routeTo } from '../route/index.js';
 import type { RouteState } from '../route/index.js';
 import { OVERLAY_KINDS, SYSTEM, SYSTEM_KINDS, THEME_KEY, buildOverlayCatalog, hasAppTheme, hasOverlay, startTheme, themeSource } from '../theme/index.js';
 import type { OverlayKind } from '../theme/index.js';
@@ -107,7 +107,7 @@ function stale(target: string, path: string, reason: string): BuildError {
  * The definition's starting values with the person's instance laid over them. The base and the instance are never
  * changed. Values of nodes and screens the definition no longer has are dropped without a word: they are what a person
  * did with a part that is gone. A route to a screen the app no longer has (or whose params no longer fit) falls back to
- * the start route, a theme (`theme.active.theme`) the app no longer lists falls back to its first, and an active overlay
+ * the start route (the params kept for screens that keep them stay, those that no longer fit are dropped), a theme (`theme.active.theme`) the app no longer lists falls back to its first, and an active overlay
  * name the theme the app opens with does not have falls back to the document's; each is a
  * `SUI-INSTANCE-STALE` warning. With `declared`, a node also takes a value of a property its component declares that
  * the definition leaves unset (a list filled by a `query`)
@@ -143,6 +143,9 @@ export function layInstance(
             warnings.push(stale(what, '$.route', `the app opens its start screen "${start.screen}"`));
         } else route = target;
     }
+    // The params kept for other screens stay while their screens still keep them and they still fit
+    const kept = keptRoutes(document.screens, instance.route?.kept);
+    if (route !== undefined && kept !== undefined) route = { ...route, kept: { ...kept, ...(route.kept ?? {}) } };
 
     const active: Record<string, string> = {};
     const given = instance.theme?.active ?? {};

@@ -82,8 +82,11 @@ function followFragment(context: StartedContext, screens: RouteScreens, view: Wi
     let stopped = false;
 
     const onUrl = (): void => {
-        const parsed = parseFragment(location.hash, screens);
-        const target = parsed === undefined || isRouteRefusal(parsed) ? start : parsed;
+        const parsed = parseFragment(location.hash, screens, currentRoute(store));
+        const kept = currentRoute(store)?.kept;
+        // The start route a URL falls back to keeps the params the person kept
+        const fallback = start === undefined || kept === undefined ? start : { ...start, kept: JSON.parse(JSON.stringify(kept)) as RouteState['kept'] };
+        const target = parsed === undefined || isRouteRefusal(parsed) ? fallback : parsed;
         if (parsed !== undefined && isRouteRefusal(parsed)) report.warning('The URL names a screen the app cannot show', { reason: parsed.reason });
         if (target === undefined) return;
         fromUrl = true;
@@ -121,7 +124,7 @@ registerMountStep(ROUTE_STEP, {
         const screens = context.document.screens;
         const view = context.host.ownerDocument.defaultView;
         if (screens === undefined || context.state.route === undefined || context.mountOptions.route === false || view === null) return;
-        const parsed = parseFragment(view.location.hash, screens);
+        const parsed = parseFragment(view.location.hash, screens, context.state.route);
         if (parsed === undefined) return;
         if (isRouteRefusal(parsed)) {
             report.warning('The URL names a screen the app cannot show; it starts at its start screen', { reason: parsed.reason });
@@ -137,7 +140,7 @@ registerMountStep(ROUTE_STEP, {
             const detail = (event as CustomEvent<NavigateRequest | undefined>).detail;
             if (detail === undefined || detail === null || typeof detail.screen !== 'string') return;
             event.stopPropagation();
-            const route = routeTo(screens, detail.screen, detail.params);
+            const route = routeTo(screens, detail.screen, detail.params, currentRoute(store));
             if (isRouteRefusal(route)) {
                 report.warning('A navigation request was refused', { screen: detail.screen, reason: route.reason });
                 return;

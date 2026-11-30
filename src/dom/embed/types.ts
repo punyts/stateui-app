@@ -1,6 +1,6 @@
 import type { Store } from '@punyts/state';
 import type { ComponentLibrary } from '../../core/resolve/index.js';
-import type { AppDocument } from '../../core/types.js';
+import type { AppDocument, JsonValue } from '../../core/types.js';
 import type { DispatchHooks, RaisedReport } from '../on/types.js';
 import type { MountedApp, MountOptions } from '../mount/types.js';
 
@@ -10,10 +10,18 @@ import type { MountedApp, MountOptions } from '../mount/types.js';
  */
 export const APP_OPEN_EVENT = 'ui-app-open';
 
-/** Which app a page asks its app host for: a name the host knows, never a URL */
+/**
+ * Which app a page asks its app host for: a name the host knows (`embeddedApp`), or a statenet address (`appFrame`),
+ * never a URL
+ */
 export interface AppAsk {
-    /** The app's name, as the page's host knows it */
+    /** The app's name, as the page's host knows it, or its address when `by` is `address` */
     readonly app: string;
+    /**
+     * How `app` names the app: by its name (absent, `embeddedApp`) or by its statenet address (`address`, `appFrame`:
+     * `<owner>/<key>/<name>`, an app or a person's instance of one). A host that does not resolve addresses refuses it
+     */
+    readonly by?: 'name' | 'address';
     /** The screen it opens on; its start screen when absent */
     readonly screen?: string;
     /** The app itself (synced, takes input) rather than a preview of it */
@@ -35,10 +43,32 @@ export interface AppOpenRequest extends AppAsk {
     readonly respond: (result: Promise<EmbeddedApp>) => void;
 }
 
+/**
+ * The live state of an app mounted inside a component, read only: `appFrame` copies it into its own `state`. A path
+ * is a state path of the app inside (`$.data.orders`)
+ */
+export interface EmbeddedState {
+    get(path: string): JsonValue | undefined;
+    /**
+     * Calls `changed` with the path and the new value (undefined for a delete) of each change at or below `root`, a
+     * branch of the app (`$.data`, `$.route`); returns the function that stops it
+     */
+    follow(root: string, changed: (path: string, value: JsonValue | undefined) => void): () => void;
+}
+
 /** An app mounted inside a component, as the component holds it */
 export interface EmbeddedApp {
     /** Moves the app to another of its screens; returns why it cannot, undefined when it moved */
     navigate(screen: string): string | undefined;
+    /** The app's live state, read only; absent when the host keeps it to itself (an app it runs in a frame) */
+    readonly state?: EmbeddedState;
+    /**
+     * Hands the app a grant (the read grant of its files, `GrantMessage`); absent when the host gives the app its grants
+     * itself
+     */
+    grant?(grant: string): void;
+    /** Raises the app event `message.<name>` in the app with the JSON payload; absent when the host takes no messages */
+    message?(name: string, payload: JsonValue | undefined): void;
     /** Unmounts the app and stops following anything; safe to call more than once */
     dispose(): void;
 }
@@ -47,8 +77,12 @@ export interface EmbeddedApp {
 export interface OpenedApp {
     readonly document: AppDocument;
     readonly library: ComponentLibrary;
-    /** How the app keeps its state, the person's instance, its function catalogs and its own app host */
-    readonly options?: Pick<MountOptions, 'mode' | 'instance' | 'functions' | 'apps'>;
+    /**
+     * How the app keeps its state, the person's instance, its function catalogs, its own app host and its request adapter.
+     * Without `request` the app's request effects call no route: an app inside another never calls the browser edge as
+     * the viewer unless its host says so
+     */
+    readonly options?: Pick<MountOptions, 'mode' | 'instance' | 'functions' | 'apps' | 'request'>;
     /** The app's own hooks: its files, its 3D chunk, its emits */
     readonly hooks?: DispatchHooks;
     /**
@@ -60,6 +94,8 @@ export interface OpenedApp {
     readonly mounted?: (app: MountedApp) => void;
     /** Called when the app is disposed */
     readonly disposed?: (app: MountedApp) => void;
+    /** Takes a grant an `appFrame` hands the app (`EmbeddedApp.grant`): the host renews the app's file grant with it */
+    readonly grant?: (grant: string) => void;
 }
 
 /**

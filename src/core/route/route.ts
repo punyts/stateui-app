@@ -15,14 +15,19 @@ export const ROUTE_PATH = '$.route';
 /** The command that moves `$.route` to another screen, in logic and in `on` entries */
 export const NAVIGATE_COMMAND = 'navigate';
 
-/** The value of `$.route`: the current screen and its params */
+/**
+ * The value of `$.route`: the current screen and its params, and `kept`, the params a person last had on each screen
+ * that keeps them (`DocumentScreen.keep`), by screen name; absent while there are none. The route is part of the
+ * person's instance, so the kept params follow them to another device
+ */
 export interface RouteState {
     screen: string;
     params: JsonObject;
+    kept?: JsonObject;
 }
 
 /** The screens of a document, by name */
-export type RouteScreens = Readonly<Record<string, Pick<DocumentScreen, 'params'>>>;
+export type RouteScreens = Readonly<Record<string, Pick<DocumentScreen, 'params' | 'keep'>>>;
 
 /** The defaults of a screen's param declarations; a param without a default is left out */
 export function paramDefaults(declarations: JsonObject | undefined): JsonObject {
@@ -57,31 +62,66 @@ function unknownScreen(screens: RouteScreens | undefined, screen: string): strin
     return `no screen is named "${screen}"${near.length > 0 ? `; nearest: ${near.join(', ')}` : ''}`;
 }
 
-/**
- * The route `navigate` writes: `screen` with the defaults of its params and the given params over them. Returns the
- * reason instead when the screen does not exist, `params` is not an object, a param is not declared or does not fit
- * its declaration, or a required param without a default is missing
- */
-export function routeTo(screens: RouteScreens | undefined, screen: string, params: JsonValue | undefined): RouteState | { reason: string } {
-    if (screens === undefined || !Object.hasOwn(screens, screen)) return { reason: unknownScreen(screens, screen) };
-    if (params !== undefined && params !== null && !isObject(params)) return { reason: 'the params of navigate must be an object' };
-    const declarations = screens[screen]?.params ?? {};
-    const given = isObject(params) ? params : {};
+/** The params of a screen: its defaults with `given` over them, or the reason they do not fit its declarations */
+function paramsOf(declarations: JsonObject, screen: string, given: JsonObject): JsonObject | { reason: string } {
     for (const [name, value] of Object.entries(given)) {
         const reason = misfit(name, Object.hasOwn(declarations, name) ? declarations[name] : undefined, value);
         if (reason !== undefined) return { reason: `${reason} on screen "${screen}"` };
     }
-    const route: RouteState = { screen, params: { ...paramDefaults(declarations), ...cloneJson(given) } };
+    const params = { ...paramDefaults(declarations), ...cloneJson(given) };
     for (const [name, declaration] of Object.entries(declarations)) {
-        if (isObject(declaration) && declaration['required'] === true && !Object.hasOwn(route.params, name)) {
+        if (isObject(declaration) && declaration['required'] === true && !Object.hasOwn(params, name)) {
             return { reason: `param "${name}" of screen "${screen}" is required` };
         }
     }
-    return route;
+    return params;
+}
+
+/** True when a navigation names no params: none, `null` or an empty object */
+function namesNoParams(params: JsonValue | undefined): boolean {
+    return params === undefined || params === null || (isObject(params) && Object.keys(params).length === 0);
+}
+
+/**
+ * The route `navigate` writes: `screen` with the defaults of its params and the given params over them. Returns the
+ * reason instead when the screen does not exist, `params` is not an object, a param is not declared or does not fit
+ * its declaration, or a required param without a default is missing.
+ *
+ * `current` is the route it replaces, whose `kept` params it carries on. A screen with `keep` records its params in
+ * `kept`, and a navigation to it that names no params (none, `null` or `{}`) takes the params kept for it, when
+ * they still fit its declarations, instead of the defaults
+ */
+export function routeTo(screens: RouteScreens | undefined, screen: string, params: JsonValue | undefined, current?: RouteState): RouteState | { reason: string } {
+    if (screens === undefined || !Object.hasOwn(screens, screen)) return { reason: unknownScreen(screens, screen) };
+    if (params !== undefined && params !== null && !isObject(params)) return { reason: 'the params of navigate must be an object' };
+    const declarations = screens[screen]?.params ?? {};
+    const keeps = screens[screen]?.keep === true;
+    const kept: JsonObject = isObject(current?.kept) ? cloneJson(current.kept) : {};
+    const held = keeps && namesNoParams(params) ? kept[screen] : undefined;
+    let found = isObject(held) ? paramsOf(declarations, screen, held) : undefined;
+    if (found === undefined || isRouteRefusal(found)) found = paramsOf(declarations, screen, isObject(params) ? params : {});
+    if (isRouteRefusal(found)) return found;
+    if (keeps) kept[screen] = cloneJson(found);
+    return { screen, params: found, ...(Object.keys(kept).length === 0 ? {} : { kept }) };
+}
+
+/**
+ * The kept params of `route` that a document can still use: those of screens that exist, keep their params and whose
+ * params still fit. Undefined when none is left
+ */
+export function keptRoutes(screens: RouteScreens | undefined, kept: JsonValue | undefined): JsonObject | undefined {
+    if (screens === undefined || !isObject(kept)) return undefined;
+    const left: JsonObject = {};
+    for (const [screen, params] of Object.entries(kept)) {
+        if (!Object.hasOwn(screens, screen) || screens[screen]?.keep !== true || !isObject(params)) continue;
+        const found = paramsOf(screens[screen]?.params ?? {}, screen, params);
+        if (!isRouteRefusal(found)) left[screen] = found;
+    }
+    return Object.keys(left).length === 0 ? undefined : left;
 }
 
 /** True when `value` is a reason from `routeTo` */
-export function isRouteRefusal(value: RouteState | { reason: string }): value is { reason: string } {
+export function isRouteRefusal<T extends object>(value: T | { reason: string }): value is { reason: string } {
     return Object.hasOwn(value, 'reason');
 }
 
@@ -114,6 +154,8 @@ export function checkNavigate(screens: RouteScreens | undefined, target: JsonVal
         const reason = isDynamic(value) ? (isObject(declaration) ? undefined : `param "${name}" is not declared`) : misfit(name, declaration, value);
         if (reason !== undefined) return { code: 'SUI-ROUTE-PARAMS', reason: `${reason} on screen "${target}"` };
     }
+    // A screen that keeps its params may get a required one from what it kept
+    if (screens[target]?.keep === true && namesNoParams(params ?? undefined)) return undefined;
     for (const [name, declaration] of Object.entries(declarations)) {
         if (isObject(declaration) && declaration['required'] === true && declaration['default'] === undefined && !Object.hasOwn(given, name)) {
             return { code: 'SUI-ROUTE-PARAMS', reason: `param "${name}" of screen "${target}" is required` };

@@ -52,10 +52,10 @@ export function formatFragment(route: RouteState, screens: RouteScreens): string
 
 /**
  * The route a URL fragment names, checked as `navigate` checks it (`routeTo`): the screen must exist and the params
- * must be declared and fit. Returns undefined for a fragment that does not name a screen (empty, or not starting with
+ * must be declared and fit, with the `kept` params of `current` carried on. Returns undefined for a fragment that does not name a screen (empty, or not starting with
  * `#/`), and the reason for one that names a screen the app cannot show
  */
-export function parseFragment(hash: string, screens: RouteScreens): RouteState | { reason: string } | undefined {
+export function parseFragment(hash: string, screens: RouteScreens, current?: RouteState): RouteState | { reason: string } | undefined {
     if (!hash.startsWith(FRAGMENT_PREFIX)) return undefined;
     const rest = hash.slice(FRAGMENT_PREFIX.length);
     const mark = rest.indexOf('?');
@@ -71,7 +71,7 @@ export function parseFragment(hash: string, screens: RouteScreens): RouteState |
     for (const [name, text] of new URLSearchParams(mark < 0 ? '' : rest.slice(mark + 1))) {
         params[name] = paramValue(Object.hasOwn(declarations, name) ? declarations[name] : undefined, text);
     }
-    return routeTo(screens, screen, params);
+    return routeTo(screens, screen, params, current);
 }
 
 /** True when two routes name the same screen with the same params */

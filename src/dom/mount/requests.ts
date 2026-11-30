@@ -1,0 +1,93 @@
+import type { JsonValue } from '../../core/types.js';
+import type { LogicEdgeAnswer, LogicRequestAdapter } from '../../core/logic/index.js';
+
+/** The most bytes of a response body a request effect reads; a longer body is answered without a value */
+export const MAX_ANSWER_BYTES = 4 * 1024 * 1024;
+
+/** The body's JSON, or undefined when it is empty or not JSON */
+function bodyJson(text: string): JsonValue | undefined {
+    if (text === '') return undefined;
+    try {
+        return JSON.parse(text) as JsonValue;
+    } catch {
+        return undefined;
+    }
+}
+
+/**
+ * The response body as text when it is at most `limit` bytes, else undefined: a `Content-Length` above the limit is
+ * not read at all, and the stream is cancelled as soon as more bytes than the limit have come
+ */
+export async function boundedText(response: Response, limit = MAX_ANSWER_BYTES): Promise<string | undefined> {
+    const length = Number(response.headers.get('Content-Length') ?? NaN);
+    if (Number.isFinite(length) && length > limit) {
+        await response.body?.cancel().catch(() => undefined);
+        return undefined;
+    }
+    if (response.body === null) return '';
+    const reader = response.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let total = 0;
+    for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        total += value.byteLength;
+        if (total > limit) {
+            await reader.cancel().catch(() => undefined);
+            return undefined;
+        }
+        chunks.push(value);
+    }
+    const bytes = new Uint8Array(total);
+    let offset = 0;
+    for (const chunk of chunks) {
+        bytes.set(chunk, offset);
+        offset += chunk.byteLength;
+    }
+    return new TextDecoder().decode(bytes);
+}
+
+/**
+ * The request adapter of a page (`MountOptions.request`): a request effect's call goes to `origin` (the page's own, the
+ * browser edge) with `fetch`, the page's cookies (`credentials: 'same-origin'`), `Accept: application/json` and a JSON
+ * body. It answers with the status and the body's JSON; a body that is empty, not JSON or longer than
+ * `MAX_ANSWER_BYTES` bytes (by `Content-Length`, else counted while it is read) gives no value. A call whose path
+ * would leave the origin is refused before it is made, and a redirect fails the call (`redirect: 'error'`)
+ */
+export function fetchRequests(origin: string): LogicRequestAdapter {
+    const base = new URL(origin);
+    return async (call, signal): Promise<LogicEdgeAnswer> => {
+        const url = new URL(call.path, base);
+        if (url.origin !== base.origin) throw new Error('the route leaves the page\'s origin');
+        const headers: Record<string, string> = { Accept: 'application/json' };
+        if (call.body !== undefined) headers['Content-Type'] = 'application/json';
+        const response = await fetch(url, {
+            method: call.method,
+            headers,
+            credentials: 'same-origin',
+            redirect: 'error',
+            signal,
+            ...(call.body === undefined ? {} : { body: JSON.stringify(call.body) })
+        });
+        const text = await boundedText(response);
+        const value = text === undefined ? undefined : bodyJson(text);
+        return { status: response.status, ...(value === undefined ? {} : { value }) };
+    };
+}
+
+/** A request adapter that makes no call: a runtime frame, whose origin is not the browser edge's, until its host gives one */
+export function noRequests(reason: string): LogicRequestAdapter {
+    return () => Promise.reject(new Error(reason));
+}
+
+/**
+ * The request adapter of an app mounted `embedded` (inside another app, or framed) when its host gives none: it calls
+ * no route, so an app inside another never calls the browser edge with the viewer's cookies unless its host says so
+ */
+export const EMBEDDED_REQUESTS = noRequests('an app inside another calls no route until its host gives a request adapter');
+
+/** The request adapter of the page `host` is in: `fetchRequests` of its origin, or none outside a window */
+export function pageRequests(host: Element): LogicRequestAdapter {
+    const href = host.ownerDocument.defaultView?.location.href;
+    return href === undefined ? noRequests('the app is not in a window, so no route can be called') : fetchRequests(href);
+}

@@ -84,12 +84,12 @@ function eachString(value: JsonValue | undefined, path: string, key: string, vis
 
 /**
  * True when a path is a state path a table, compute unit or effect reads or writes: an input, its `path` or
- * `values.keys`, an output, `rows.from`; an effect's request, status, records map, window and value
+ * `values.keys`, an output, `rows.from`; an effect's request, status, records map, window, value and error
  */
 function isUnitPath(path: string): boolean {
     return (
         /\.(?:tables|computes)\.[^.]+\.(?:inputs\.[^.]+(?:\.path|\.values\.keys)?|outputs\.[^.]+|rows\.from)$/.test(path) ||
-        /\.effects\.[^.]+\.(?:request|status|window|value|records\.into)$/.test(path)
+        /\.effects\.[^.]+\.(?:request|status|window|value|error|records\.into)$/.test(path)
     );
 }
 

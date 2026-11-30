@@ -255,3 +255,26 @@ describe('diffInstance', () => {
         expect(diff).toEqual({ data: { bag: { l2: { qty: 2 }, l1: null }, tags: ['a', 'b'] }, theme: { active: { mode: 'night' } } });
     });
 });
+
+describe('layInstance: kept views', () => {
+    /** The shop with a `board` screen that keeps its params */
+    const KEEPING = deepFreeze({
+        ...DOCUMENT,
+        screens: { ...DOCUMENT.screens, board: { keep: true, params: { app: { type: 'string', default: '' } }, root: { component: 'panel' } } }
+    }) as unknown as AppDocument;
+
+    it('should carry the params kept for screens that still keep them and drop the rest', () => {
+        // Arrange
+        const instance: AppInstance = deepFreeze({
+            app: {},
+            screens: {},
+            route: { screen: 'home', params: {}, kept: { board: { app: 'shop' }, product: { id: 'p2' }, gone: {} } }
+        });
+
+        // Act
+        const laid = layInstance(BASE, instance, KEEPING);
+
+        // Assert
+        expect(laid.route).toEqual({ screen: 'home', params: {}, kept: { board: { app: 'shop' } } });
+    });
+});

@@ -1,5 +1,6 @@
 import { isObject } from '../resolve/merge.js';
 import { ROUTE_PATH, isRouteRefusal, routeTo } from '../route/index.js';
+import type { RouteState } from '../route/index.js';
 import type { JsonObject, JsonValue } from '../types.js';
 import { queryRecords } from './query.js';
 import { LogicError, resolvePath, resolveValue } from './values.js';
@@ -215,7 +216,8 @@ const RUNNERS: Record<LogicCommand['command'], Runner> = {
         const screen = resolveValue(required(command, 'target'), context.scope, context.host);
         if (typeof screen !== 'string') throw new LogicError('"navigate" needs a screen name as its target');
         const params = command.value === undefined ? undefined : value(command, context);
-        const route = routeTo(context.host.screens?.(), screen, params);
+        const current = context.copy.get(ROUTE_PATH);
+        const route = routeTo(context.host.screens?.(), screen, params, isObject(current) ? (current as unknown as RouteState) : undefined);
         if (isRouteRefusal(route)) throw new LogicError(route.reason);
         context.copy.set(ROUTE_PATH, route as unknown as JsonValue);
     }

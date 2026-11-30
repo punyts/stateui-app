@@ -9,8 +9,8 @@ import { parseShape } from '../shape/index.js';
 import type { Shape } from '../shape/index.js';
 import type { AppDocument, JsonObject, JsonValue, Node } from '../types.js';
 import { validateDocument } from '../validate/index.js';
-import { checkNavigate, routeTo } from './index.js';
-import type { RouteScreens } from './index.js';
+import { checkNavigate, keptRoutes, routeTo } from './index.js';
+import type { RouteScreens, RouteState } from './index.js';
 
 function shapeOf(properties: Record<string, unknown>, events: string[]): Shape {
     const result = parseShape({ summary: 'Test', properties, events, commands: [] }, 'test.state.json');
@@ -269,5 +269,50 @@ describe('#key in a logic index with screens', () => {
 
         // Assert
         expect(found).toBe('$.screens.home.children.go');
+    });
+});
+
+describe('routeTo: kept views', () => {
+    /** `board` keeps its params: the app open and the zoom */
+    const KEEPING: RouteScreens = Object.freeze({
+        home: Object.freeze({}),
+        board: Object.freeze({
+            keep: true,
+            params: Object.freeze({ app: Object.freeze({ type: 'string', default: '' }), zoom: Object.freeze({ type: 'number', default: 1 }) })
+        })
+    });
+
+    it('should keep the params of a keeping screen and return to them on a navigate that names none', () => {
+        // Arrange
+        const first = routeTo(KEEPING, 'board', { app: 'shop', zoom: 2 });
+        const away = routeTo(KEEPING, 'home', undefined, first as RouteState);
+
+        // Act
+        const back = routeTo(KEEPING, 'board', {}, away as RouteState);
+        const named = routeTo(KEEPING, 'board', { app: 'blog' }, away as RouteState);
+
+        // Assert
+        expect(first).toEqual({ screen: 'board', params: { app: 'shop', zoom: 2 }, kept: { board: { app: 'shop', zoom: 2 } } });
+        expect(away).toEqual({ screen: 'home', params: {}, kept: { board: { app: 'shop', zoom: 2 } } });
+        expect(back).toEqual({ screen: 'board', params: { app: 'shop', zoom: 2 }, kept: { board: { app: 'shop', zoom: 2 } } });
+        expect(named).toEqual({ screen: 'board', params: { app: 'blog', zoom: 1 }, kept: { board: { app: 'blog', zoom: 1 } } });
+    });
+
+    it('should leave a screen that does not keep its params as it was', () => {
+        // Act
+        const route = routeTo(SCREENS, 'product', { id: 'p2' }, { screen: 'home', params: {} });
+
+        // Assert
+        expect(route).toEqual({ screen: 'product', params: { id: 'p2', qty: 1 } });
+    });
+
+    it('should drop kept params of screens that are gone, no longer keep, or no longer fit', () => {
+        // Act
+        const kept = keptRoutes(KEEPING, { board: { app: 'shop', zoom: 2 }, home: {}, gone: { x: 1 } });
+        const misfit = keptRoutes(KEEPING, { board: { zoom: 'far' } });
+
+        // Assert
+        expect(kept).toEqual({ board: { app: 'shop', zoom: 2 } });
+        expect(misfit).toBeUndefined();
     });
 });

@@ -217,17 +217,35 @@ export type LogicExpressionFunction = (...args: JsonValue[]) => JsonValue;
 /** The most answers an effect keeps in its token cache */
 export const MAX_EFFECT_CACHE = 200;
 
+/** The methods a `request` effect may call a browser edge route with */
+export const REQUEST_METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] as const;
+
+export type RequestMethod = (typeof REQUEST_METHODS)[number];
+
 /**
  * An effect: async work that turns a request in state into a result in state. Writing a value at `request` starts
  * it; the request's canonical hash is its token, so equal requests share a token. `status` gets
  * `LogicEffectStatus`; the answer's records merge into `records.into` by their `records.key` field, and fill the record
- * view at `window` by position. Paths are state paths or node references
+ * view at `window` by position. Paths are state paths or node references.
+ *
+ * It runs one of two things: a function (`run`), or a call of a route of the browser edge (`method` and `route`, a
+ * request effect), which the host's request adapter makes (`LogicHost.request`)
  */
 export interface LogicEffect {
     request: string;
-    /** The function's path: `$.functions.<group>.<name>` or `$.components.<component>.functions.<name>` */
-    run: string;
+    /** The function's path: `$.functions.<group>.<name>` or `$.components.<component>.functions.<name>`; absent on a request effect */
+    run?: string;
+    /** The method of a request effect, one of `REQUEST_METHODS`; `GET` when absent */
+    method?: RequestMethod;
+    /**
+     * The browser edge route a request effect calls: a path relative to the page's origin (`/apps/{app}/screens`).
+     * A `{name}` step is the request's field of that name, as URL text, and that field is not sent again. `GET` and
+     * `DELETE` send the request's other fields as the query, the other methods as the JSON body
+     */
+    route?: string;
     status: string;
+    /** Where the failure is written (`LogicEffectError`); removed when an answer comes */
+    error?: string;
     /** The data map the answer's records merge into, and the field that holds each record's primary key */
     records?: { into: string; key: string };
     /** The record view whose records (by position from the answer's `first`) and `total` the answer writes */
@@ -247,6 +265,34 @@ export interface LogicEffectAnswer {
     total?: number;
     value?: JsonValue;
 }
+
+/** What an effect writes at its `error` path when it fails: the reason, and for a request effect the HTTP status */
+export interface LogicEffectError {
+    reason: string;
+    status?: number;
+}
+
+/** A call of a browser edge route that a request effect asks the host's adapter to make */
+export interface LogicEdgeCall {
+    method: RequestMethod;
+    /** The route with its steps filled in and the query, if any: a path relative to the page's origin */
+    path: string;
+    /** The JSON body; absent for `GET` and `DELETE` */
+    body?: JsonValue;
+}
+
+/** The adapter's answer: the HTTP status and the JSON of the response body, absent when it had none */
+export interface LogicEdgeAnswer {
+    status: number;
+    value?: JsonValue;
+}
+
+/**
+ * The host's request adapter: makes a call of the browser edge (`fetch` in a browser) and answers with the status and
+ * the body's JSON. It rejects only when no answer came (offline, aborted). `signal` aborts when a newer request
+ * replaces the call
+ */
+export type LogicRequestAdapter = (call: LogicEdgeCall, signal: AbortSignal) => Promise<LogicEdgeAnswer>;
 
 /** An effect function: gets a copy of the request and a signal that aborts when a newer request replaces it */
 export type LogicEffectFunction = (request: JsonValue, options: { signal: AbortSignal }) => Promise<LogicEffectAnswer>;
@@ -399,6 +445,8 @@ export interface LogicHost {
      * without it such an effect fails. `signal` aborts when a newer request replaces it
      */
     effect?(request: LogicEffectRequest, signal: AbortSignal): Promise<LogicEffectAnswer>;
+    /** Makes the calls of request effects; without it every request effect fails */
+    request?: LogicRequestAdapter;
     /** Runs a named server procedure (Full mode); without it every `call` is rejected */
     call?(name: string, payload: JsonValue): Promise<LogicAnswer>;
     /**

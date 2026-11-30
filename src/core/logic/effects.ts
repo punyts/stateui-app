@@ -4,8 +4,9 @@ import { cloneJson, isObject } from '../resolve/merge.js';
 import type { JsonObject, JsonValue } from '../types.js';
 import { pathSteps } from '@punyts/state';
 import { covers } from './working.js';
+import { EdgeFailure, edgeAnswer, edgeCall } from './request.js';
 import { MAX_EFFECT_CACHE } from './types.js';
-import type { LogicChange, LogicEffect, LogicEffectAnswer, LogicEffectInfo, LogicEffectStatus, LogicFailure, LogicHost, LogicWrite } from './types.js';
+import type { LogicChange, LogicEffect, LogicEffectAnswer, LogicEffectError, LogicEffectInfo, LogicEffectStatus, LogicFailure, LogicHost, LogicWrite } from './types.js';
 
 /** The value as JSON with the keys of every object sorted, so equal values give equal text */
 export function canonicalJson(value: JsonValue): string {
@@ -72,18 +73,38 @@ interface EffectState {
 const PRIMARY_KEY = (value: JsonValue | undefined): string | undefined =>
     typeof value === 'string' && value !== '' ? value : typeof value === 'number' && Number.isFinite(value) ? String(value) : undefined;
 
+/** What an effect runs, for the reports: its function path, or the method and route of a request effect */
+function runOf(effect: LogicEffect): string {
+    return effect.route === undefined ? (effect.run ?? '') : `${effect.method ?? 'GET'} ${effect.route}`;
+}
+
 /**
  * Runs the effects of a document. Each settle reads every effect's request: a new token aborts the running call and
  * either refills the window from the cache or writes `loading` and calls the function (`host.functions.effects`, else
- * `host.effect`). An answer whose token is no longer the effect's is dropped; a current one commits the records merged
- * by key, the window rows in the answer's order with `total`, the value and `status` together. A change to a record of
- * `records.into` rewrites the window rows that hold its key
+ * `host.effect`), or for a request effect the browser edge route through `host.request`. An answer whose token is no
+ * longer the effect's is dropped; a current one commits the records merged by key, the window rows in the answer's
+ * order with `total`, the value and `status` together, and removes the `error`. A failure writes `status` `error` with
+ * the reason, and the `error` (`LogicEffectError`). A change to a record of `records.into` rewrites the window rows that
+ * hold its key
  */
 export function createEffectRunner(effects: Readonly<Record<string, LogicEffect>>, deps: EffectDeps): EffectRunner {
     const { host } = deps;
     const states: EffectState[] = Object.entries(effects).map(([name, effect]) => ({ name, effect, seen: false, cache: new Map() }));
     const at = (path: string): string => (path.startsWith('#') ? (host.resolve?.(path) ?? path) : path);
     const status = (state: EffectState, value: Omit<LogicEffectStatus, 'at'>): LogicWrite => ({ path: at(state.effect.status), value: { ...value, at: deps.now() } as unknown as JsonValue });
+    /** The write of the effect's `error`: the failure, or its removal when there is one to remove; none without `error` */
+    const errorWrites = (state: EffectState, failure?: LogicEffectError): LogicWrite[] => {
+        if (state.effect.error === undefined) return [];
+        const path = at(state.effect.error);
+        if (failure !== undefined) return [{ path, value: failure as unknown as JsonValue }];
+        return host.get(path) === undefined ? [] : [{ path }];
+    };
+    /** The writes of a failed call: `status` `error` with the reason, and the `error` */
+    const failedWrites = (state: EffectState, token: string, error: unknown): LogicWrite[] => {
+        const reason = error instanceof Error ? error.message : String(error);
+        const code = error instanceof EdgeFailure ? error.status : undefined;
+        return [status(state, { token, state: 'error', reason }), ...errorWrites(state, { reason, ...(code === undefined ? {} : { status: code }) })];
+    };
 
     /** The record view's records property and key field */
     const view = (state: EffectState): { records: string; keyField: string; path: string } | undefined => {
@@ -125,7 +146,7 @@ export function createEffectRunner(effects: Readonly<Record<string, LogicEffect>
         const records = entry.keys.map((key) => map[key] as JsonValue);
         deps.apply(
             state.name,
-            [...windowWrites(state, entry.first, records, entry.keys, entry.total), status(state, { token, state: 'ready', ...(entry.total === undefined ? {} : { total: entry.total }) })],
+            [...windowWrites(state, entry.first, records, entry.keys, entry.total), status(state, { token, state: 'ready', ...(entry.total === undefined ? {} : { total: entry.total }) }), ...errorWrites(state)],
             `${state.name} cached`
         );
         return true;
@@ -150,39 +171,45 @@ export function createEffectRunner(effects: Readonly<Record<string, LogicEffect>
         }
         if (answer.records !== undefined) writes.push(...windowWrites(state, first, records, keys, total));
         if (state.effect.value !== undefined && answer.value !== undefined) writes.push({ path: at(state.effect.value), value: answer.value });
-        writes.push(status(state, { token, state: 'ready', ...(total === undefined ? {} : { total }) }));
+        writes.push(status(state, { token, state: 'ready', ...(total === undefined ? {} : { total }) }), ...errorWrites(state));
         if (keys.every((key) => key !== undefined)) remember(state, token, { first, keys: keys as string[], ...(total === undefined ? {} : { total }) });
         const refused = deps.apply(state.name, writes, `${state.name} answered`);
         if (refused !== undefined) throw new Error(`the answer could not be written: ${refused}`);
     };
 
     const call = (state: EffectState, token: string, request: JsonValue): void => {
-        const run = host.functions?.effect(state.effect.run);
-        if (!run && !host.effect) {
-            const reason = `no effect function is loaded at ${state.effect.run}`;
-            if (isReported(REPORT.effect)) report(REPORT.effect, 'Effect failed', { effect: state.name, run: state.effect.run, reason });
+        const edge = state.effect.route !== undefined;
+        const name = runOf(state.effect);
+        const run = edge || state.effect.run === undefined ? undefined : host.functions?.effect(state.effect.run);
+        if (edge ? host.request === undefined : !run && !host.effect) {
+            const reason = edge ? 'no request adapter is given, so no route can be called' : `no effect function is loaded at ${name}`;
+            if (isReported(REPORT.effect)) report(REPORT.effect, 'Effect failed', { effect: state.name, run: name, reason });
             deps.failed({ kind: 'effect', name: state.name, reason });
-            deps.apply(state.name, [status(state, { token, state: 'error', reason })], `${state.name} failed`);
+            deps.apply(state.name, failedWrites(state, token, new Error(reason)), `${state.name} failed`);
             return;
         }
         const controller = new AbortController();
         state.running = { token, controller };
         deps.apply(state.name, [status(state, { token, state: 'loading' })], `${state.name} loading`);
         const started = reportClock();
-        if (isReported(REPORT.effect)) report(REPORT.effect, 'Effect started', { effect: state.name, run: state.effect.run });
+        if (isReported(REPORT.effect)) report(REPORT.effect, 'Effect started', { effect: state.name, run: name });
         /** Reports how the call ended, with its duration and the count of records it answered; never the answer or the error */
         const ended = (outcome: 'finished' | 'failed', records?: number): void => {
             if (!isReported(REPORT.effect)) return;
-            const details = { effect: state.name, run: state.effect.run, ...(records === undefined ? {} : { records }), ms: elapsed(started) };
+            const details = { effect: state.name, run: name, ...(records === undefined ? {} : { records }), ms: elapsed(started) };
             report(REPORT.effect, outcome === 'finished' ? 'Effect finished' : 'Effect failed', details);
         };
         const current = (): boolean => !deps.stopped() && !controller.signal.aborted && state.token === token;
         Promise.resolve()
-            .then(() =>
-                run
+            .then(() => {
+                if (edge) {
+                    const adapter = host.request as NonNullable<LogicHost['request']>;
+                    return adapter(edgeCall(state.effect, cloneJson(request)), controller.signal).then((answer) => edgeAnswer(state.effect, answer));
+                }
+                return run
                     ? run(cloneJson(request), { signal: controller.signal })
-                    : (host.effect as NonNullable<LogicHost['effect']>)({ name: state.name, run: state.effect.run, token, request: cloneJson(request) }, controller.signal)
-            )
+                    : (host.effect as NonNullable<LogicHost['effect']>)({ name: state.name, run: name, token, request: cloneJson(request) }, controller.signal);
+            })
             .then(
                 (answer) => {
                     if (!current()) return;
@@ -192,14 +219,14 @@ export function createEffectRunner(effects: Readonly<Record<string, LogicEffect>
                         ended('finished', Array.isArray(answer.records) ? answer.records.length : undefined);
                     } catch (error) {
                         ended('failed');
-                        deps.apply(state.name, [status(state, { token, state: 'error', reason: (error as Error).message })], `${state.name} failed`);
+                        deps.apply(state.name, failedWrites(state, token, error), `${state.name} failed`);
                     }
                 },
                 (error: unknown) => {
                     if (!current()) return;
                     state.running = undefined;
                     ended('failed');
-                    deps.apply(state.name, [status(state, { token, state: 'error', reason: error instanceof Error ? error.message : String(error) })], `${state.name} failed`);
+                    deps.apply(state.name, failedWrites(state, token, error), `${state.name} failed`);
                 }
             );
     };
@@ -218,13 +245,13 @@ export function createEffectRunner(effects: Readonly<Record<string, LogicEffect>
             }
         }
         if (token === state.token) return;
-        if (state.running !== undefined && isReported(REPORT.effect)) report(REPORT.effect, 'Effect cancelled', { effect: state.name, run: state.effect.run });
+        if (state.running !== undefined && isReported(REPORT.effect)) report(REPORT.effect, 'Effect cancelled', { effect: state.name, run: runOf(state.effect) });
         state.running?.controller.abort();
         state.running = undefined;
         state.token = token;
         if (token === undefined) {
             const held = host.get(at(state.effect.status));
-            if (isObject(held) && held['state'] !== 'idle') deps.apply(state.name, [status(state, { state: 'idle' })], `${state.name} idle`);
+            if (isObject(held) && held['state'] !== 'idle') deps.apply(state.name, [status(state, { state: 'idle' }), ...errorWrites(state)], `${state.name} idle`);
             return;
         }
         if (fromCache(state, token)) return;

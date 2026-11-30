@@ -10,6 +10,7 @@ import { DEFAULT_LOCALE, extractBaseOverlay } from '../../core/locale/index.js';
 import { RUNTIME_PATHS, applyLinks, disposeLinks, extractLinks, isLinkApplied } from '../../core/links/index.js';
 import { cloneJson, entryShape, resolveNode } from '../../core/resolve/index.js';
 import { APP_COMPONENT, ROUTE_PATH, initialRoute, isRouteRefusal, routeTo, screenPath } from '../../core/route/index.js';
+import type { RouteState } from '../../core/route/index.js';
 import { isNodeValue } from '../../core/resolve/merge.js';
 import type { ComponentLibrary } from '../../core/resolve/index.js';
 import { collectComponentTokens, nodeChildren, reflectedProperties } from '../../core/shape/index.js';
@@ -26,6 +27,7 @@ import { ensureAppRoot } from '../app/index.js';
 import { nodeThemeMapper } from '../theme/index.js';
 import type { ComponentToken } from '../../core/theme/index.js';
 import { startBrowserLogic } from './logic.js';
+import { EMBEDDED_REQUESTS, pageRequests } from './requests.js';
 import { startScreens, writeRoute } from './screens.js';
 import type { ScreenView } from './screens.js';
 import { answerAppRequests } from '../embed/answer.js';
@@ -37,6 +39,7 @@ import type { AppState, MountContext, MountedApp, MountOptions, StartedContext }
 
 const APP_PATH = '$.app';
 
+/** The request adapter of the page that holds `host`: its own origin, or none for a document outside a window */
 function rootEntry(library: ComponentLibrary, name: string): { tag: string; shape: Parameters<typeof reflectedProperties>[0] } | undefined {
     const entry = Object.hasOwn(library, name) ? library[name] : undefined;
     return entry?.tier === 'root' ? entry : undefined;
@@ -379,7 +382,8 @@ export function mountApp(
         screens === undefined
             ? undefined
             : (screen: string, params: JsonValue | undefined): string | undefined => {
-                  const route = routeTo(screens, screen, params);
+                  const current: unknown = store.get(ROUTE_PATH as never);
+                  const route = routeTo(screens, screen, params, typeof current === 'object' && current !== null ? (current as RouteState) : undefined);
                   if (isRouteRefusal(route)) return route.reason;
                   return writeRoute(store as never, ROUTE_PATH, route) ? undefined : `the store refused the write to ${ROUTE_PATH}`;
               };
@@ -472,6 +476,7 @@ export function mountApp(
                     if (!disposed) dispatcher.raise(name as AppEventName, payload);
                 },
                 ...(functions ? { functions } : {}),
+                request: options.request ?? (options.embedded === true ? EMBEDDED_REQUESTS : pageRequests(host)),
                 ...(mode === 'full' ? { side: 'browser' as const } : {})
             });
         } catch (error) {

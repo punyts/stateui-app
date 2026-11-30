@@ -1,6 +1,30 @@
 # Changelog
 
 ## Unreleased
+- **A screen can keep a person's view.** A screen takes `keep: true`: `routeTo` records its params in `$.route.kept`
+  (the person's instance), and a `navigate` to it that names no params returns to them while they fit. `layInstance`
+  keeps the kept params of screens that still keep them (`keptRoutes`), and `checkNavigate` asks no required params of
+  such a navigate. `routeTo` and `parseFragment` take the current route. Tests: `src/core/route/navigate.test.ts`
+  ("routeTo: kept views"), `src/core/snapshot/instance.test.ts` ("layInstance: kept views"),
+  `src/core/validate/screens.test.ts`.
+- **A request effect calls a browser edge route.** An effect with `route` and `method` (`REQUEST_METHODS`) instead of
+  `run` calls a path relative to the page's origin through the host's `request` adapter (`LogicRequestAdapter`):
+  `{name}` steps from the request, the other fields as the query or the JSON body (`edgeCall`), a 2xx answer as the
+  value or records, any other status as a failure with its status (`edgeAnswer`); a filled step of `.` or `..` is
+  refused. It runs only in the browser and names no `$.server` path, with or without `runs`. `mountApp` takes
+  `MountOptions.request`, by default `fetchRequests` of the page's origin (no redirects, the answer capped at
+  `MAX_ANSWER_BYTES` bytes while it is read, `boundedText`); an `embedded` app gets `EMBEDDED_REQUESTS`, which calls
+  nothing, and a runtime in a frame `noRequests`, unless an adapter is passed. Tests: `src/core/logic/request.test.ts`,
+  `src/dom/mount/requests.test.ts`.
+- **An effect writes its failure at `error`.** Every effect takes an `error` path: `{ reason, status? }` when a call
+  fails, removed when an answer comes. Test: `src/core/logic/request.test.ts`.
+- **A host can send messages into an app.** `message.<name>` is an app event (`MESSAGE_PREFIX`, `isAppEvent`): the
+  runtime's `event` message and `EmbeddedApp.message(name, payload)` raise it, and the root node's `on` entries take
+  it. Test: `src/core/logic/request.test.ts` ("isAppEvent: messages").
+- **An embedded app shows its state and takes grants.** `AppAsk.by` asks by `name` or `address` (`appFrame`);
+  `EmbeddedApp` has `state` (`EmbeddedState`: `get`, `follow`), `message` and `grant` (when `OpenedApp.grant` takes
+  them). `OpenedApp.options` may pass `request`. A refused app asked by address is reported without the address.
+  Tests: `src/dom/embed/answer.test.ts`, `stateui-components/test/composites/app-frame.browser.test.ts`.
 - **`applyOwnerLocale` lays an owner's texts under an app's own translations.** A new export of `/core` with
   `OwnerLocale`, `OwnerText` and `OwnerLocaleOptions`: the owner's languages become the app's, and a text whose
   words are an owner text takes the owner's translation wherever the app names none; with the component library it

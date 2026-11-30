@@ -5,7 +5,8 @@ import type { JsonObject, JsonValue } from '../types.js';
 import { captureNames, compilePattern, fillCaptures, isStatePath, mayTouch } from '@punyts/state';
 import { expressionPaths, writeSteps } from './writtenPaths.js';
 import { MAX_TABLE_CELLS, compileTable } from './table.js';
-import { LOGIC_COMMAND_KEYS, LOGIC_COMMAND_SHAPES, LOGIC_COMMANDS, LOGIC_SIDES, MAX_DELAY, MAX_EFFECT_CACHE } from './types.js';
+import { routeProblem } from './request.js';
+import { LOGIC_COMMAND_KEYS, LOGIC_COMMAND_SHAPES, LOGIC_COMMANDS, LOGIC_SIDES, MAX_DELAY, MAX_EFFECT_CACHE, REQUEST_METHODS } from './types.js';
 import { isFunctionPath } from '../functions/table.js';
 import type { FunctionLookup, LogicSide, LogicCommand, LogicCompute, LogicDocument, LogicEffect, LogicMachine, LogicRule, LogicTable, LogicTableInput, LogicTableRow, LogicTransition, LogicTrigger } from './types.js';
 import { LOGIC_FUNCTION_NAMES, LogicError, SCOPE_NAMES, calledNames, compileExpression, templateExpressions, withCaptures, withReferences } from './values.js';
@@ -26,7 +27,7 @@ const RULE_KEYS = ['when', 'do', 'runs'];
 const TABLE_KEYS = ['inputs', 'outputs', 'rows', 'runs'];
 const INPUT_KEYS = ['path', 'value', 'values', 'breaks'];
 const COMPUTE_KEYS = ['inputs', 'run', 'outputs', 'runs'];
-const EFFECT_KEYS = ['request', 'run', 'status', 'records', 'window', 'value', 'cache', 'runs'];
+const EFFECT_KEYS = ['request', 'run', 'method', 'route', 'status', 'error', 'records', 'window', 'value', 'cache', 'runs'];
 const UNIT_KEYS = ['machines', 'rules', 'tables', 'computes', 'effects'] as const;
 const TRIGGER_KEYS = ['path', 'result', 'is', 'was', 'if', 'after', 'debounce'];
 const INPUT_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
@@ -203,21 +204,37 @@ class Reader {
     }
 
     /**
-     * The unit's `runs`: absent, `server` or `browser`. A browser unit may not be a guard, an effect, use `call` or name a
-     * `$.server` path (`SUI-LOGIC-RUNS`, with the reason). Returns the side when it is given and valid
+     * The unit's `runs`: absent, `server` or `browser`. A browser unit may not be a guard, an effect other than a request effect, use `call` or name a
+     * `$.server` path (`SUI-LOGIC-RUNS`, with the reason), and a request effect may not run on the server. A request
+     * effect always runs in the browser, so its paths are checked for `$.server` with or without `runs`. Returns the
+     * side when it is given and valid
      */
     runs(value: JsonValue, path: string, group: (typeof UNIT_KEYS)[number]): LogicSide | undefined {
-        if (!isObject(value) || !Object.hasOwn(value, 'runs')) return undefined;
+        if (!isObject(value)) return undefined;
+        if (!Object.hasOwn(value, 'runs')) {
+            if (group === 'effects' && Object.hasOwn(value, 'route')) {
+                const server = serverPathAt(value, path);
+                if (server !== undefined) {
+                    const reason = 'a request effect runs in the browser, and $.server never reaches a browser';
+                    this.errors.push(buildError('SUI-LOGIC-RUNS', { path: server, reason, statePath: server }));
+                }
+            }
+            return undefined;
+        }
         const side = value['runs'];
         if (typeof side !== 'string' || !(LOGIC_SIDES as readonly string[]).includes(side)) {
             this.shape(`${path}.runs`, '"runs" must be "server" or "browser"');
             return undefined;
         }
-        if (side === 'server') return 'server';
         const refuse = (at: string, reason: string): void => {
             this.errors.push(buildError('SUI-LOGIC-RUNS', { path: at, reason, statePath: at }));
         };
-        if (group === 'effects') refuse(path, "an effect's connection secrets are on the server");
+        const edge = group === 'effects' && Object.hasOwn(value, 'route');
+        if (side === 'server') {
+            if (edge) refuse(path, 'a request effect calls the browser edge as the person, so it runs in the browser');
+            return edge ? undefined : 'server';
+        }
+        if (group === 'effects' && !edge) refuse(path, "an effect's connection secrets are on the server");
         const list = value['do'];
         if (group === 'rules' && Array.isArray(list) && list.length === 1 && isObject(list[0]) && list[0]['command'] === 'reject') {
             refuse(path, 'a guard protects the data, and a browser can be bypassed');
@@ -595,7 +612,7 @@ class Reader {
 
     effect(value: JsonValue, path: string): LogicEffect | undefined {
         if (!isObject(value)) {
-            this.shape(path, 'an effect must be an object { "request", "run", "status", "records", "window", "value", "cache" }');
+            this.shape(path, 'an effect must be an object { "request", "run" or "method" and "route", "status", "error", "records", "window", "value", "cache" }');
             return undefined;
         }
         const before = this.errors.length;
@@ -603,10 +620,19 @@ class Reader {
         this.effectPath(value['request'], `${path}.request`);
         this.effectPath(value['status'], `${path}.status`);
         const run = value['run'];
-        if (typeof run !== 'string' || !isFunctionPath(run)) this.shape(`${path}.run`, RUN_SHAPE);
+        if (Object.hasOwn(value, 'route')) {
+            // A request effect: a browser edge route and one of the closed list of methods, never a function
+            if (run !== undefined) this.shape(`${path}.run`, 'an effect runs a function ("run") or calls a route ("route"), not both');
+            const problem = routeProblem(value['route']);
+            if (problem !== undefined) this.shape(`${path}.route`, problem);
+            const method = value['method'];
+            if (method !== undefined && !(REQUEST_METHODS as readonly JsonValue[]).includes(method)) this.shape(`${path}.method`, `"method" must be one of ${REQUEST_METHODS.join(', ')}`);
+        } else if (value['method'] !== undefined) this.shape(`${path}.method`, '"method" belongs to a request effect, which names its "route"');
+        else if (typeof run !== 'string' || !isFunctionPath(run)) this.shape(`${path}.run`, RUN_SHAPE);
         else if (this.options.functions && !this.options.functions.has(run, 'effect')) {
             this.warnings.push(buildError('SUI-LOGIC-FUNCTION', { path: `${path}.run`, name: run, statePath: `${path}.run` }));
         }
+        if (value['error'] !== undefined) this.effectPath(value['error'], `${path}.error`);
         const records = value['records'];
         if (records !== undefined) {
             if (!isObject(records)) this.shape(`${path}.records`, '"records" must be { "into", "key" }: the data map the records merge into and their primary key field');

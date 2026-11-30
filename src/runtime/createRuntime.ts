@@ -55,6 +55,8 @@ import type {
 import { runCommandMessage } from './runCommandMessage.js';
 import { isRuntimeProperty } from './runtimeProperties.js';
 import { validateMessage } from './validate.js';
+import { noRequests, pageRequests } from '../dom/mount/requests.js';
+import type { LogicRequestAdapter } from '../core/logic/index.js';
 
 const STEP_NAME = 'runtime-load';
 const ICONS_PATH = '$.runtime.icons';
@@ -69,6 +71,8 @@ const FILE_RELEASE_DELAY_MS = 1000;
 const SHIFTED: Readonly<Record<string, string>> = { '+': '=', _: '-' };
 /** The branches whose values can hold a file reference: the app node, the screens and the data */
 const FILE_USE_ROOTS = ['$.app', '$.screens', DATA_ROOT];
+/** A frame's request effects without a host adapter: the frame's origin is the runtime's, not the browser edge's */
+const FRAME_REQUESTS = noRequests('a runtime frame calls no route until its host gives a request adapter');
 
 export interface RuntimeOptions {
     /** The element the application is mounted on; `window.document.body` when absent */
@@ -87,6 +91,12 @@ export interface RuntimeOptions {
      * its components call. None when absent
      */
     functions?: readonly FunctionCatalog[];
+    /**
+     * Makes the calls of request effects (`MountOptions.request`). Absent: an app in the page (`inPage`) calls the page's
+     * own origin, the browser edge; a frame, whose origin is the runtime's and not the edge's, makes none, and its
+     * request effects fail with a reason
+     */
+    request?: LogicRequestAdapter;
 }
 
 /** How many messages the runtime dropped, by reason */
@@ -481,6 +491,7 @@ export function createRuntime(options: RuntimeCoreOptions): RuntimeCore {
                     ...(options.inPage === true && { embedded: true }),
                     ...(options.functions !== undefined && { functions: options.functions }),
                     ...(options.apps !== undefined && { apps: options.apps }),
+                    ...(options.request !== undefined ? { request: options.request } : options.inPage === true ? { request: pageRequests(host) } : { request: FRAME_REQUESTS }),
                     ...(message.instance !== undefined && { instance: message.instance })
                 }
             );

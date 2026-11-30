@@ -118,7 +118,7 @@ export function checkRoot(document: Record<string, JsonValue>): BuildError[] {
     return errors;
 }
 
-const SCREEN_KEYS = ['title', 'params', 'root', 'locales'];
+const SCREEN_KEYS = ['title', 'params', 'keep', 'root', 'locales'];
 const DECLARATION_KEYS = ['type', 'default', 'required', 'validators'];
 
 function screenError(path: string, reason: string): BuildError {
@@ -138,7 +138,7 @@ function paramsProblem(params: JsonValue): string | undefined {
 }
 
 /**
- * The `screens` and `start` keys: `screens` maps part names to `{ title?, params?, root, locales? }` with a node as `root`, and
+ * The `screens` and `start` keys: `screens` maps part names to `{ title?, params?, keep?, root, locales? }` with a node as `root`, and
  * `start` names one of them; one without the other is an error. Each problem is `SUI-DOC-SCREEN` at the screen's path
  */
 function checkScreens(document: Record<string, JsonValue>): BuildError[] {
@@ -152,12 +152,13 @@ function checkScreens(document: Record<string, JsonValue>): BuildError[] {
             const path = `$.screens.${name}`;
             if (!isPartName(name)) errors.push(screenError(path, `"${name}" is not a screen name (lower-case letters, digits and -)`));
             if (!isObject(screen)) {
-                errors.push(screenError(path, 'a screen is { title?, params?, root, locales? }'));
+                errors.push(screenError(path, 'a screen is { title?, params?, keep?, root, locales? }'));
                 continue;
             }
             const unknown = Object.keys(screen).filter((key) => !SCREEN_KEYS.includes(key));
             for (const key of unknown) errors.push(screenError(path, `unknown key "${key}"`));
             if (screen['title'] !== undefined && typeof screen['title'] !== 'string') errors.push(screenError(path, '"title" must be text'));
+            if (screen['keep'] !== undefined && typeof screen['keep'] !== 'boolean') errors.push(screenError(path, '"keep" must be true or false'));
             if (!isNodeValue(screen['root'])) errors.push(screenError(path, 'a screen needs a "root" node'));
             const problem = screen['params'] === undefined ? undefined : paramsProblem(screen['params']);
             if (problem !== undefined) errors.push(screenError(path, problem));

@@ -1,7 +1,7 @@
 import { report } from '@punyts/core';
 import type { Store } from '@punyts/state';
 import { LOGIC_FAILED_EVENT, LOGIC_ORIGIN, NOTIFY_PREFIX, createLogicEngine, createLogicIndex, logicFor, readLogic } from '../../core/logic/index.js';
-import type { FunctionLookup, LogicChange, LogicHost, LogicSide, LogicWrite } from '../../core/logic/index.js';
+import type { FunctionLookup, LogicChange, LogicHost, LogicRequestAdapter, LogicSide, LogicWrite } from '../../core/logic/index.js';
 import type { ResolvedTree } from '../../core/on/index.js';
 import { cloneJson, resolveNode } from '../../core/resolve/index.js';
 import type { ComponentLibrary } from '../../core/resolve/index.js';
@@ -27,6 +27,8 @@ export interface BrowserLogicOptions {
     functions?: FunctionLookup;
     /** Runs only the units of this side (`logicFor`): `browser` in a Full-mode app. Absent runs every unit, `runs` ignored */
     side?: LogicSide;
+    /** Makes the calls of request effects; without it each fails */
+    request?: LogicRequestAdapter;
 }
 
 /** A plain copy of what the store holds, which may be a proxy */
@@ -84,6 +86,7 @@ export function startBrowserLogic(options: BrowserLogicOptions): (() => void) | 
 
     const host: LogicHost = {
         ...(options.functions ? { functions: options.functions } : {}),
+        ...(options.request ? { request: options.request } : {}),
         get: (path) => (beforeChange?.has(path) ? beforeChange.get(path) : plain(store.get(path))),
         commit(writes: readonly LogicWrite[]) {
             const before = writes.map((write) => plain(store.get(write.path)));
