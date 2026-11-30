@@ -1,6 +1,27 @@
 # Changelog
 
 ## Unreleased
+- **Raster images are state.** `src/core/images/` (exported from `/core`, DOM- and Node-free) holds stage 1 of
+  statenet-media: the format `{ width, height, block, pixel, pixels }` with blocks at `pixels.r<row>.c<col>` (64-pixel
+  default, 16..256), block values `#rrggbbaa` or `deflate:<base64url>`, pixel encodings `rgba8`, `rgb8` and `gray8`,
+  and a 2048-pixel limit on a side. `readRasterImage` checks it, including that no compressed block is longer than its
+  pixels can deflate to (`maxBlockText`). `encodeImage` and `decodeImage` convert RGBA buffers, eight blocks at a
+  time; `decodeImage` reads the header first, and with `onBlockError` leaves a broken block clear and decodes the
+  rest. A named `pixel` that would lose a pixel (alpha in `rgb8`, colour in `gray8`) is `SUI-IMAGE-BLOCK`;
+  `encodingCovers` compares encodings. `diffPixels` and `encodeBlocks` give the changed blocks only, `copyBlock` and
+  `placeBlock` move one, and `clearImage` makes an empty one (checking its size and block side). Deflate goes through a
+  `BlockCompressor` passed in; `streamCompressor` (from the root entry) is the `CompressionStream` one. A block whose
+  compressed bytes exceed `maxPackedBytes` is refused before it is inflated, inflate is fed 1 KiB at a time and capped
+  at the block's size, and `fromBase64Url` refuses non-zero trailing bits. `readPictureSize` reads a PNG, JPEG, GIF or
+  WebP's type and size from its header. New catalog codes `SUI-IMAGE-SHAPE`, `SUI-IMAGE-SIZE`, `SUI-IMAGE-BLOCK` and
+  `SUI-IMAGE-DECODE`. Tests: `src/core/images/images.test.ts`, `src/dom/images/compression.test.ts`,
+  `src/core/errors/errors.test.ts`.
+- **An uploaded picture becomes a raster image.** `decodePicture(blob, path)` decodes a PNG, JPEG, GIF or WebP (by
+  magic number) with `createImageBitmap` and reads its pixels through `OffscreenCanvas` (or a canvas); `pictureToImage`
+  encodes them into blocks. The file is refused over `MAX_PICTURE_BYTES` (64 MiB) and the size is read from the header
+  before anything decodes it. A picture of another type or one that does not decode is `SUI-IMAGE-DECODE`, one over
+  2048 pixels `SUI-IMAGE-SIZE`. Test:
+  `src/dom/images/decode.browser.test.ts`.
 - **A screen can keep a person's view.** A screen takes `keep: true`: `routeTo` records its params in `$.route.kept`
   (the person's instance), and a `navigate` to it that names no params returns to them while they fit. `layInstance`
   keeps the kept params of screens that still keep them (`keptRoutes`), and `checkNavigate` asks no required params of

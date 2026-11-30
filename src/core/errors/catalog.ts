@@ -25,7 +25,8 @@ export const ERROR_PREFIXES = [
     'SUI-APP',
     'SUI-BUILD',
     'SUI-RUN',
-    'SUI-SYNC'
+    'SUI-SYNC',
+    'SUI-IMAGE'
 ] as const;
 
 export interface CatalogEntry {
@@ -261,6 +262,10 @@ export const ERROR_CATALOG = {
         template: 'Value {target} at {path} is a text template, so it gives the path as text; use a record source (the key record with the path) to read the value there',
         severity: 'warning'
     },
+    'SUI-IMAGE-SHAPE': { template: 'Raster image at {path} is not valid: {reason}' },
+    'SUI-IMAGE-SIZE': { template: 'Raster image at {path} is {actual} pixels on its longer side; the limit is {limit}, so keep it as stored media' },
+    'SUI-IMAGE-BLOCK': { template: 'Block {key} of the raster image at {path} is not valid: {reason}' },
+    'SUI-IMAGE-DECODE': { template: 'The picture for {path} could not be decoded: {reason}' },
     'SUI-RUN-UNRESPONSIVE': { template: 'The preview did not answer the heartbeat' },
     'SUI-RUN-ON-SHAPE': { template: 'The "{event}" entry at {path} is not a command or a list of commands' },
     'SUI-RUN-ON-COMMAND': { template: 'Command "{command}" for event "{event}" failed at {path}: {reason}' },

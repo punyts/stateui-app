@@ -22,3 +22,5 @@ export {
     systemMotion
 } from './theme/index.js';
 export type { MediaQueryLike, SystemHooks, ThemeStore } from './theme/index.js';
+export { decodePicture, pictureToImage, streamCompressor } from './images/index.js';
+export type { DecodePictureOptions, DecodedPicture } from './images/index.js';

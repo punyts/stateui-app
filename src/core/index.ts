@@ -347,6 +347,53 @@ export type {
 } from './logic/index.js';
 export { BM25_B, BM25_K1, FIELD_WEIGHTS, STOP_WORDS, SYNONYM_GROUPS, createSearchIndex, stem, synonymExpander, tokenize, words } from './search/index.js';
 export type { SearchEntry, SearchFields, SearchHit, SearchIndex, SearchOptions, SynonymExpander } from './search/index.js';
+export {
+    BLOCK_COMPRESSIONS,
+    BYTES_PER_PIXEL,
+    CLEAR_BLOCK,
+    COLOR_BLOCK,
+    COMPRESSED_BLOCK,
+    DEFAULT_BLOCK_SIZE,
+    MAX_BLOCK_SIZE,
+    MAX_RASTER_SIDE,
+    MIN_BLOCK_SIZE,
+    PIXEL_ENCODINGS,
+    RASTER_KEYS,
+    RasterError,
+    blockAt,
+    blockGrid,
+    blockPath,
+    blocksOf,
+    checkBlockSize,
+    checkRasterSize,
+    clearImage,
+    colKey,
+    copyBlock,
+    decodeBlock,
+    decodeImage,
+    diffPixels,
+    encodeBlock,
+    encodeBlocks,
+    encodeImage,
+    encodingCovers,
+    fromBase64Url,
+    isBlockValue,
+    isClearImage,
+    isPixelEncoding,
+    isRasterImage,
+    maxBlockText,
+    maxPackedBytes,
+    parseColKey,
+    parseRowKey,
+    pickPixelEncoding,
+    placeBlock,
+    readPictureSize,
+    readRasterImage,
+    rowBlocks,
+    rowKey,
+    toBase64Url
+} from './images/index.js';
+export type { BlockChange, BlockCompression, BlockCompressor, BlockRef, DecodeImageOptions, EncodeImageOptions, PictureSize, PictureType, PixelBuffer, PixelEncoding, RasterHeader, RasterImage, ReadRasterResult } from './images/index.js';
 export { MAX_FLATTEN_SEGMENTS, flattenPath, parsePathData, pathBounds } from './geometry/index.js';
 export type { FlatSubpath, PathBounds, PathCommand, PathCommandType, PathDataResult, PathPoint } from './geometry/index.js';
 export {
