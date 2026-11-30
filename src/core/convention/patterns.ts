@@ -9,9 +9,10 @@ import type { Shape } from '../shape/index.js';
 import { RESERVED_KEYS } from '../types.js';
 import type { JsonObject, JsonValue, Node } from '../types.js';
 import { exposedPathResolves } from './composed.js';
+import { VERSION_KEY, versionProblems } from '../versions/hash.js';
 
 /** The keys of a `*.pattern.json`; `kind` may be left out, the folder names it */
-const PATTERN_KEYS = ['kind', 'summary', 'purposes', 'tree', 'slots', 'params'] as const;
+const PATTERN_KEYS = ['kind', 'summary', 'purposes', 'tree', 'slots', 'params', VERSION_KEY] as const;
 const SLOT_KEYS = ['path', 'description'] as const;
 const PARAM_KEYS = ['type', 'default', 'required', 'paths', 'description'] as const;
 
@@ -177,6 +178,7 @@ export function readPattern(json: unknown, file: string, kind: PatternKind): Rea
         return { errors: reader.errors };
     }
     reader.unknownKeys(json, PATTERN_KEYS, '$');
+    reader.errors.push(...versionProblems(json, 'patterns'));
     if (!(PATTERN_KINDS as readonly string[]).includes(kind)) reader.problem('$.kind', `must be one of ${quoted(PATTERN_KINDS)}`);
     else if (json.kind !== undefined && json.kind !== kind) reader.problem('$.kind', `is "${String(json.kind)}" but the folder is "${kind}"`);
     if (!oneLine(json.summary, MAX_SUMMARY_LENGTH)) reader.problem('$.summary', `must be one line of at most ${MAX_SUMMARY_LENGTH} characters`);

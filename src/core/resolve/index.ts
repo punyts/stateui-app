@@ -1,5 +1,5 @@
 export { checkComposedNames, entryShape, resolveNode } from './resolveNode.js';
-export { cloneJson, mergeValues } from './merge.js';
+export { PROTOTYPE_KEYS, cloneJson, isPrototypeKey, mergeValues, ownValue, setOwn } from './merge.js';
 export type {
     ComponentLibrary,
     ComposedEntry,

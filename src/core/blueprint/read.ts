@@ -8,8 +8,9 @@ import { declarationProblems, isKeyName } from './declaration.js';
 import { isPartName } from './names.js';
 import { isLanguageCode } from '../locale/languageCode.js';
 import type { AppBlueprint } from './types.js';
+import { VERSION_KEY, versionProblems } from '../versions/hash.js';
 
-const BLUEPRINT_KEYS = ['title', 'uses', 'start', 'app', 'screens', 'logic', 'locale', 'locales', 'icons', 'ephemeral'];
+const BLUEPRINT_KEYS = ['title', 'uses', 'start', 'app', 'screens', 'logic', 'locale', 'locales', 'icons', 'ephemeral', VERSION_KEY];
 const USES_KEYS = ['themes', 'data', 'logic', 'external'];
 
 /** The state roots another app's path may be read under */
@@ -18,6 +19,7 @@ const SCREEN_KEYS = ['title', 'params', 'root', 'locales'];
 const MODULE_USE_KEYS = ['params'];
 const LOGIC_KEYS = ['machines', 'rules', 'tables', 'computes', 'effects'];
 const PERSON_SCOPE = 'person';
+const COMPOSED_SCOPE = 'composed';
 
 export interface ReadBlueprintResult {
     /** Absent when there are errors */
@@ -61,6 +63,7 @@ class Reader {
 
     blueprint(json: JsonObject): void {
         this.knownKeys(json, BLUEPRINT_KEYS, '$');
+        this.errors.push(...versionProblems(json, 'apps'));
         this.optionalText(json['title'], '$.title');
         if (json['uses'] !== undefined) this.uses(json['uses'], '$.uses');
         this.node(json['app'], '$.app');
@@ -141,10 +144,10 @@ class Reader {
         if (Object.hasOwn(value, 'model')) {
             if (!this.knownKeys(value, ['model', 'scope'], path)) return;
             if (!isPartName(value['model'])) this.shape(`${path}.model`, 'must be a model part name');
-            if (value['scope'] !== PERSON_SCOPE) this.shape(`${path}.scope`, `a model binding must have scope "${PERSON_SCOPE}"`);
+            if (value['scope'] !== PERSON_SCOPE && value['scope'] !== COMPOSED_SCOPE) this.shape(`${path}.scope`, `a model binding must have scope "${PERSON_SCOPE}" or "${COMPOSED_SCOPE}"`);
             return;
         }
-        this.shape(path, `a binding is { "dataset" } or { "model", "scope": "${PERSON_SCOPE}" }`);
+        this.shape(path, `a binding is { "dataset" }, { "model", "scope": "${PERSON_SCOPE}" } or { "model", "scope": "${COMPOSED_SCOPE}" }`);
     }
 
     moduleUses(value: JsonValue, path: string): void {

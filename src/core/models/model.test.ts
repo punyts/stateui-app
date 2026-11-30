@@ -32,7 +32,7 @@ describe('readModel', () => {
         // Arrange
         const json = {
             fields: {
-                due: { type: 'date' },
+                due: { type: 'when' },
                 status: { type: 'string', default: 'gone', validators: { oneOf: ['draft', 'live'] } },
                 'unit-price': { type: 'number' }
             }
@@ -44,7 +44,7 @@ describe('readModel', () => {
         // Assert
         expect(result.model).toBeUndefined();
         expect(reasons(result.errors)).toEqual([
-            'SUI-MODEL-SHAPE Model at $.fields.due.type is not valid: type must be one of string, number, integer, boolean, array, object, any, url',
+            'SUI-MODEL-SHAPE Model at $.fields.due.type is not valid: type must be one of string, number, integer, boolean, array, object, any, url, date, dateTime, reference, code, quantity',
             'SUI-MODEL-SHAPE Model at $.fields.status.default is not valid: the default fails its own validators',
             'SUI-MODEL-SHAPE Model at $.fields.unit-price is not valid: field name "unit-price" must be a key name'
         ]);

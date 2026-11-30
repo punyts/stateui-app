@@ -1,5 +1,5 @@
 import { isReported, report } from '@punyts/core';
-import type { AppBlueprint, DataBinding, PartKind, PartRef } from '../blueprint/types.js';
+import type { AppBlueprint, DataBinding, ModelPart, PartKind, PartRef } from '../blueprint/types.js';
 import { REPORT, elapsed, reportClock } from '../report.js';
 import { EXPOSES_KEY } from '../convention/index.js';
 import { buildError } from '../errors/index.js';
@@ -8,7 +8,10 @@ import { cloneJson } from '../resolve/index.js';
 import { isObject } from '../resolve/merge.js';
 import { instantiateModule } from '../logic/modules.js';
 import type { LogicDocument } from '../logic/types.js';
-import { applyDefaults } from '../models/model.js';
+import { composeRecords } from '../models/composition.js';
+import { resolveModel } from '../models/extension.js';
+import { applyDefaults, sensitiveFields } from '../models/model.js';
+import { localPartName } from '../versions/address.js';
 import type { AppDocument, DocumentScreen, JsonObject, JsonValue, Node } from '../types.js';
 import { nearestNames } from './nearest.js';
 import { metadataPaths } from '../meta/metadataPaths.js';
@@ -20,6 +23,8 @@ const KIND_WORDS: Readonly<Record<PartKind, string>> = {
     themes: 'theme',
     logic: 'logic module',
     models: 'model',
+    references: 'reference set',
+    lenses: 'lens',
     data: 'dataset',
     components: 'component',
     patterns: 'pattern'
@@ -100,6 +105,54 @@ class Assembler {
     }
 }
 
+/** The owner's model a reference names, resolved along its `extends`; undefined when the owner has none or it does not resolve */
+function ownModel(parts: PartSource, target: string | undefined): ModelPart | undefined {
+    const name = localPartName(target);
+    const models = parts.models ?? {};
+    const model = name !== undefined && Object.hasOwn(models, name) ? models[name] : undefined;
+    return model === undefined ? undefined : resolveModel(model, (next) => ownModel(parts, next)).model;
+}
+
+/** Records with every value of the model's sensitive fields left out: the authority keeps those in `$.server`, never in the document */
+function withoutSensitive(model: ModelPart | undefined, records: Readonly<Record<string, JsonValue>>): JsonObject {
+    const hidden = model === undefined ? [] : sensitiveFields(model);
+    const out: JsonObject = {};
+    for (const [key, record] of Object.entries(records)) {
+        if (!isObject(record) || hidden.length === 0) {
+            out[key] = cloneJson(record);
+            continue;
+        }
+        const kept: JsonObject = {};
+        for (const [field, value] of Object.entries(record)) if (!hidden.includes(field)) kept[field] = cloneJson(value);
+        out[key] = kept;
+    }
+    return out;
+}
+
+/**
+ * The records of a composed binding: the model must be the owner's and composed, and every source's dataset the owner's
+ * own (what the app may read); each source's records get their model's defaults and lose its sensitive values before
+ * they are composed, and the composed model's own sensitive fields are left out too
+ */
+function composedData(name: string, at: string, parts: PartSource, assembler: Assembler): JsonObject {
+    if (!assembler.require('models', name, `${at}.model`, parts.models)) return {};
+    const model = parts.models?.[name] as ModelPart;
+    if (model.composes === undefined) {
+        assembler.errors.push(buildError('SUI-USES-MODEL', { name: at.split('.').at(-1) as string, path: `${at}.model`, reason: `names the model "${name}", which is not composed`, statePath: `${at}.model` }));
+        return {};
+    }
+    const sources: Record<string, Record<string, JsonObject>> = {};
+    for (const [source, { model: sourceModel, dataset }] of Object.entries(model.composes)) {
+        if (!assembler.require('data', dataset, `${at}.model`, parts.datasets)) return {};
+        const resolved = ownModel(parts, sourceModel);
+        const records = (parts.datasets?.[dataset]?.records ?? {}) as Record<string, JsonValue>;
+        const filled: Record<string, JsonValue> = {};
+        for (const [key, record] of Object.entries(records)) filled[key] = isObject(record) && resolved !== undefined ? applyDefaults(resolved, record) : record;
+        sources[source] = withoutSensitive(resolved, filled) as Record<string, JsonObject>;
+    }
+    return withoutSensitive(model, composeRecords(model, sources).records);
+}
+
 /** How a binding's records are described in a `SUI-USES-MODEL` error */
 function modelWords(model: string | null): string {
     return model === null ? 'holds records of no model' : `holds records of the model "${model}"`;
@@ -163,7 +216,9 @@ function bindModules(blueprint: AppBlueprint, parts: PartSource, assembler: Asse
  * Builds the document the runtime mounts from a blueprint and the owner's parts. The first theme of `uses.themes`
  * gives `theme.tokens` and `themes` (its overlays), and `appThemes` carries every listed theme by name (tokens and
  * overlays) for switching at run time; every listed theme must exist. Each `uses.data` binding becomes
- * `data.{binding}`: the dataset's records, or an empty map for a person binding. Owner components named by a node of
+ * `data.{binding}`: the dataset's records, an empty map for a person binding, or for a composed binding the records
+ * computed from its sources' datasets (each the owner's own), listed in `ephemeral` so they are never stored. No value of
+ * a model's `sensitive` field reaches the document: the authority keeps those in `$.server`. Owner components named by a node of
  * the app node, a screen or another used owner component go into `composed` as their trees with `exposes`, without the
  * search keys; an owner component wins over a library component of the same name, as `composed` does. `app` is the
  * app node. A person binding starts as the model's defaults over an empty map (`applyDefaults(model, {})`), so a model
@@ -196,15 +251,21 @@ export function assembleApp(blueprint: AppBlueprint, parts: PartSource, options:
     const data: JsonObject = {};
     /** The model of each binding whose target exists; null for a dataset without a model */
     const bound = new Map<string, string | null>();
+    /** Composed bindings: computed on every read, so never stored */
+    const computed: string[] = [];
     for (const [binding, target] of Object.entries(blueprint.uses?.data ?? {})) {
         const at = `$.uses.data.${binding}`;
         if ('dataset' in target) {
             if (assembler.require('data', target.dataset, `${at}.dataset`, parts.datasets)) {
                 const dataset = parts.datasets?.[target.dataset];
-                data[binding] = cloneJson((dataset?.records ?? {}) as JsonObject);
+                data[binding] = withoutSensitive(ownModel(parts, dataset?.model), (dataset?.records ?? {}) as Record<string, JsonValue>);
                 bound.set(binding, dataset?.model ?? null);
                 if (dataset?.model !== undefined && Object.hasOwn(parts.models ?? {}, dataset.model)) assembler.use('models', dataset.model);
             }
+        } else if (target.scope === 'composed') {
+            data[binding] = composedData(target.model, at, parts, assembler);
+            bound.set(binding, target.model);
+            computed.push(`$.data.${binding}`);
         } else if (assembler.require('models', target.model, `${at}.model`, parts.models)) {
             const model = parts.models?.[target.model];
             data[binding] = model === undefined ? {} : applyDefaults(model, {});
@@ -231,7 +292,7 @@ export function assembleApp(blueprint: AppBlueprint, parts: PartSource, options:
     // The nodes' metadata compiles into the path lists the sync layer reads: @transient joins the ephemeral paths
     const marked = metadataPaths(document, options.library);
     // a shared branch's peers are written to `$.peers` by the host: what peers have now, never stored
-    const ephemeral = [...new Set([...(blueprint.ephemeral ?? []), ...marked.transient, ...(marked.share.length > 0 ? ['$.peers'] : [])])];
+    const ephemeral = [...new Set([...(blueprint.ephemeral ?? []), ...computed, ...marked.transient, ...(marked.share.length > 0 ? ['$.peers'] : [])])];
     if (ephemeral.length > 0) document.ephemeral = ephemeral;
     if (marked.local.length > 0) document.local = marked.local;
     if (marked.secret.length > 0) document.secret = marked.secret;

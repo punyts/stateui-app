@@ -1,4 +1,4 @@
-import type { ComposedPart, DatasetPart, LogicModule, ModelPart, PartRef, ThemePart } from '../blueprint/types.js';
+import type { ComposedPart, DatasetPart, LensPart, LogicModule, ModelPart, PartRef, ReferencePart, ThemePart } from '../blueprint/types.js';
 import type { BuildError } from '../errors/index.js';
 import type { ComponentLibrary } from '../resolve/index.js';
 import type { AppDocument } from '../types.js';
@@ -8,6 +8,9 @@ export interface PartSource {
     themes?: Readonly<Record<string, ThemePart>>;
     modules?: Readonly<Record<string, LogicModule>>;
     models?: Readonly<Record<string, ModelPart>>;
+    /** Reference sets: the codes and units a dataset's records are checked against */
+    references?: Readonly<Record<string, ReferencePart>>;
+    lenses?: Readonly<Record<string, LensPart>>;
     datasets?: Readonly<Record<string, DatasetPart>>;
     components?: Readonly<Record<string, ComposedPart>>;
 }

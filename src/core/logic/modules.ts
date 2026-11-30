@@ -9,8 +9,9 @@ import { passesValidators } from '../shape/validators.js';
 import type { JsonObject, JsonValue } from '../types.js';
 import { readLogic } from './read.js';
 import type { LogicDocument } from './types.js';
+import { VERSION_KEY, versionProblems } from '../versions/hash.js';
 
-const MODULE_KEYS = ['needs', 'params', 'machines', 'rules', 'tables', 'computes', 'effects'];
+const MODULE_KEYS = ['needs', 'params', 'machines', 'rules', 'tables', 'computes', 'effects', VERSION_KEY];
 const UNIT_KINDS = ['machines', 'rules', 'tables', 'computes', 'effects'] as const;
 const NEED_KEYS = ['model'];
 
@@ -149,6 +150,7 @@ export function readModule(json: JsonValue): ReadModuleResult {
     if (!isObject(json)) return { errors: [shapeError('$', 'a logic module must be an object { "needs", "params", "machines"?, "rules"?, "tables"? }')] };
     const errors: BuildError[] = [];
     for (const key of Object.keys(json)) if (!MODULE_KEYS.includes(key)) errors.push(shapeError(`$.${key}`, `unknown key "${key}"`));
+    errors.push(...versionProblems(json, 'logic'));
     readNeeds(json['needs'], errors);
     readParams(json['params'], errors);
     const units: JsonObject = {};

@@ -7,7 +7,7 @@ import type { OverlayKind } from '../theme/overlays/types.js';
 import type { JsonObject, JsonValue, Node } from '../types.js';
 
 /** The roots of the owner tree that hold build-time parts and the owner's data, each keyed by part name */
-export const PART_KINDS = ['apps', 'themes', 'logic', 'models', 'data', 'components', 'patterns'] as const;
+export const PART_KINDS = ['apps', 'themes', 'logic', 'models', 'references', 'lenses', 'data', 'components', 'patterns'] as const;
 
 export type PartKind = (typeof PART_KINDS)[number];
 
@@ -50,7 +50,16 @@ export interface PersonBinding {
     scope: 'person';
 }
 
-export type DataBinding = DatasetBinding | PersonBinding;
+/**
+ * An app name holds the records of a composed model, computed when the app is read from the datasets of its sources
+ * (each the owner's own), never stored and read only
+ */
+export interface ComposedBinding {
+    model: string;
+    scope: 'composed';
+}
+
+export type DataBinding = DatasetBinding | PersonBinding | ComposedBinding;
 
 /** One owner logic module an app uses, with the values of its params */
 export interface ModuleUse {
@@ -145,9 +154,167 @@ export interface LogicModule extends LogicDocument {
     params: Record<string, ParamDeclaration>;
 }
 
-/** The shape of records: fields in order */
+/** The types a model field can have: `FIELD_TYPES` and the model's own (see `ModelField`) */
+export const MODEL_FIELD_TYPES = [...FIELD_TYPES, 'date', 'dateTime', 'reference', 'code', 'quantity'] as const;
+
+export type ModelFieldType = (typeof MODEL_FIELD_TYPES)[number];
+
+/**
+ * One field of a model. Besides the typed declaration of `FIELD_TYPES`: `date` (`YYYY-MM-DD`), `dateTime` (ISO 8601
+ * with a time zone), `reference` (the key of a record of `model`), `code` (a code of the reference set `reference`)
+ * and `quantity` (`{ value, unit, uncertainty? }`, the unit a code of the unit set `units`). A target (`model`,
+ * `reference`, `units`, and a model's `roleOf`, `relates` and `classifies` ends) may be a template param `{name}`,
+ * filled when a template model is taken (`fillModelParams`)
+ */
+export interface ModelField {
+    type: ModelFieldType;
+    label?: string;
+    description?: string;
+    default?: JsonValue;
+    /** Meaningful when there is no default */
+    required?: boolean;
+    /** The library's closed validator set; only for `FIELD_TYPES` */
+    validators?: ValidatorOptions;
+    /** A string field only: searchable by meaning on a server with embeddings */
+    embed?: boolean;
+    /** `reference` only: the model whose records the value names, a part reference */
+    model?: string;
+    /** `code` only: the reference set whose codes the value takes, a part reference */
+    reference?: string;
+    /** `quantity` only: the unit set (a reference with a `dimension`) whose codes the unit takes */
+    units?: string;
+    /** The authority keeps the value in `$.server`: it never syncs to devices, is never logged and is never embedded */
+    sensitive?: boolean;
+    /** A composed model's field only: the value picked from a source, `<source>.<field path>` */
+    from?: string;
+    /** A composed model's field only: an `@punyts/expression` over the sources (`$.order.price * $.order.quantity`) */
+    expression?: string;
+}
+
+/** One subtype of a model: a record that names it in `subtype` also has its fields */
+export interface ModelSubtype {
+    summary?: string;
+    fields: Record<string, ModelField>;
+}
+
+/** A relationship model's two ends, each a part reference to a model (often a role model) */
+export interface ModelRelates {
+    from: string;
+    to: string;
+}
+
+/** A classification model: records that give a record of `of` a code of the reference set `by`, for a time */
+export interface ModelClassifies {
+    of: string;
+    by: string;
+}
+
+/**
+ * One source of a composed model: the records of `dataset`, which follow `model`. Every source but the first joins an
+ * earlier one along a reference field (`join: "order.customer"`): the record whose key the field holds
+ */
+export interface ComposedSource {
+    model: string;
+    dataset: string;
+    join?: string;
+}
+
+/**
+ * The structure of records. A plain model is an entity; at most one of `roleOf`, `relates` and `classifies` makes it a
+ * record of its own about other records, with implied fields (`modelFields`): a role (`player`, `fromDate`,
+ * `thruDate`), a relationship (`from`, `to`, `fromDate`, `thruDate`) or a dated classification (`subject`, `code`,
+ * `fromDate`, `thruDate`)
+ */
 export interface ModelPart {
-    fields: Record<string, FieldDeclaration>;
+    summary?: string;
+    purposes?: string[];
+    roleOf?: string;
+    relates?: ModelRelates;
+    classifies?: ModelClassifies;
+    fields: Record<string, ModelField>;
+    subtypes?: Record<string, ModelSubtype>;
+    /**
+     * The base model, a part reference with an optional range: the model is the base's definition with `fields` and
+     * `subtypes` added or overriding the base's of the same name (`extendedModel`). It is a model of its own: its
+     * records are not the base's
+     */
+    extends?: string;
+    /**
+     * A read-only model computed from its sources by name, in order (the first is the root, one record per root record);
+     * each field has `from` or `expression`. Its records are computed on read, never stored (`composeRecords`)
+     */
+    composes?: Record<string, ComposedSource>;
+    '@version'?: PartVersion;
+}
+
+/** One value of a reference set, keyed by its code */
+export interface ReferenceValue {
+    label: string;
+    description?: string;
+    /** The code of the value above it in the set, for a hierarchy (taxa, account trees) */
+    parent?: string;
+    /** A unit's symbol, such as `kg` */
+    symbol?: string;
+    /** A unit only: the dimension's base unit is `value * factor + offset` */
+    factor?: number;
+    offset?: number;
+}
+
+/**
+ * Classification and type values shared across apps: status types, currencies, taxa, or, with a `dimension`, the
+ * units of one dimension (each with a `factor` to the base unit)
+ */
+export interface ReferencePart {
+    summary?: string;
+    purposes?: string[];
+    dimension?: string;
+    values: Record<string, ReferenceValue>;
+    '@version'?: PartVersion;
+}
+
+/** The closed operations of a lens */
+export const LENS_OPERATIONS = ['rename', 'move', 'add', 'remove', 'wrap', 'unwrap', 'convert', 'compute'] as const;
+
+export type LensOperationName = (typeof LENS_OPERATIONS)[number];
+
+/**
+ * One step of a lens over a record. Fields are dotted paths of key names (`address.city`). `rename` changes a key in its
+ * place; `move` takes a value to another path; `add` sets a default where there is no value; `remove` drops a field;
+ * `wrap` gathers keys of one object into an object at `into`; `unwrap` lifts an object's keys into its parent in its
+ * place; `convert` changes the unit of a quantity (or a number given in `from`) with the unit set `units`; `compute`
+ * writes the result of an `@punyts/expression` over the record (`$.price * $.quantity`)
+ */
+export type LensOperation =
+    | { op: 'rename'; field: string; to: string }
+    | { op: 'move'; from: string; to: string }
+    | { op: 'add'; field: string; default: JsonValue }
+    | { op: 'remove'; field: string }
+    | { op: 'wrap'; fields: string[]; into: string }
+    | { op: 'unwrap'; field: string }
+    | { op: 'convert'; field: string; units: string; to: string; from?: string }
+    | { op: 'compute'; field: string; expression: string };
+
+/** A mapping of records of the model `from` to records of the model `to` */
+export interface LensPart {
+    summary?: string;
+    purposes?: string[];
+    from: string;
+    to: string;
+    /** The steps by step name (a key name such as `renameCity`), applied in the order written */
+    operations: Record<string, LensOperation>;
+    '@version'?: PartVersion;
+}
+
+/**
+ * A part's last release, kept at `@version` of its body. `hash` names the released content (`partHash`), `released` is
+ * that body (without `@version`), which the next release diffs against; `base` is what a derived part was taken from
+ * (`<reference>@<exact version>`) and is part of the identity
+ */
+export interface PartVersion {
+    version: string;
+    hash: string;
+    base?: string;
+    released: JsonObject;
 }
 
 /** The owner's records, keyed by record key, optionally following a model */

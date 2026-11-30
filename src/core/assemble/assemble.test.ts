@@ -461,3 +461,51 @@ describe('assembleApp icons', () => {
         expect(Object.hasOwn(document, 'icons')).toBe(false);
     });
 });
+
+describe('assembleApp composed bindings and sensitive fields', () => {
+    const PARTS: PartSource = {
+        models: {
+            customer: { fields: { name: { type: 'string' }, taxId: { type: 'string', sensitive: true }, tier: { type: 'string', default: 'basic' } } },
+            order: { fields: { customer: { type: 'reference', model: 'customer' }, total: { type: 'number' } } },
+            orderView: {
+                composes: { order: { model: 'order', dataset: 'orders' }, customer: { model: 'customer', dataset: 'customers', join: 'order.customer' } },
+                fields: { total: { type: 'number', from: 'order.total' }, tier: { type: 'string', from: 'customer.tier' }, taxId: { type: 'string', from: 'customer.taxId' } }
+            }
+        },
+        datasets: {
+            customers: { model: 'customer', records: { c1: { name: 'Ana', taxId: 'X-1' } } },
+            orders: { model: 'order', records: { o1: { customer: 'c1', total: 10 } } }
+        }
+    };
+
+    it('should compute a composed binding from its sources, never store it and leave sensitive values out', () => {
+        // Arrange
+        const blueprint: AppBlueprint = { ...copy(STORE_APP), uses: { data: { views: { model: 'orderView', scope: 'composed' }, people: { dataset: 'customers' } } }, logic: {} };
+
+        // Act
+        const { document, errors, uses } = assembleApp(blueprint, PARTS);
+
+        // Assert
+        expect(errors).toEqual([]);
+        expect(document.data?.['views']).toEqual({ o1: { total: 10, tier: 'basic' } });
+        expect(document.data?.['people']).toEqual({ c1: { name: 'Ana' } });
+        expect(document.ephemeral).toContain('$.data.views');
+        expect(uses).toContainEqual({ kind: 'data', name: 'orders' });
+    });
+
+    it('should refuse a composed binding to a model that is not composed and one whose source dataset the owner lacks', () => {
+        // Arrange
+        const plain: AppBlueprint = { ...copy(STORE_APP), uses: { data: { views: { model: 'order', scope: 'composed' } } }, logic: {} };
+        const lacking: AppBlueprint = { ...copy(STORE_APP), uses: { data: { views: { model: 'orderView', scope: 'composed' } } }, logic: {} };
+        const without: PartSource = { ...PARTS, datasets: { orders: PARTS.datasets?.['orders'] as never } };
+
+        // Act
+        const notComposed = assembleApp(plain, PARTS);
+        const missing = assembleApp(lacking, without);
+
+        // Assert
+        expect(codesAndPaths(notComposed.errors)).toEqual(['SUI-USES-MODEL $.uses.data.views.model']);
+        expect(codesAndPaths(missing.errors)).toEqual(['SUI-USES-MISSING $.uses.data.views.model']);
+        expect(missing.document.data?.['views']).toEqual({});
+    });
+});

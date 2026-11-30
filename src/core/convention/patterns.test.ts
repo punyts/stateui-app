@@ -127,7 +127,7 @@ describe('readPattern', () => {
 
     it('should name the allowed keys for an unknown key', () => {
         expect(problems({ ...screenJson(), layout: 'grid' })).toEqual([
-            `SUI-PATTERN-SHAPE Pattern ${FILE} is not valid at $.layout: unknown key (the keys here are "kind", "summary", "purposes", "tree", "slots", "params")`
+            `SUI-PATTERN-SHAPE Pattern ${FILE} is not valid at $.layout: unknown key (the keys here are "kind", "summary", "purposes", "tree", "slots", "params", "@version")`
         ]);
     });
 

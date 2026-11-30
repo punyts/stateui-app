@@ -3,30 +3,43 @@ export type { DeclarationProblem } from './declaration.js';
 export { isPartName, slugifyName } from './names.js';
 export { readBlueprint } from './read.js';
 export type { ReadBlueprintResult } from './read.js';
-export { FIELD_TYPES, PART_KINDS, PATTERN_KINDS, PATTERN_PARAM_TYPES } from './types.js';
+export { FIELD_TYPES, LENS_OPERATIONS, MODEL_FIELD_TYPES, PART_KINDS, PATTERN_KINDS, PATTERN_PARAM_TYPES } from './types.js';
 export type {
     AppBlueprint,
     BlueprintScreen,
     BlueprintUses,
     ComposedPart,
+    ComposedBinding,
     DataBinding,
     DatasetBinding,
     DatasetPart,
     FieldDeclaration,
     FieldType,
+    LensOperation,
+    LensOperationName,
+    LensPart,
+    ComposedSource,
     LogicModule,
+    ModelClassifies,
+    ModelField,
+    ModelFieldType,
     ModelPart,
+    ModelRelates,
+    ModelSubtype,
     ModuleNeed,
     ModuleUse,
     ParamDeclaration,
     PartKind,
     PartRef,
+    PartVersion,
     PatternKind,
     PatternParam,
     PatternParamType,
     PatternPart,
     PatternSlot,
     PersonBinding,
+    ReferencePart,
+    ReferenceValue,
     ThemePart,
     ThemePartOverlay
 } from './types.js';

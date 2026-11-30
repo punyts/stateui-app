@@ -238,7 +238,7 @@ describe('readBlueprint', () => {
 
 describe('PART_KINDS', () => {
     it('should list the owner roots of build-time parts and data', () => {
-        expect(PART_KINDS).toEqual(['apps', 'themes', 'logic', 'models', 'data', 'components', 'patterns']);
+        expect(PART_KINDS).toEqual(['apps', 'themes', 'logic', 'models', 'references', 'lenses', 'data', 'components', 'patterns']);
     });
 });
 

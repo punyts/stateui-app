@@ -7,6 +7,24 @@ export function isObject(value: unknown): value is JsonObject {
     return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+/** The key names an object's prototype answers to: never read through, written or accepted as a name */
+export const PROTOTYPE_KEYS: readonly string[] = ['__proto__', 'constructor', 'prototype'];
+
+/** True when `key` is one of `PROTOTYPE_KEYS` */
+export function isPrototypeKey(key: string): boolean {
+    return PROTOTYPE_KEYS.includes(key);
+}
+
+/** The object's own value at `key`; undefined when the key is only inherited or absent */
+export function ownValue(value: Readonly<JsonObject>, key: string): JsonValue | undefined {
+    return Object.hasOwn(value, key) ? value[key] : undefined;
+}
+
+/** Sets the object's own `key`, as a plain data property even for `__proto__`, so no prototype is ever replaced */
+export function setOwn(target: JsonObject, key: string, value: JsonValue): void {
+    Object.defineProperty(target, key, { value, enumerable: true, writable: true, configurable: true });
+}
+
 /** An object with a string `component` key */
 export function isNodeValue(value: unknown): value is JsonObject & { component: string } {
     return isObject(value) && typeof value[RESERVED_KEYS.component] === 'string';
@@ -17,7 +35,7 @@ export function cloneJson<T extends JsonValue>(value: T): T {
     if (Array.isArray(value)) return value.map((item) => cloneJson(item)) as T;
     if (isObject(value)) {
         const copy: JsonObject = {};
-        for (const [key, item] of Object.entries(value)) copy[key] = cloneJson(item);
+        for (const [key, item] of Object.entries(value)) setOwn(copy, key, cloneJson(item));
         return copy as T;
     }
     return value;

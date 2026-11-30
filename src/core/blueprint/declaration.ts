@@ -1,4 +1,4 @@
-import { isObject } from '../resolve/merge.js';
+import { isObject, isPrototypeKey } from '../resolve/merge.js';
 import { fitsType } from '../shape/fit.js';
 import type { PropertyType, ValidatorOptions } from '../shape/types.js';
 import { VALIDATORS, isValidatorName, passesValidators } from '../shape/validators.js';
@@ -11,9 +11,12 @@ const DECLARATION_KEYS = ['type', 'default', 'required', 'validators'];
 /** A key name: read as `$.data.{name}`, `$params.{name}` or a record field, so a JavaScript identifier without `$` */
 const KEY_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
-/** True when `value` is a key name: a binding, a param or a model field */
+/**
+ * True when `value` is a key name: a binding, a param, a model field, a lens path segment or a reference code. The
+ * names an object's prototype answers to (`__proto__`, `constructor`, `prototype`) are never key names
+ */
 export function isKeyName(value: unknown): value is string {
-    return typeof value === 'string' && KEY_NAME.test(value);
+    return typeof value === 'string' && KEY_NAME.test(value) && !isPrototypeKey(value);
 }
 
 /** True when `value` is one of `FIELD_TYPES` */
