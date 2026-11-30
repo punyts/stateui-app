@@ -34,6 +34,14 @@ export interface ReleasePlan {
 }
 
 export interface ReleaseOptions {
+    /** The revision of the part's namespace that holds `body`: the release records it */
+    revision: number;
+    /**
+     * The body at the revision of the last release (`@version.revision`), read from the namespace's history, which the
+     * diff compares with. Absent when the history no longer has it, or not the body `@version.hash` names (a
+     * renamed part's revisions start again): the release is then a major one
+     */
+    released?: Readonly<JsonObject>;
     /** A derived part's base, `<reference>@<exact version>`; kept from the last release when absent */
     base?: string;
     /** The owner a derived version names (`+<owner>.<n>`); kept from the last release when absent */
@@ -43,12 +51,12 @@ export interface ReleaseOptions {
 /**
  * Plans the release of a part's current content. A part that was never released gets `1.0.0`, or, derived from a base,
  * `<base version>+<owner>.1`, with `first` and no bump. A released part whose content hash is unchanged keeps its version. Otherwise the content is
- * diffed with the released body (`versionBump`): an own part's release goes up by that bump (a change the diff does
+ * diffed with the released body (`versionBump`; a released body the history no longer has is a major change): an own part's release goes up by that bump (a change the diff does
  * not see, such as a new base, is at least a patch); a derived part's goes to `<base version>+<owner>.<n + 1>`, or `.1`
  * on a new base, since a derived version is never newer than its base. Throws a `RangeError` for a base that is not a
  * reference with an exact version, or a derived release without an owner
  */
-export function planRelease(kind: PartKind, body: Readonly<JsonObject>, options: ReleaseOptions = {}): ReleasePlan {
+export function planRelease(kind: PartKind, body: Readonly<JsonObject>, options: ReleaseOptions): ReleasePlan {
     const current = partVersionOf(body, kind);
     const base = options.base ?? current?.base;
     if (base !== undefined && !isBaseReference(base)) throw new RangeError('A base is a part reference with an exact version');
@@ -63,12 +71,15 @@ export function planRelease(kind: PartKind, body: Readonly<JsonObject>, options:
     if (current !== undefined && current.hash === hash) {
         return { hash, version: current.version, bump: 'none', changes: [], unchanged: true, ...(previous && { previous }), next: current };
     }
-    const next: PartVersion = { version: '', hash, ...(base !== undefined && { base }), released: content };
+    const next: PartVersion = { version: '', hash, ...(base !== undefined && { base }), revision: options.revision };
     if (current === undefined) {
         next.version = baseVersion === undefined ? FIRST_VERSION : formatVersion(derivedVersion(baseVersion, owner as string, 1));
         return { hash, version: next.version, first: true, changes: [], unchanged: false, next };
     }
-    const diff = versionBump(kind, current.released, content);
+    const diff: { bump: VersionBump | 'none'; changes: VersionChange[] } =
+        options.released === undefined || partHash(kind, partContent(options.released), current.base) !== current.hash
+            ? { bump: 'major', changes: [{ path: '$', bump: 'major', reason: 'the released body is no longer in the history' }] }
+            : versionBump(kind, partContent(options.released), content);
     let version: string;
     if (baseVersion !== undefined) {
         const sameBase = current.base === base && derived !== undefined && derived.owner === owner;

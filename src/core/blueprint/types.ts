@@ -306,15 +306,15 @@ export interface LensPart {
 }
 
 /**
- * A part's last release, kept at `@version` of its body. `hash` names the released content (`partHash`), `released` is
- * that body (without `@version`), which the next release diffs against; `base` is what a derived part was taken from
- * (`<reference>@<exact version>`) and is part of the identity
+ * A part's last release, kept at `@version` of its body. `hash` names the released content (`partHash`), `revision` is
+ * the revision of the part's namespace that held it, whose body (without `@version`) the next release diffs against;
+ * `base` is what a derived part was taken from (`<reference>@<exact version>`) and is part of the identity
  */
 export interface PartVersion {
     version: string;
     hash: string;
     base?: string;
-    released: JsonObject;
+    revision: number;
 }
 
 /** The owner's records, keyed by record key, optionally following a model */

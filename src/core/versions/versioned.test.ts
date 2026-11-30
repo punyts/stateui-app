@@ -14,7 +14,7 @@ const versionMessages = (errors: readonly BuildError[]): string[] => errors.map(
 
 /** A body with a released `@version` of its own content */
 function released(kind: PartKind, body: JsonObject): JsonObject {
-    return { ...body, '@version': planRelease(kind, body).next as unknown as JsonObject };
+    return { ...body, '@version': planRelease(kind, body, { revision: 1 }).next as unknown as JsonObject };
 }
 
 describe('@version on every kind', () => {
@@ -28,7 +28,7 @@ describe('@version on every kind', () => {
         const app: JsonObject = { start: 'main', app: { component: 'app' }, screens: { main: { root: { component: 'panel' } } } };
         const module: JsonObject = { needs: {}, rules: {} };
         const pattern: JsonObject = { kind: 'screen', summary: 'A plain screen', purposes: ['plain screen'], tree: { component: 'panel' }, slots: {} };
-        const broken = { version: '1', hash: 'x', released: {} };
+        const broken = { version: '1', hash: 'x', revision: 1 };
 
         // Act
         const kept = [

@@ -115,7 +115,7 @@ describe('extends', () => {
 
     it('should refuse a composed base and a base whose released version is not in the range, with a failure code', () => {
         // Arrange
-        const released: ModelPart = { ...PARTY, '@version': planRelease('models', PARTY as never).next };
+        const released: ModelPart = { ...PARTY, '@version': planRelease('models', PARTY as never, { revision: 1 }).next };
         const models: Record<string, ModelPart> = { party: released, draft: PARTY, lines: LINES };
         const lookup = (target: string): ModelPart | undefined => models[target.split('@')[0] as string];
 

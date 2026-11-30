@@ -71,34 +71,24 @@ function versionError(path: string, reason: string): BuildError {
 }
 
 /**
- * The problems of a body's `@version` (`PartVersion`): a semver `version`, a part `hash` that names the released body
- * (`partHash` of `kind`, `released` and `base`), an optional `base` with an exact version, and the `released` body, an
- * object without `@version` of its own. None when the body has no `@version`
+ * The problems of a body's `@version` (`PartVersion`): a semver `version`, a part `hash`, an optional `base` with an exact
+ * version, and the `revision` of the part's namespace that held the released body, a positive integer. None when the body
+ * has no `@version`
  */
 export function versionProblems(body: Readonly<JsonObject>, kind: PartKind): BuildError[] {
     const value: JsonValue | undefined = body[VERSION_KEY];
     if (value === undefined) return [];
     const at = `$.${VERSION_KEY}`;
-    if (!isObject(value)) return [versionError(at, 'must be an object { version, hash, base?, released }')];
+    if (!isObject(value)) return [versionError(at, 'must be an object { version, hash, base?, revision }')];
     const errors: BuildError[] = [];
     for (const key of Object.keys(value)) {
-        if (!['version', 'hash', 'base', 'released'].includes(key)) errors.push(versionError(`${at}.${key}`, `unknown key "${key}"`));
+        if (!['version', 'hash', 'base', 'revision'].includes(key)) errors.push(versionError(`${at}.${key}`, `unknown key "${key}"`));
     }
     if (!isVersion(value['version'])) errors.push(versionError(`${at}.version`, 'must be a semantic version such as 1.2.0'));
     if (!isPartHash(value['hash'])) errors.push(versionError(`${at}.hash`, 'must be sha256: and 64 hex digits'));
     if (value['base'] !== undefined && !isBaseReference(value['base'])) errors.push(versionError(`${at}.base`, 'must be a part reference with an exact version'));
-    const released = value['released'];
-    if (!isObject(released)) errors.push(versionError(`${at}.released`, 'must be the released body, an object'));
-    else if (Object.hasOwn(released, VERSION_KEY)) errors.push(versionError(`${at}.released`, `the released body has no ${VERSION_KEY} of its own`));
-    if (errors.length > 0) return errors;
-    const base = value['base'] as string | undefined;
-    let named: string | undefined;
-    try {
-        named = partHash(kind, released as JsonObject, base);
-    } catch {
-        named = undefined;
-    }
-    if (named !== value['hash']) errors.push(versionError(`${at}.hash`, 'does not name the released body'));
+    const revision = value['revision'];
+    if (typeof revision !== 'number' || !Number.isInteger(revision) || revision < 1) errors.push(versionError(`${at}.revision`, 'must be the revision of the release, a positive integer'));
     return errors;
 }
 

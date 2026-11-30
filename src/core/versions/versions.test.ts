@@ -122,7 +122,7 @@ describe('partHash', () => {
         // Arrange
         const body: JsonObject = { fields: { a: { type: 'string' }, b: { type: 'number' } } };
         const reordered: JsonObject = { fields: { b: { type: 'number' }, a: { type: 'string' } } };
-        const released: JsonObject = { ...body, '@version': { version: '1.0.0', hash: `sha256:${'0'.repeat(64)}`, released: body } };
+        const released: JsonObject = { ...body, '@version': { version: '1.0.0', hash: `sha256:${'0'.repeat(64)}`, revision: 1 } };
 
         // Act
         const hash = partHash('models', body);
@@ -137,32 +137,30 @@ describe('partHash', () => {
 
     it('should report a malformed @version', () => {
         // Act
-        const problems = versionProblems({ '@version': { version: '1.0', hash: 'md5:x', base: 'party@^1.0.0', released: { '@version': {} } } }, 'models');
+        const problems = versionProblems({ '@version': { version: '1.0', hash: 'md5:x', base: 'party@^1.0.0', revision: 0 } }, 'models');
 
         // Assert
         expect(problems.map((problem) => problem.statePath ?? problem.message)).toEqual([
             'Version at $.@version.version is not valid: must be a semantic version such as 1.2.0',
             'Version at $.@version.hash is not valid: must be sha256: and 64 hex digits',
             'Version at $.@version.base is not valid: must be a part reference with an exact version',
-            'Version at $.@version.released is not valid: the released body has no @version of its own'
+            'Version at $.@version.revision is not valid: must be the revision of the release, a positive integer'
         ]);
     });
 
-    it('should refuse a hash that does not name the released body of its kind', () => {
+    it('should keep the @version a release plans, and refuse one whose revision is not a positive integer', () => {
         // Arrange
         const body: JsonObject = { fields: { a: { type: 'string' } } };
-        const next = planRelease('models', body).next as unknown as JsonObject;
-        const tampered: JsonObject = { ...body, '@version': { ...next, released: { fields: { b: { type: 'string' } } } } };
+        const next = planRelease('models', body, { revision: 3 }).next as unknown as JsonObject;
 
         // Act
         const kept = versionProblems({ ...body, '@version': next }, 'models');
-        const otherKind = versionProblems({ ...body, '@version': next }, 'references');
-        const refused = versionProblems(tampered, 'models');
+        const refused = versionProblems({ ...body, '@version': { ...next, revision: 1.5 } }, 'models');
 
         // Assert
+        expect(next['revision']).toBe(3);
         expect(kept).toEqual([]);
-        expect(otherKind.map((problem) => problem.message)).toEqual(['Version at $.@version.hash is not valid: does not name the released body']);
-        expect(refused.map((problem) => problem.message)).toEqual(['Version at $.@version.hash is not valid: does not name the released body']);
+        expect(refused.map((problem) => problem.message)).toEqual(['Version at $.@version.revision is not valid: must be the revision of the release, a positive integer']);
     });
 });
 
@@ -211,35 +209,50 @@ describe('planRelease', () => {
     it('should release 1.0.0 first, keep the version while the hash holds and bump by the diff after', () => {
         // Arrange
         const body: JsonObject = { fields: { name: { type: 'string' } } };
-        const first = planRelease('models', body);
+        const first = planRelease('models', body, { revision: 4 });
         const released: JsonObject = { ...body, '@version': first.next as unknown as JsonObject };
         const edited: JsonObject = { ...released, fields: { name: { type: 'string' }, age: { type: 'integer' } } };
 
         // Act
-        const again = planRelease('models', released);
-        const next = planRelease('models', edited);
+        const again = planRelease('models', released, { revision: 5, released: body });
+        const next = planRelease('models', edited, { revision: 6, released: body });
 
         // Assert
         expect([first.version, first.unchanged, first.first, first.bump]).toEqual(['1.0.0', false, true, undefined]);
         expect([again.version, again.unchanged, again.bump]).toEqual(['1.0.0', true, 'none']);
         expect([next.version, next.bump, next.previous?.version]).toEqual(['1.1.0', 'minor', '1.0.0']);
         expect(next.changes).toEqual([{ path: '$.fields.age', bump: 'minor', reason: 'an optional field was added' }]);
+        expect([first.next.revision, next.next.revision]).toEqual([4, 6]);
+    });
+
+    it('should release a major version when the history no longer has the released body', () => {
+        // Arrange
+        const body: JsonObject = { fields: { name: { type: 'string' } } };
+        const first = planRelease('models', body, { revision: 1 });
+        const edited: JsonObject = { fields: { name: { type: 'string' }, age: { type: 'integer' } }, '@version': first.next as unknown as JsonObject };
+
+        // Act
+        const next = planRelease('models', edited, { revision: 90 });
+
+        // Assert
+        expect([next.version, next.bump]).toEqual(['2.0.0', 'major']);
+        expect(next.changes).toEqual([{ path: '$', bump: 'major', reason: 'the released body is no longer in the history' }]);
     });
 
     it('should number an owner\'s edits of a base as derived versions, never newer than the base', () => {
         // Arrange
         const base = 'library.model.business.accounting.fundLedger@4.1.1';
         const body: JsonObject = { fields: { fund: { type: 'string' } } };
-        const first = planRelease('models', body, { base, owner: 'rodger' });
+        const first = planRelease('models', body, { base, owner: 'rodger', revision: 1 });
         const edited: JsonObject = { fields: { fund: { type: 'string' }, grant: { type: 'string' } }, '@version': first.next as unknown as JsonObject };
 
         // Act
-        const second = planRelease('models', edited);
+        const second = planRelease('models', edited, { revision: 2, released: body });
 
         // Assert
         expect([first.version, first.first, first.bump]).toEqual(['4.1.1+rodger.1', true, undefined]);
         expect([second.version, second.first, second.bump]).toEqual(['4.1.1+rodger.2', undefined, 'minor']);
-        expect(() => planRelease('models', body, { base })).toThrow(RangeError);
+        expect(() => planRelease('models', body, { base, revision: 1 })).toThrow(RangeError);
     });
 });
 
