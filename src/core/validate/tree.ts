@@ -215,7 +215,7 @@ class TreeChecker {
         this.checkCycles(extracted.links);
         this.checkOwnState(extracted.links);
         for (const link of extracted.links) {
-            if (DATA_TARGET.test(link.target) && !dataPathExists(this.data, link.target)) {
+            if (DATA_TARGET.test(link.target) && !dataPathExists(this.data, link.target) && this.options.declaredData?.(link.target) !== true) {
                 this.errors.push(
                     buildError('SUI-LINK-MISSING', { target: link.target, path: link.statePath, statePath: link.statePath })
                 );

@@ -7,7 +7,7 @@ import { cloneJson, isObject } from '../resolve/merge.js';
 import type { AppDocument, JsonObject, JsonValue } from '../types.js';
 import { validateDocument } from '../validate/index.js';
 import { STORE_APP, STORE_LIBRARY, STORE_PARTS } from './fixtures/storeApp.js';
-import { assembleApp, nearestNames, validateApp } from './index.js';
+import { assembleApp, declaredDataPaths, nearestNames, validateApp } from './index.js';
 import type { PartSource } from './index.js';
 
 function copy<T>(value: T): T {
@@ -337,6 +337,50 @@ describe('validateApp', () => {
 
         expect(result.errors).toEqual([]);
         expect(result.valid).toBe(true);
+    });
+
+    it('should accept a link to a field the bound model declares that the sample records leave out, and no other', () => {
+        // Arrange
+        const parts = copy(STORE_PARTS) as unknown as { models: Record<string, { fields: JsonObject }> };
+        parts.models['product']!.fields['note'] = { type: 'string' };
+        parts.models['product']!.fields['specs'] = { type: 'object' };
+        parts.models['cart-totals']!.fields['coupon'] = { type: 'string' };
+        const linking = (targets: readonly string[]): AppBlueprint => {
+            const app = copy(STORE_APP) as unknown as { screens: { home: { root: JsonObject } } };
+            const children = app.screens.home.root['children'] as JsonObject;
+            targets.forEach((target, index) => (children[`t${index}`] = { component: 'text', '<-_value': target }));
+            return app as unknown as AppBlueprint;
+        };
+
+        // Act
+        const declared = validateApp(linking(['$.data.products.p1.note', '$.data.products.p1.specs.colour', '$.data.totals.coupon']), parts as unknown as PartSource, STORE_LIBRARY);
+        const undeclared = validateApp(linking(['$.data.products.p1.nope', '$.data.products.p9.note', '$.data.products.p1.name.x', '$.data.orders.x']), parts as unknown as PartSource, STORE_LIBRARY);
+
+        // Assert
+        expect(declared.errors).toEqual([]);
+        expect(undeclared.errors.map((error) => error.code)).toEqual(['SUI-LINK-MISSING', 'SUI-LINK-MISSING', 'SUI-LINK-MISSING', 'SUI-LINK-MISSING']);
+    });
+
+    it('should check every step below an object field against its nested fields, and take the parts of a quantity', () => {
+        // Arrange
+        const parts = copy(STORE_PARTS) as unknown as { models: Record<string, { fields: JsonObject }>; datasets: JsonObject };
+        parts.models['product']!.fields['size'] = {
+            type: 'object',
+            validators: { fields: { dims: { type: 'object', validators: { fields: { w: { type: 'number' } } } }, label: { type: 'string' } } }
+        };
+        parts.models['product']!.fields['weight'] = { type: 'quantity', units: 'mass' };
+        const blueprint = copy(STORE_APP) as unknown as { uses: { data: JsonObject } };
+        blueprint.uses.data['odd'] = { dataset: 'toString' };
+        const app = assembleApp(blueprint as unknown as AppBlueprint, parts as unknown as PartSource).document;
+        const declared = declaredDataPaths(blueprint as unknown as AppBlueprint, parts as unknown as PartSource, app.data as JsonValue);
+
+        // Act
+        const fit = ['$.data.products.p1.size.dims.w', '$.data.products.p1.size.label', '$.data.products.p1.weight.value', '$.data.products.p1.weight.unit'].map(declared);
+        const unfit = ['$.data.products.p1.size.dims.h', '$.data.products.p1.size.label.x', '$.data.products.p1.weight.grams', '$.data.products.p1.weight.value.x', '$.data.odd.p1.name'].map(declared);
+
+        // Assert
+        expect(fit).toEqual([true, true, true, true]);
+        expect(unfit).toEqual([false, false, false, false, false]);
     });
 
     it('should refuse a shared dataset binding of a Persisted app and allow person bindings', () => {

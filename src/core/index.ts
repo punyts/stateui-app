@@ -41,6 +41,8 @@ export {
     VALIDATORS,
     buildDefaults,
     colorForm,
+    compileSafePattern,
+    isSafePattern,
     collectComponentTokens,
     isSafeUrl,
     parseShape,
@@ -263,7 +265,9 @@ export {
     LOGIC_COMMAND_KEYS,
     LOGIC_COMMAND_SHAPES,
     LOGIC_FAILED_EVENT,
+    CHECK_DIGIT_SCHEMES,
     LOGIC_FUNCTION_NAMES,
+    MAX_ANCESTORS,
     LOGIC_FUNCTIONS,
     calledNames,
     LOGIC_ORIGIN,
@@ -557,7 +561,7 @@ export type {
     ThemePart,
     ThemePartOverlay
 } from './blueprint/index.js';
-export { assembleApp, nearestNames, validateApp } from './assemble/index.js';
+export { assembleApp, declaredDataPaths, nearestNames, validateApp } from './assemble/index.js';
 export { checkSharedData } from './validate/index.js';
 export type { AppValidation, AppValidationError, AssembleOptions, AssembleResult, PartSource, ValidateAppOptions } from './assemble/index.js';
 export { splitDocument } from './convert/index.js';

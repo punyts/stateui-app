@@ -106,7 +106,7 @@ class Assembler {
 }
 
 /** The owner's model a reference names, resolved along its `extends`; undefined when the owner has none or it does not resolve */
-function ownModel(parts: PartSource, target: string | undefined): ModelPart | undefined {
+export function ownModel(parts: PartSource, target: string | undefined): ModelPart | undefined {
     const name = localPartName(target);
     const models = parts.models ?? {};
     const model = name !== undefined && Object.hasOwn(models, name) ? models[name] : undefined;

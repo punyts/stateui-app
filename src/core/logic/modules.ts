@@ -210,13 +210,68 @@ function paramValues(module: LogicModule, given: Readonly<JsonObject>, at: strin
     return values;
 }
 
-/** The literal of a param value inside an expression: JSON text of a string, number, boolean or null */
+/** The deepest an array or object param may nest inside an expression */
+export const MAX_PARAM_LITERAL_DEPTH = 8;
+
+/** The longest literal a param may become inside an expression, in characters */
+export const MAX_PARAM_LITERAL_LENGTH = 4000;
+
+/** A key a JSON object would move ahead of the others: an integer-like key */
+const INTEGER_KEY = /^(?:0|[1-9][0-9]*)$/;
+
+/** The characters of a string param written as a `\u` escape: quotes, backslash, braces, controls and line separators */
+const ESCAPED_CHARS = /["'`\\{}\u0000-\u001f\u2028\u2029]/g;
+
+/**
+ * A string as an expression string literal in double quotes, each character that could end the literal or a
+ * `{{ … }}` template written as a `\u` escape, which `@punyts/expression` reads back
+ */
+function stringLiteral(text: string): string {
+    return `"${text.replace(ESCAPED_CHARS, (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`)}"`;
+}
+
+/** Thrown inside `literal` for an object key a JSON object would reorder */
+class IntegerKey extends Error {}
+
+/**
+ * The literal of a param value inside an expression: a string (`stringLiteral`: it never closes its quotes or a
+ * `{{ … }}` template), a number, boolean or null, and an array or object as an expression literal of those, with quoted
+ * keys and braces written with a space inside (`{ "a": { "b": 1 } }`). An object with an integer-like key (which a JSON
+ * object would reorder), a value nested over `MAX_PARAM_LITERAL_DEPTH` levels or a literal over
+ * `MAX_PARAM_LITERAL_LENGTH` characters is `SUI-MODULE-PARAM` and stands as `null`
+ */
 function literal(value: JsonValue, name: string, path: string, errors: BuildError[]): string {
-    if (value !== null && typeof value === 'object') {
-        errors.push(buildError('SUI-MODULE-PARAM', { name, path, reason: 'an array or object param can only stand as a whole value, not inside an expression' }));
+    const refuse = (reason: string): string => {
+        errors.push(buildError('SUI-MODULE-PARAM', { name, path, reason }));
         return 'null';
+    };
+    const write = (item: JsonValue, depth: number): string | undefined => {
+        if (typeof item === 'string') return stringLiteral(item);
+        if (item === null || typeof item !== 'object') return JSON.stringify(item);
+        if (depth >= MAX_PARAM_LITERAL_DEPTH) return undefined;
+        if (Array.isArray(item)) {
+            const members = item.map((member) => write(member, depth + 1));
+            return members.includes(undefined) ? undefined : `[${members.join(', ')}]`;
+        }
+        const fields: string[] = [];
+        for (const [key, member] of Object.entries(item)) {
+            if (INTEGER_KEY.test(key)) throw new IntegerKey();
+            const text = write(member, depth + 1);
+            if (text === undefined) return undefined;
+            fields.push(`${stringLiteral(key)}: ${text}`);
+        }
+        return fields.length === 0 ? '{ }' : `{ ${fields.join(', ')} }`;
+    };
+    let text: string | undefined;
+    try {
+        text = write(value, 0);
+    } catch (error) {
+        if (error instanceof IntegerKey) return refuse('an object param inside an expression has an integer-like key, which a JSON object would reorder');
+        throw error;
     }
-    return JSON.stringify(value);
+    if (text === undefined) return refuse(`an array or object param inside an expression nests over ${MAX_PARAM_LITERAL_DEPTH} levels`);
+    if (text.length > MAX_PARAM_LITERAL_LENGTH) return refuse(`a param inside an expression is over ${MAX_PARAM_LITERAL_LENGTH} characters as a literal`);
+    return text;
 }
 
 /** Replaces each `$params.{name}` of an expression by the literal of its value */

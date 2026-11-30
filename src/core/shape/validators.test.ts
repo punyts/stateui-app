@@ -214,6 +214,17 @@ describe('graphics validators', () => {
             expect(passes(shape, value)).toBe(false);
         });
 
+        it('should take an integer field: a whole number, within range when it has one', () => {
+            // Arrange
+            const counts = shapeWith('object', { fields: { count: { type: 'integer', required: true, validators: { range: { min: 0 } } } } });
+
+            // Act and Assert
+            expect(passes(counts, { count: 3 })).toBe(true);
+            expect(passes(counts, { count: 3.5 })).toBe(false);
+            expect(passes(counts, { count: -1 })).toBe(false);
+            expect(passes(counts, { count: '3' })).toBe(false);
+        });
+
         describe('a field of several types', () => {
             // As `transition.duration`: a number of milliseconds or a `motion.duration.*` name
             const duration = shapeWith('object', {

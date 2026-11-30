@@ -310,6 +310,15 @@ describe('parseShape', () => {
             ]);
         });
 
+        it.each(['^(a|a)*$', '^(?:a|a)*$', '^a*a*a*a*b', '(.*a){12}', '(a+){3}', '^.*a.*a.*b$'])(
+            'should refuse the pattern %s, which backtracks without end, as matches does',
+            (pattern) => {
+                expect(parseCodes({ summary: 'x', properties: { a: { type: 'string', validators: { pattern } } } })).toEqual([
+                    'SUI-BUILD-PATTERN'
+                ]);
+            }
+        );
+
         it('should accept a pattern of exactly the maximum length', () => {
             const pattern = 'a'.repeat(MAX_PATTERN_LENGTH);
 
@@ -496,6 +505,26 @@ describe('validateNode', () => {
         expect(codes(shape, { value: 'a', '<-nope': '$.data.x' })).toEqual(['SUI-STATE-UNKNOWN']);
     });
 
+    it('should name the nearest property of an unknown one, and the alias a writer meant', () => {
+        // Arrange
+        const field = shapeOf({
+            properties: { value: { type: 'string', default: '' }, inputType: { type: 'string', default: 'text' }, _label: { type: 'string', kind: 'content', default: '' } }
+        });
+        const toggle = shapeOf({ properties: { checked: { type: 'boolean', default: false } } });
+
+        // Act
+        const typo = validateNode(field, { component: 'textField', valeu: 'a' }, '$.app');
+        const type = validateNode(field, { component: 'textField', type: 'email' }, '$.app');
+        const value = validateNode(toggle, { component: 'switchField', '<-value': '$.data.on' }, '$.app');
+        const far = validateNode(toggle, { component: 'switchField', colour: 'red' }, '$.app');
+
+        // Assert
+        expect(typo[0]?.message).toMatch(/; nearest: value$/);
+        expect(type[0]?.message).toMatch(/; nearest: inputType$/);
+        expect(value[0]?.message).toMatch(/; nearest: checked$/);
+        expect(far[0]?.message).toBe('Property "colour" at $.app.colour is not in the shape of "switchField"');
+    });
+
     it('should report names with $ or __ prefix as SUI-NODE-NAME', () => {
         expect(codes(shape, { value: 'a', $x: 1, __y: 2 })).toEqual(['SUI-NODE-NAME', 'SUI-NODE-NAME']);
     });
@@ -614,12 +643,12 @@ describe('validateNode', () => {
 
             expect(codes(typed, { value: '^[A-Z]{2}\\d$' })).toEqual([]);
             expect(codes(typed, { value: 'email' })).toEqual([]);
-            expect(codes(typed, { value: '(a|b)+c' })).toEqual([]);
+            expect(codes(typed, { value: '[ab]+c' })).toEqual([]);
             expect(codes(typed, { value: '[(a+)+]' })).toEqual([]);
             expect(codes(typed, { value: '\\(a+\\)+' })).toEqual([]);
         });
 
-        it.each(['(', '[a-', '(a+)+', '(a*)*', '(a+){2,}', '((a+)b)*', '(?:a+)+', 'x'.repeat(121)])(
+        it.each(['(', '[a-', '(a+)+', '(a*)*', '(a+){2,}', '((a+)b)*', '(?:a+)+', '(a|b)+c', '(a+){3}', 'a*a*b', 'x'.repeat(121)])(
             'should refuse %s with the regex validator',
             (value) => {
                 const typed = propertyShape({ type: 'string', default: '', validators: { regex: 120 } });

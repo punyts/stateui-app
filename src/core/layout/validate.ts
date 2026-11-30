@@ -9,7 +9,7 @@ import type { JsonObject, JsonValue, Node } from '../types.js';
 import type { DocumentValidationContext } from '../validate/types.js';
 import { layoutError } from './errors.js';
 import { fitsField } from './fits.js';
-import { LAYOUTS, isLayoutType } from './lists.js';
+import { LAYOUTS, LAYOUT_TYPES, isLayoutType } from './lists.js';
 import type { LayoutType } from './lists.js';
 
 const APP_PATH = '$.app';
@@ -76,6 +76,19 @@ function allowedSettings(type: LayoutType): string {
     return names.length === 0 ? `the ${type} layout takes only "type"` : `the ${type} layout takes "type", ${names.join(', ')}`;
 }
 
+/** Layout names other systems use, which the edit distance does not find, and the type that does the same here */
+const LAYOUT_ALIASES: Readonly<Record<string, LayoutType>> = { stack: 'column', vstack: 'column', vertical: 'column', hstack: 'row', horizontal: 'row', flex: 'row', inline: 'row' };
+
+/**
+ * The layout types for the message of an unknown one, with the type an alias such as `stack` means; the alias is
+ * named only when it is one of the closed list, so the message holds no value of the document
+ */
+function layoutTypes(type: JsonValue | undefined): string {
+    const listed = LAYOUT_TYPES.join(', ');
+    if (typeof type !== 'string' || !Object.hasOwn(LAYOUT_ALIASES, type)) return listed;
+    return `${listed} (a ${type} is "${LAYOUT_ALIASES[type] as LayoutType}")`;
+}
+
 function checkLayout(node: Node, path: string, shape: Shape | undefined, errors: BuildError[]): void {
     if (!Object.hasOwn(node, RESERVED_KEYS.layout) || shape === undefined) return;
     const at = `${path}.${RESERVED_KEYS.layout}`;
@@ -89,7 +102,7 @@ function checkLayout(node: Node, path: string, shape: Shape | undefined, errors:
         return;
     }
     if (!isLayoutType(layout.type)) {
-        errors.push(layoutError('SUI-LAYOUT-TYPE', { path: at, statePath: at }));
+        errors.push(layoutError('SUI-LAYOUT-TYPE', { path: at, statePath: at, other: layoutTypes(layout.type) }));
         return;
     }
     const settings = LAYOUTS[layout.type].settings;

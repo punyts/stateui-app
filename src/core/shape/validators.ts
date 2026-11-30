@@ -2,6 +2,7 @@ import { parsePathData } from '../geometry/pathData.js';
 import { isColor } from '../theme/value.js';
 import type { JsonValue } from '../types.js';
 import { isVectorImage } from '../vector/types.js';
+import { compileSafePattern, isSafePattern } from './safePattern.js';
 import {
     MAX_COLOR_LENGTH,
     MAX_EDIT_FACES,
@@ -48,59 +49,6 @@ function parseBounds(options: JsonValue, integer: boolean): Bounds | undefined {
 
 function inBounds(size: number, bounds: Bounds): boolean {
     return (bounds.min === undefined || size >= bounds.min) && (bounds.max === undefined || size <= bounds.max);
-}
-
-function compile(pattern: string): RegExp | undefined {
-    if (pattern.length > MAX_PATTERN_LENGTH) return undefined;
-    try {
-        return new RegExp(pattern, 'u');
-    } catch {
-        return undefined;
-    }
-}
-
-/** True when a group that holds a quantifier is itself quantified, as in `(a+)+` or `(a*){2,}`: a shape that backtracks without end */
-function hasNestedQuantifier(pattern: string): boolean {
-    const groups: boolean[] = [];
-    let inClass = false;
-    let justClosed = false;
-    for (let i = 0; i < pattern.length; i++) {
-        const char = pattern[i] as string;
-        const afterGroup = justClosed;
-        justClosed = false;
-        if (char === '\\') {
-            i++;
-            continue;
-        }
-        if (inClass) {
-            if (char === ']') inClass = false;
-            continue;
-        }
-        if (char === '[') {
-            inClass = true;
-        } else if (char === '(') {
-            groups.push(false);
-        } else if (char === ')') {
-            const holdsQuantifier = groups.pop() === true;
-            justClosed = holdsQuantifier;
-            if (holdsQuantifier && groups.length > 0) groups[groups.length - 1] = true;
-        } else if (char === '+' || char === '*' || (char === '{' && /^\{\d+,\d*\}/.test(pattern.slice(i)))) {
-            if (afterGroup) return true;
-            if (groups.length > 0) groups[groups.length - 1] = true;
-        }
-    }
-    return false;
-}
-
-/** True when a regular expression is within `max` characters, compiles and has no nested quantifier */
-function isSafeExpression(value: string, max: number): boolean {
-    if (value.length > max) return false;
-    try {
-        new RegExp(value, 'u');
-    } catch {
-        return false;
-    }
-    return !hasNestedQuantifier(value);
 }
 
 function sameJson(a: JsonValue, b: JsonValue): boolean {
@@ -304,6 +252,7 @@ function parseFields(options: JsonValue): Record<string, ObjectField> | undefine
 
 function fitsFieldType(type: ObjectFieldType, value: JsonValue): boolean {
     if (type === 'number') return isFiniteNumber(value);
+    if (type === 'integer') return Number.isInteger(value);
     if (type === 'object') return isObject(value);
     return kindOf(value) === type;
 }
@@ -346,11 +295,11 @@ export const VALIDATORS: { [K in ValidatorName]: ValidatorRule<K> } = {
         check: (value, options) => !Array.isArray(value) || value.every((entry) => options.some((option) => sameJson(option, entry)))
     },
     pattern: {
-        parse: (options) => (typeof options === 'string' && compile(options) !== undefined ? options : undefined),
+        parse: (options) => (typeof options === 'string' && compileSafePattern(options) !== undefined ? options : undefined),
         applies: (type) => type === 'string' || type === 'url',
         check: (value, options) => {
             if (typeof value !== 'string' || value.length > MAX_PATTERN_INPUT) return false;
-            const expression = compile(options);
+            const expression = compileSafePattern(options);
             return expression !== undefined && expression.test(value);
         }
     },
@@ -358,7 +307,7 @@ export const VALIDATORS: { [K in ValidatorName]: ValidatorRule<K> } = {
         parse: (options) =>
             typeof options === 'number' && Number.isInteger(options) && options >= 1 && options <= MAX_PATTERN_LENGTH ? options : undefined,
         applies: (type) => type === 'string',
-        check: (value, options) => typeof value === 'string' && isSafeExpression(value, options)
+        check: (value, options) => typeof value === 'string' && isSafePattern(value, options)
     },
     range: {
         parse: (options) => parseBounds(options, false),
@@ -421,9 +370,9 @@ export function isValidatorName(name: string): name is ValidatorName {
     return Object.hasOwn(VALIDATORS, name);
 }
 
-/** True when the pattern is within the length limit and compiles */
+/** True when the pattern is within the length limit, compiles and is safe to run (`isSafePattern`) */
 export function isValidPattern(pattern: string): boolean {
-    return compile(pattern) !== undefined;
+    return compileSafePattern(pattern) !== undefined;
 }
 
 /** Runs every validator set on a property; true when all pass */

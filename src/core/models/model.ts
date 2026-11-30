@@ -352,9 +352,17 @@ export interface RecordContext {
     readonly references?: Readonly<Record<string, ReferencePart>>;
 }
 
+/** What a value of a model's own type looks like, for the message of one that does not fit; never the value itself */
+const TYPE_FORMS: Partial<Record<ModelFieldType, string>> = {
+    date: 'must be a date YYYY-MM-DD that exists',
+    dateTime: 'must be a dateTime YYYY-MM-DDThh:mm, with optional seconds, and a time zone: Z or +hh:mm (a local time has none)',
+    code: 'must be a code: a key name',
+    quantity: 'must be a quantity { value, unit, uncertainty? } with a finite value, a unit code and an uncertainty of at least 0'
+};
+
 /** Why a value does not fit its field, or undefined when it fits */
 function misfit(declaration: ModelField, value: JsonValue, context: RecordContext): string | undefined {
-    if (!fitsModelType(declaration.type, value)) return `must be ${declaration.type}`;
+    if (!fitsModelType(declaration.type, value)) return TYPE_FORMS[declaration.type] ?? `must be ${declaration.type}`;
     if (declaration.validators !== undefined && !passesValidators(value, declaration.validators)) return 'fails its validators';
     if (declaration.type === 'code' || declaration.type === 'quantity') {
         const set = declaration.type === 'code' ? declaration.reference : declaration.units;

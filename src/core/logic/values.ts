@@ -4,6 +4,7 @@ import { cloneJson, isObject } from '../resolve/merge.js';
 import type { JsonObject, JsonValue } from '../types.js';
 import { fillCaptures, isStatePath } from '@punyts/state';
 import { isFunctionPath } from '../functions/table.js';
+import { HOST_FUNCTIONS } from './hostFunctions.js';
 import type { LogicHost, LogicResult } from './types.js';
 
 /** A failure while a command runs; the transition commits nothing */
@@ -176,7 +177,8 @@ export const LOGIC_FUNCTIONS: Readonly<Record<string, (...args: unknown[]) => un
         const date = new Date();
         const pad = (number: number): string => String(number).padStart(2, '0');
         return `${String(date.getFullYear()).padStart(4, '0')}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-    }
+    },
+    ...HOST_FUNCTIONS
 };
 
 /** The names a logic expression may call a function by: the fixed library and the engine's `lookup` */

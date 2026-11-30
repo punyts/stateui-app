@@ -1,3 +1,4 @@
+import { nearestNames } from '../assemble/nearest.js';
 import { buildError } from '../errors/index.js';
 import type { BuildError } from '../errors/index.js';
 import { entryShape, resolveNode } from '../resolve/index.js';
@@ -41,6 +42,23 @@ function leavesOf(theme: JsonObject, base: string, prefix: readonly string[] = [
         else leaves.push({ path: segments.join('.'), statePath: `${base}.${key}`, value, segments });
     }
     return leaves;
+}
+
+/**
+ * `SUI-THEME-TOKEN` for a leaf that names no token. A token path written as one dotted key (`"recordgrid.itemmin"`)
+ * is told to nest, since a key of the state tree never holds a dot; any other gets the nearest token paths
+ */
+function tokenError(leaf: Override, types: ReadonlyMap<string, TokenType | undefined>): BuildError {
+    const error = buildError('SUI-THEME-TOKEN', { path: leaf.path, statePath: leaf.statePath });
+    const dotted = leaf.segments.some((segment) => segment.includes('.'));
+    if (dotted && types.has(leaf.path) && leaf.path.split('.').every((segment) => SEGMENT.test(segment))) {
+        const steps = leaf.path.split('.');
+        error.message += `; a node theme nests the steps of a token path as keys: ${steps.map((step) => `{ "${step}": `).join('')}…${' }'.repeat(steps.length)}`;
+        return error;
+    }
+    const near = nearestNames(leaf.path, types.keys());
+    if (near.length > 0) error.message += `; nearest: ${near.join(', ')}`;
+    return error;
 }
 
 function refError(leaf: Override, target: string, reason: string): BuildError {
@@ -96,7 +114,7 @@ function checkTheme(
     const accepted: Override[] = [];
     for (const leaf of leavesOf(theme, at)) {
         if (!leaf.segments.every((segment) => SEGMENT.test(segment)) || !types.has(leaf.path)) {
-            errors.push(buildError('SUI-THEME-TOKEN', { path: leaf.path, statePath: leaf.statePath }));
+            errors.push(tokenError(leaf, types));
             continue;
         }
         const layer = tokenLayer(leaf.path);

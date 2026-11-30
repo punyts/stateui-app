@@ -1,0 +1,186 @@
+import { describe, expect, it } from 'vitest';
+import type { JsonObject, JsonValue } from '../types.js';
+import { MAX_ANCESTORS, MAX_MATCHES_INPUT, ancestors, at, checkDigits, countWhere, matches } from './hostFunctions.js';
+import { LOGIC_FUNCTION_NAMES, LogicError, evaluate } from './values.js';
+
+const STATE: JsonObject = {
+    data: {
+        roles: {
+            r1: { player: 'p1', role: 'lead', open: true },
+            r2: { player: 'p1', role: 'lead', open: false },
+            r3: { player: 'p2', role: 'lead', open: true }
+        },
+        places: { earth: { label: 'Earth' }, europe: { parent: 'earth' }, france: { parent: 'europe' }, paris: { parent: 'france' } },
+        flow: { open: ['review', 'closed'], review: ['closed'] },
+        doi: '10.1000/xyz123'
+    }
+};
+
+function read(path: string): JsonValue | undefined {
+    let current: JsonValue | undefined = STATE;
+    for (const step of path.slice(2).split('.')) {
+        if (typeof current !== 'object' || current === null || Array.isArray(current)) return undefined;
+        current = current[step];
+    }
+    return current;
+}
+
+describe('host functions of logic expressions', () => {
+    it('should test a text against a pattern as a boolean in an expression', () => {
+        // Arrange
+        const scope = { read, captures: {} };
+
+        // Act
+        // a backslash of the pattern is doubled inside the quoted text of the expression
+        const doi = evaluate(String.raw`matches($.data.doi, '^10\\.\\d{4,9}/\\S+$')`, scope);
+        const email = evaluate(String.raw`matches('not an email', '^[^@\\s]+@[^@\\s]+$')`, scope);
+
+        // Assert
+        expect(doi).toBe(true);
+        expect(email).toBe(false);
+    });
+
+    it('should refuse a pattern that is too long, does not compile or nests a quantifier, and not match a text that is not one', () => {
+        // Act and Assert
+        expect(() => matches('aaa', '(a+)+$')).toThrow(/backtrack without end/);
+        expect(() => matches('aaa', '(')).toThrow(/does not compile/);
+        expect(() => matches('aaa', 'a'.repeat(201))).toThrow(/over 200 characters/);
+        expect(() => evaluate(`matches('a', '(a*)*')`, { read, captures: {} })).toThrow(LogicError);
+        expect(matches(42, '^4')).toBe(false);
+        expect(matches('a'.repeat(MAX_MATCHES_INPUT + 1), '^a')).toBe(false);
+        expect(matches('a'.repeat(MAX_MATCHES_INPUT), '^a')).toBe(true);
+    });
+
+    it.each([
+        ['^(a|a)*$', 'a'.repeat(28) + '!'],
+        ['^(?:a|a)*$', 'a'.repeat(28) + '!'],
+        ['^a*a*a*a*b', 'a'.repeat(1000)],
+        ['(.*a){12}', 'a'.repeat(1000)],
+        ['(a+){3}', 'a'.repeat(1000) + '!'],
+        ['^(a?){20}a{20}$', 'a'.repeat(20)],
+        ['^a*a*b', 'a'.repeat(1000)],
+        ['^.*a.*a.*b$', 'a'.repeat(1000)]
+    ])('should refuse the backtracking pattern %s quickly', (pattern, text) => {
+        // Arrange
+        const started = performance.now();
+
+        // Act and Assert
+        expect(() => matches(text, pattern)).toThrow(/backtrack without end/);
+        expect(performance.now() - started).toBeLessThan(500);
+    });
+
+    it.each([
+        ['^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$', 'ada@example.org'],
+        ['^10\\.[0-9]{4,9}/\\S+$', '10.1000/xyz123'],
+        ['^\\d+(?:\\.\\d{1,2})?$', '12.50'],
+        ['^[A-Z]{3}-\\d{4}$', 'ABC-1234'],
+        ['^(?:jpg|png|gif)$', 'png'],
+        ['^\\+?\\d{1,3}[ -]?\\(?\\d{3}\\)?[ -]?\\d{3}[ -]?\\d{4}$', '+1 (555) 123-4567'],
+        ['^\\p{Lu}\\p{Ll}+$', 'Émile']
+    ])('should still run the ordinary pattern %s', (pattern, text) => {
+        // Act
+        const started = performance.now();
+        const matched = matches(text, pattern);
+        const failed = matches(text + ' !' + 'a.'.repeat(450) + '@', pattern);
+
+        // Assert
+        expect(matched).toBe(true);
+        expect(failed).toBe(false);
+        expect(performance.now() - started).toBeLessThan(500);
+    });
+
+    it('should count only the own fields of a record', () => {
+        // Arrange
+        const items = [{ a: 1 }, Object.create({ a: 1 }) as JsonObject];
+
+        // Act
+        const counted = countWhere(items, { a: 1 });
+        const inherited = countWhere([{}], { constructor: Object });
+
+        // Assert
+        expect(counted).toBe(1);
+        expect(inherited).toBe(0);
+    });
+
+    it('should count the records that hold every field of where', () => {
+        // Arrange
+        const scope = { read, captures: {} };
+
+        // Act
+        const open = evaluate(`countWhere($.data.roles, { player: 'p1', role: 'lead', open: true })`, scope);
+        const lead = evaluate(`countWhere($.data.roles, { role: 'lead' })`, scope);
+
+        // Assert
+        expect(open).toBe(1);
+        expect(lead).toBe(3);
+        expect(countWhere([{ a: 1 }, 'x', { a: 1, b: 2 }], { a: 1 })).toBe(2);
+        expect(() => countWhere(STATE, {})).toThrow(/one or more field values/);
+    });
+
+    it('should read a value at a key, so an object param can be indexed by a value', () => {
+        // Arrange
+        const scope = { read, captures: {}, trigger: 'closed', previous: 'review' };
+
+        // Act
+        const allowed = evaluate('$trigger isin at($.data.flow, $previous)', scope);
+        const literal = evaluate(`at({"open": ["review", "closed"]}, 'open')`, scope);
+
+        // Assert
+        expect(allowed).toBe(true);
+        expect(literal).toEqual(['review', 'closed']);
+        expect(at(['a', 'b'], 1)).toBe('b');
+        expect(at({ a: 1 }, 'constructor')).toBeNull();
+        expect(at('text', 0)).toBeNull();
+    });
+
+    it('should list the ancestors of a tree record nearest first, and stop at a cycle', () => {
+        // Arrange
+        const cycle = { a: { parent: 'b' }, b: { parent: 'a' } };
+        const long: JsonObject = {};
+        for (let index = 0; index <= MAX_ANCESTORS + 1; index += 1) long[`n${index}`] = { up: `n${index + 1}` };
+
+        // Act
+        const paris = evaluate(`ancestors($.data.places, 'paris')`, { read, captures: {} });
+
+        // Assert
+        expect(paris).toEqual(['france', 'europe', 'earth']);
+        expect(ancestors(cycle, 'a')).toEqual(['b']);
+        expect(ancestors(STATE['data'], 'nowhere')).toEqual([]);
+        expect(ancestors(long, 'n0', 'up')).toHaveLength(MAX_ANCESTORS);
+    });
+
+    it.each([
+        ['gtin', '4006381333931', true],
+        ['gtin', '4006381333932', false],
+        ['gtin', '96385074', true],
+        ['gtin', '036000291452', true],
+        ['isbn', '978-0-306-40615-7', true],
+        ['isbn', '0-306-40615-2', true],
+        ['isbn', '080442957X', true],
+        ['isbn', '0-306-40615-3', false],
+        ['iban', 'GB82 WEST 1234 5698 7654 32', true],
+        ['iban', 'GB82 WEST 1234 5698 7654 33', false],
+        ['iban', 'de89370400440532013000', true],
+        ['iban', 'GB02WEST12345698765417', true],
+        ['iban', 'GB99WEST12345698765417', false],
+        ['gtin', 4006381333931, true],
+        ['luhn', 45391488034364670, false],
+        ['luhn', '4539 1488 0343 6467', true],
+        ['luhn', '4539 1488 0343 6468', false]
+    ])('should check the %s check digits of %s as %s', (scheme, code, valid) => {
+        // Act and Assert
+        expect(checkDigits(code, scheme)).toBe(valid);
+    });
+
+    it('should refuse an unknown scheme and be false for a code of the wrong form', () => {
+        // Act and Assert
+        expect(() => checkDigits('123', 'crc')).toThrow(/gtin, isbn, iban, luhn/);
+        expect(checkDigits(null, 'gtin')).toBe(false);
+        expect(checkDigits('12345', 'gtin')).toBe(false);
+    });
+
+    it('should name the host functions among the functions a logic expression may call', () => {
+        // Assert
+        expect(LOGIC_FUNCTION_NAMES).toEqual(expect.arrayContaining(['matches', 'countWhere', 'at', 'ancestors', 'checkDigits']));
+    });
+});

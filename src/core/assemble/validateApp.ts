@@ -2,10 +2,11 @@ import type { AppBlueprint, PartRef } from '../blueprint/types.js';
 import { isValid } from '../errors/index.js';
 import type { BuildError } from '../errors/index.js';
 import type { ComponentLibrary } from '../resolve/index.js';
-import type { AppDocument } from '../types.js';
+import type { AppDocument, JsonValue } from '../types.js';
 import { checkSharedData, libraryFromCatalog, validateDocument } from '../validate/index.js';
 import type { CatalogSource, ValidateDocumentOptions } from '../validate/index.js';
 import { assembleApp } from './assembleApp.js';
+import { declaredDataPaths } from './declaredData.js';
 import type { AppValidation, AppValidationError, PartSource } from './types.js';
 
 export interface ValidateAppOptions extends ValidateDocumentOptions {
@@ -33,7 +34,8 @@ function partOf(path: string, document: AppDocument, blueprint: AppBlueprint, ap
  * root at `$.screens.{screen}`. Each error names the part that holds it: an owner component (`$.composed.{name}`), the
  * first theme (`$.theme`, `$.themes`), a dataset (`$.data.{binding}`), a logic module (its binding and param errors),
  * or the app itself. The errors of assembling come first, then a Persisted app's bindings to shared datasets
- * (`SUI-SYNC-SHARED`, `checkSharedData`)
+ * (`SUI-SYNC-SHARED`, `checkSharedData`). A `$.data` link to a field the bound model declares is accepted although the
+ * sample records leave it out (`declaredDataPaths`)
  */
 export function validateApp(
     blueprint: AppBlueprint,
@@ -55,7 +57,10 @@ export function validateApp(
     const found: BuildError[] = [
         ...assembled.errors,
         ...checkSharedData(blueprint, documentOptions.mode),
-        ...validateDocument(assembled.document, library, documentOptions).errors.filter(reported)
+        ...validateDocument(assembled.document, library, {
+            declaredData: declaredDataPaths(blueprint, parts, assembled.document.data as JsonValue | undefined),
+            ...documentOptions
+        }).errors.filter(reported)
     ];
 
     const errors: AppValidationError[] = found.map((error) => {

@@ -28,6 +28,21 @@ describe('readModel', () => {
         expect(result.model?.fields['price']).toEqual({ type: 'number', default: 0, validators: { range: { min: 0 } } });
     });
 
+    it('should read an object field whose fields validator has an integer field, and check records by it', () => {
+        // Arrange
+        const json = { fields: { size: { type: 'object', validators: { fields: { rows: { type: 'integer', required: true } } } } } };
+
+        // Act
+        const result = readModel(json);
+        const good = checkRecord(result.model as ModelPart, { size: { rows: 3 } }, 'a');
+        const bad = checkRecord(result.model as ModelPart, { size: { rows: 2.5 } }, 'b');
+
+        // Assert
+        expect(result.errors).toEqual([]);
+        expect(good).toEqual([]);
+        expect(bad.map((error) => error.code)).toEqual(['SUI-MODEL-FIELD']);
+    });
+
     it('should report an unknown type, a default that fails its own validators and a field name that is not a key name', () => {
         // Arrange
         const json = {

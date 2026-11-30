@@ -39,6 +39,7 @@ export type {
 } from './types.js';
 export { isSafeUrl } from './url.js';
 export { VALIDATORS, colorForm } from './validators.js';
+export { MAX_BRANCH_POINTS, MAX_UNBOUNDED_QUANTIFIERS, compileSafePattern, isSafePattern } from './safePattern.js';
 export type { ColorForm } from './validators.js';
 export { validateNode } from './validate.js';
 export type { ValidateContext } from './validate.js';

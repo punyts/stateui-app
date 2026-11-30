@@ -29,7 +29,7 @@ export interface Bounds {
 }
 
 /** The value types a field of the `fields` validator can have */
-export const OBJECT_FIELD_TYPES = ['number', 'string', 'boolean', 'array', 'object'] as const;
+export const OBJECT_FIELD_TYPES = ['number', 'integer', 'string', 'boolean', 'array', 'object'] as const;
 
 export type ObjectFieldType = (typeof OBJECT_FIELD_TYPES)[number];
 
@@ -66,7 +66,7 @@ export interface ValidatorOptions {
     /** The value is a list whose every entry is one of these values (an empty list passes; add `length` for a minimum) */
     eachOf?: JsonValue[];
     pattern?: string;
-    /** The value is itself a regular expression of at most this many characters (1 to `MAX_PATTERN_LENGTH`) that compiles and has no nested quantifier */
+    /** The value is itself a regular expression of at most this many characters (1 to `MAX_PATTERN_LENGTH`) that compiles and is safe to run (`isSafePattern`) */
     regex?: number;
     range?: Bounds;
     length?: Bounds;

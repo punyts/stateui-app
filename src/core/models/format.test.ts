@@ -190,9 +190,22 @@ describe('checkRecord with the library format', () => {
         // Assert
         expect(good).toEqual([]);
         expect(bad.map((error) => error.message)).toEqual([
-            'Field "on" of record "b" does not fit its model: must be date',
-            'Field "at" of record "b" does not fit its model: must be dateTime',
-            'Field "weight" of record "b" does not fit its model: must be quantity'
+            'Field "on" of record "b" does not fit its model: must be a date YYYY-MM-DD that exists',
+            'Field "at" of record "b" does not fit its model: must be a dateTime YYYY-MM-DDThh:mm, with optional seconds, and a time zone: Z or +hh:mm (a local time has none)',
+            'Field "weight" of record "b" does not fit its model: must be a quantity { value, unit, uncertainty? } with a finite value, a unit code and an uncertainty of at least 0'
+        ]);
+    });
+
+    it('should say that a dateTime needs a time zone when a local time is given', () => {
+        // Arrange
+        const model = readModel({ fields: { at: { type: 'dateTime' } } }).model as ModelPart;
+
+        // Act
+        const errors = checkRecord(model, { at: '2026-12-01T09:00:00' }, 'b');
+
+        // Assert
+        expect(errors.map((error) => error.message)).toEqual([
+            'Field "at" of record "b" does not fit its model: must be a dateTime YYYY-MM-DDThh:mm, with optional seconds, and a time zone: Z or +hh:mm (a local time has none)'
         ]);
     });
 

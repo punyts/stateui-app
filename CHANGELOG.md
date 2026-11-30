@@ -1,6 +1,62 @@
 # Changelog
 
 ## Unreleased
+- **An unknown property names the nearest ones.** `SUI-STATE-UNKNOWN` (a property, a link or a map item field the shape
+  lacks) ends with `; nearest: …`: first a closed alias list (`type` for `inputType`, `value` for `checked` or
+  `selected`) where the shape has the alias, then `nearestNames` over the properties a node may set (`nearestProperties`).
+  Test: `shape.test.ts`, "should name the nearest property of an unknown one, and the alias a writer meant".
+- **An unknown layout type names the types.** `SUI-LAYOUT-TYPE` reads "…; the types are column, row, grid, region,
+  adhoc", with the type a name of another system means (`stack`, `vstack`, `vertical` are "column"; `hstack`,
+  `horizontal`, `flex`, `inline` are "row"). Test: `layout.test.ts`, "should name the layout types, and the one an alias
+  means, when a type is unknown".
+- **A dotted token key in a node theme is told to nest.** A node `theme` keeps token paths as nested keys, since a state
+  key never holds a dot; `{ "recordgrid.itemmin": … }` stays `SUI-THEME-TOKEN`, and its message now shows the nested
+  form. Any other unknown token path gets the nearest token paths. Test: `nodeOverrides.test.ts`, "should tell a dotted
+  token key to nest, and name the nearest token of a misspelt one".
+- **Logic host functions `matches`, `countWhere`, `at`, `ancestors`, `checkDigits`.** `matches(text, pattern)` is a
+  boolean regular-expression test, the pattern held to the `pattern` validator's rules (`compileSafePattern`, below)
+  and the text to `MAX_MATCHES_INPUT` (1000 characters); `countWhere(map, { field: value, … })` counts records whose
+  own fields match every field; `at(value, key)` reads an object key or array index; `ancestors(map, key,
+  parentField?)` walks a tree by parent key, at most `MAX_ANCESTORS` steps and stopping at a cycle; `checkDigits(code,
+  scheme)` checks `gtin`, `isbn`, `iban` and `luhn` codes (`CHECK_DIGIT_SCHEMES`): an IBAN's check digits must be
+  02 to 98, and a number code is taken only as a safe non-negative integer. Tests: `hostFunctions.test.ts`, "should
+  refuse the backtracking pattern %s quickly", "should still run the ordinary pattern %s", "should count only the own
+  fields of a record", "should check the %s check digits of %s as %s".
+- **One safe-pattern check for `matches`, `pattern` and `regex`.** `isSafePattern` and `compileSafePattern` (new
+  `src/core/shape/safePattern.ts`, exported from `core`) read a pattern into atoms and refuse what can backtrack
+  without end: a group repeated more than once that holds alternatives or a quantifier (a group led by a fixed
+  separator its repeated atoms never take, such as `(\.[a-z]+)*`, is allowed), more than `MAX_UNBOUNDED_QUANTIFIERS`
+  (3) unbounded quantifiers, unbounded atoms side by side over shared characters (`\d+\d*`, `a*a*b`), a chain of three
+  that each take the text between them (`.*-.*-.*x`), more than `MAX_BRANCH_POINTS` (8) alternations or optional
+  atoms, and a pattern longer than `MAX_PATTERN_LENGTH`. A quantifier wider than 32 counts as unbounded. Compiled
+  patterns are cached. Breaking: `(a|b)+c` and the like are refused; write `[ab]+c`. Every validator pattern in the
+  components, library data, stateui-mcp and Magnetic passes. Tests: `safePattern.test.ts`, `shape.test.ts` ("should
+  refuse the pattern %s, which backtracks without end, as matches does").
+- **An array or object module param works inside an expression.** `$params.{name}` of an array or object becomes an
+  array or object literal with quoted keys and spaced braces, so a status machine's transitions can be a param
+  (`$trigger isin at($params.flow, $previous)`). It used to be `SUI-MODULE-PARAM`. Needs `@punyts/expression`'s empty
+  array literal. A string in the literal writes quotes, backticks, backslashes, braces and control characters as
+  `\uXXXX`, so it cannot close its quotes or a `{{ }}` template; an integer-like key, nesting deeper than
+  `MAX_PARAM_LITERAL_DEPTH` (8) or a literal longer than `MAX_PARAM_LITERAL_LENGTH` (4000) is `SUI-MODULE-PARAM`.
+  Tests: `modules.test.ts`, "should put an array or object param in as a whole value, and as a literal inside an
+  expression", "should keep a string param from closing its quotes or a template, and refuse integer keys and deep
+  nesting".
+- **A link to a declared field the sample records leave out is accepted.** `validateApp` gives `validateDocument` the
+  new option `declaredData` (`declaredDataPaths`): a `$.data` link whose field the bound model declares is no longer
+  `SUI-LINK-MISSING` when the record exists but lacks the field, or a person binding lacks it. A step below an object
+  field must be one of its nested `fields`, at every level, and a quantity field takes `value`, `unit` and
+  `uncertainty`; only the own keys of `parts.datasets` count. Fix: sample records no longer need placeholder values.
+  Tests: `assemble.test.ts`, "should accept a link to a field the bound model declares that the sample records leave
+  out, and no other", "should check every step below an object field against its nested fields, and take the parts of
+  a quantity".
+- **`integer` fields in a `fields` validator.** `OBJECT_FIELD_TYPES` has `integer` (a whole number; `range` applies), so
+  a model's object field can declare one. Tests: `validators.test.ts`, "should take an integer field: a whole number,
+  within range when it has one"; `model.test.ts`, "should read an object field whose fields validator has an integer
+  field, and check records by it".
+- **Model type messages say the form.** A value that does not fit `date`, `dateTime`, `code` or `quantity` says what
+  form is expected; a `dateTime` needs a time zone (`Z` or `+hh:mm`), which the message says. Tests: `format.test.ts`,
+  "should check dates, times and quantities by their form without sets", "should say that a dateTime needs a time zone
+  when a local time is given".
 - **A release records its namespace revision.** `planRelease` takes the revision of the part's namespace that holds the
   released body and writes it as `@version.revision`; the previous body is read from the namespace's history at that
   revision, and a body that no longer matches its hash is released as a major version. `versionProblems` requires

@@ -135,6 +135,20 @@ describe('layout validator', () => {
         expect(codes(panel(layout))).toEqual([code]);
     });
 
+    it('should name the layout types, and the one an alias means, when a type is unknown', () => {
+        // Arrange
+        const stack = panel({ type: 'stack' });
+        const other = panel({ type: 'masonry' });
+
+        // Act
+        const [stackError] = validateDocument({ app: stack }, LIBRARY).errors;
+        const [otherError] = validateDocument({ app: other }, LIBRARY).errors;
+
+        // Assert
+        expect(stackError?.message).toBe('The layout at $.app.layout has an unknown or missing type; the types are column, row, grid, region, adhoc (a stack is "column")');
+        expect(otherError?.message).toBe('The layout at $.app.layout has an unknown or missing type; the types are column, row, grid, region, adhoc');
+    });
+
     it('should name the settings of the layout type in the message of an unknown setting', () => {
         // Arrange
         const document = { app: { component: 'panel', layout: { type: 'column', wrap: true }, children: { a: { component: 'text' } } } };

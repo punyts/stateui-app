@@ -1,0 +1,146 @@
+import { isObject } from '../resolve/merge.js';
+import { compileSafePattern } from '../shape/safePattern.js';
+import { MAX_PATTERN_LENGTH } from '../shape/types.js';
+import type { JsonObject, JsonValue } from '../types.js';
+
+/** The most steps `ancestors` walks up a tree */
+export const MAX_ANCESTORS = 1000;
+
+/** Longest text `matches` tests; a longer one does not match */
+export const MAX_MATCHES_INPUT = 1000;
+
+function entries(value: unknown): unknown[] {
+    if (Array.isArray(value)) return value;
+    if (isObject(value as JsonValue)) return Object.values(value as JsonObject);
+    return [];
+}
+
+/**
+ * True when `text` matches the regular expression `pattern` (a string, compiled with the `u` flag). The pattern is
+ * held to the same rules as the `pattern` validator (`isSafePattern`): at most `MAX_PATTERN_LENGTH` characters, valid,
+ * no repeated group holding alternatives or a quantifier, at most three unbounded quantifiers and none side by side over
+ * overlapping characters; otherwise the call fails. A text that is not a string or is over `MAX_MATCHES_INPUT`
+ * characters does not match
+ */
+export function matches(text: unknown, pattern: unknown): boolean {
+    if (typeof pattern !== 'string') throw new Error('matches(text, pattern) needs the pattern as a string');
+    const expression = compileSafePattern(pattern);
+    if (expression === undefined) {
+        throw new Error(`the pattern of matches is over ${MAX_PATTERN_LENGTH} characters, does not compile or can backtrack without end`);
+    }
+    return typeof text === 'string' && text.length <= MAX_MATCHES_INPUT && expression.test(text);
+}
+
+/**
+ * How many records of a map or array hold every field of `where` with an equal value (`===`):
+ * `countWhere($.data.roles, { player: $trigger.player, role: 'lead', open: true })`
+ */
+export function countWhere(value: unknown, where: unknown): number {
+    if (!isObject(where as JsonValue) || Object.keys(where as JsonObject).length === 0) {
+        throw new Error('countWhere(map, where) needs where as an object of one or more field values');
+    }
+    const fields = Object.entries(where as JsonObject);
+    return entries(value).filter((item) => isObject(item as JsonValue) && fields.every(([field, expected]) => Object.hasOwn(item as JsonObject, field) && (item as JsonObject)[field] === expected)).length;
+}
+
+/** The value at `key` of an object (an own key) or at an index of an array; null when there is none */
+export function at(value: unknown, key: unknown): unknown {
+    if (Array.isArray(value)) return typeof key === 'number' && Number.isInteger(key) ? (value[key] ?? null) : null;
+    if (isObject(value as JsonValue) && typeof key === 'string' && Object.hasOwn(value as JsonObject, key)) return (value as JsonObject)[key];
+    return null;
+}
+
+/**
+ * The keys above the record `key` of a tree kept as a map whose records name their parent's key in `parentField`
+ * (`parent` by default), nearest first. The walk stops at a record without a parent or one the map does not hold, at a
+ * key seen before (a cycle) and after `MAX_ANCESTORS` steps
+ */
+export function ancestors(map: unknown, key: unknown, parentField: unknown = 'parent'): string[] {
+    if (!isObject(map as JsonValue) || typeof key !== 'string') return [];
+    const records = map as JsonObject;
+    const field = typeof parentField === 'string' ? parentField : 'parent';
+    const found: string[] = [];
+    const seen = new Set<string>([key]);
+    let current = key;
+    while (found.length < MAX_ANCESTORS) {
+        const record = Object.hasOwn(records, current) ? records[current] : undefined;
+        const parent = isObject(record as JsonValue) ? (record as JsonObject)[field] : undefined;
+        if (typeof parent !== 'string' || parent === '' || seen.has(parent)) break;
+        found.push(parent);
+        seen.add(parent);
+        if (!Object.hasOwn(records, parent)) break;
+        current = parent;
+    }
+    return found;
+}
+
+/** The check digit schemes `checkDigits` knows */
+export const CHECK_DIGIT_SCHEMES = ['gtin', 'isbn', 'iban', 'luhn'] as const;
+
+/** GS1 mod 10: weights 3 and 1 from the right, the check digit last; GTIN-8, -12, -13 and -14 */
+function validGtin(code: string): boolean {
+    if (!/^(?:\d{8}|\d{12,14})$/.test(code)) return false;
+    let sum = 0;
+    for (let index = code.length - 2, weight = 3; index >= 0; index -= 1, weight = 4 - weight) sum += Number(code[index]) * weight;
+    return (10 - (sum % 10)) % 10 === Number(code.at(-1));
+}
+
+/** ISBN-10 (mod 11, a last X is 10) or ISBN-13 (a GTIN-13 starting 978 or 979) */
+function validIsbn(code: string): boolean {
+    if (code.length === 13) return /^97[89]/.test(code) && validGtin(code);
+    if (!/^\d{9}[\dX]$/.test(code)) return false;
+    let sum = 0;
+    for (let index = 0; index < 10; index += 1) sum += (code[index] === 'X' ? 10 : Number(code[index])) * (10 - index);
+    return sum % 11 === 0;
+}
+
+/** ISO 13616: two letters, two check digits (02 to 98) and up to 30 letters and digits, mod 97 of the rearranged number is 1 */
+function validIban(code: string): boolean {
+    if (!/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(code)) return false;
+    const check = Number(code.slice(2, 4));
+    if (check < 2 || check > 98) return false;
+    let remainder = 0;
+    for (const char of code.slice(4) + code.slice(0, 4)) {
+        const digits = /\d/.test(char) ? char : String(char.charCodeAt(0) - 55);
+        for (const digit of digits) remainder = (remainder * 10 + Number(digit)) % 97;
+    }
+    return remainder === 1;
+}
+
+/** Luhn mod 10, as card numbers use: every second digit from the right doubled */
+function validLuhn(code: string): boolean {
+    if (!/^\d{2,32}$/.test(code)) return false;
+    let sum = 0;
+    for (let index = code.length - 1, double = false; index >= 0; index -= 1, double = !double) {
+        let digit = Number(code[index]);
+        if (double) digit = digit * 2 > 9 ? digit * 2 - 9 : digit * 2;
+        sum += digit;
+    }
+    return sum % 10 === 0;
+}
+
+/**
+ * True when the check digits of `code` are right under `scheme`: `gtin` (GTIN-8, -12, -13, -14, EAN and UPC), `isbn`
+ * (ISBN-10 or -13), `iban` or `luhn`. Spaces and hyphens are left out first, and letters read upper-case. A code that
+ * is not a string or has the wrong form is false; a number counts only when it is a safe non-negative integer (a
+ * longer code must be a string, since a number would have lost digits). An unknown scheme fails the call
+ */
+export function checkDigits(code: unknown, scheme: unknown): boolean {
+    if (!(CHECK_DIGIT_SCHEMES as readonly unknown[]).includes(scheme)) throw new Error(`checkDigits(code, scheme) takes the schemes ${CHECK_DIGIT_SCHEMES.join(', ')}`);
+    if (typeof code === 'number' && !(Number.isSafeInteger(code) && code >= 0)) return false;
+    if (typeof code !== 'string' && typeof code !== 'number') return false;
+    const plain = String(code).replace(/[\s-]/g, '').toUpperCase();
+    if (scheme === 'gtin') return validGtin(plain);
+    if (scheme === 'isbn') return validIsbn(plain);
+    if (scheme === 'iban') return validIban(plain);
+    return validLuhn(plain);
+}
+
+/** The host functions of logic expressions beyond the basic ones of `LOGIC_FUNCTIONS`, all pure */
+export const HOST_FUNCTIONS: Readonly<Record<string, (...args: unknown[]) => unknown>> = {
+    matches,
+    countWhere,
+    at,
+    ancestors,
+    checkDigits
+};

@@ -63,6 +63,20 @@ describe('node theme overrides', () => {
         expect(check({ 'color.accent': { base: '#fff' } })[0]?.[0]).toBe('SUI-THEME-TOKEN');
     });
 
+    it('should tell a dotted token key to nest, and name the nearest token of a misspelt one', () => {
+        // Arrange
+        const messages = (theme: unknown): string[] =>
+            validateDocument({ app: { component: 'button', theme } } as unknown as AppDocument, library).errors.map((error) => error.message);
+
+        // Act
+        const dotted = messages({ 'button.radius': '0' });
+        const misspelt = messages({ button: { raduis: '0' } });
+
+        // Assert
+        expect(dotted).toEqual(['Token path button.radius is not in the default tree or the component tokens; a node theme nests the steps of a token path as keys: { "button": { "radius": … } }']);
+        expect(misspelt[0]).toMatch(/; nearest: button\.radius/);
+    });
+
     it('should return SUI-THEME-VALUE for a wrong type, a number and an injected value', () => {
         // Arrange / Act / Assert
         expect(check({ color: { accent: { base: 'url(x)' } } })).toEqual([

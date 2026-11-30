@@ -5,6 +5,7 @@ import { cloneJson, isObject } from '../resolve/merge.js';
 import type { JsonObject, JsonValue } from '../types.js';
 import { createLogicEngine } from './engine.js';
 import { instantiateModule, readModule } from './modules.js';
+import { evaluate } from './values.js';
 import type { LogicDocument, LogicFailure, LogicHost, LogicWrite } from './types.js';
 
 /** The cart module of the design: totals over the bag lines, with a tax rate and a currency as params */
@@ -248,7 +249,7 @@ describe('instantiateModule', () => {
         ]);
     });
 
-    it('should put an array or object param in as a whole value and refuse it inside an expression', () => {
+    it('should put an array or object param in as a whole value, and as a literal inside an expression', () => {
         // Arrange
         const module = read({
             needs: { totals: { model: 'cart-totals' } },
@@ -259,17 +260,54 @@ describe('instantiateModule', () => {
         });
         const inside = read({
             needs: { totals: { model: 'cart-totals' } },
-            params: { tiers: { type: 'array', default: [10, 20] } },
-            rules: { inside: { when: { path: '$.data.totals.net' }, do: [{ command: 'set', target: '$.data.totals.n', value: '{{ count($params.tiers) }}' }] } }
+            params: { flow: { type: 'object', default: { open: ['review', 'closed'], review: [], done: {} } } },
+            rules: {
+                guard: {
+                    when: { path: '$.data.totals.status', if: '!($trigger isin at($params.flow, $previous))' },
+                    do: [{ command: 'reject' }]
+                },
+                count: { when: { path: '$.data.totals.status' }, do: [{ command: 'set', target: '$.data.totals.n', value: '{{ size($params.flow) }}' }] }
+            }
         });
 
         // Act
         const ok = instantiateModule(module, {}, { name: 'tiers' });
-        const refused = instantiateModule(inside, {}, { name: 'tiers' });
+        const filled = instantiateModule(inside, {}, { name: 'flow' });
+        const condition = (filled.logic.rules?.['flow:guard']?.when as { if: string }).if;
 
         // Assert
         expect(ok.logic.rules?.['tiers:whole']?.do[0]?.value).toEqual([10, 20]);
-        expect(refused.errors.map((error) => error.code)).toEqual(['SUI-MODULE-PARAM']);
+        expect(filled.errors).toEqual([]);
+        expect(condition).toBe('!($trigger isin at({ "open": ["review", "closed"], "review": [], "done": { } }, $previous))');
+        expect(evaluate(condition, { read: () => undefined, captures: {}, trigger: 'closed', previous: 'open' })).toBe(false);
+        expect(evaluate(condition, { read: () => undefined, captures: {}, trigger: 'open', previous: 'review' })).toBe(true);
+        expect(filled.logic.rules?.['flow:count']?.do[0]?.value).toBe('{{ size({ "open": ["review", "closed"], "review": [], "done": { } }) }}');
+    });
+
+    it('should keep a string param from closing its quotes or a template, and refuse integer keys and deep nesting', () => {
+        // Arrange
+        const withParam = (type: string, value: JsonValue): LogicModule =>
+            read({
+                needs: { totals: { model: 'cart-totals' } },
+                params: { p: { type, default: value } },
+                rules: { r: { when: { path: '$.data.totals.net' }, do: [{ command: 'set', target: '$.data.totals.n', value: '{{ $params.p }}' }] } }
+            });
+        let deep: JsonValue = 1;
+        for (let level = 0; level < 10; level += 1) deep = [deep];
+        const tricky = `a }} {{ "b' \\ \`c\u2028`;
+
+        // Act
+        const text = instantiateModule(withParam('string', tricky), {}, { name: 'm' });
+        const filled = text.logic.rules?.['m:r']?.do[0]?.value as string;
+        const keyed = instantiateModule(withParam('object', { '1': 'one', a: 'x' }), {}, { name: 'm' });
+        const nested = instantiateModule(withParam('array', deep), {}, { name: 'm' });
+
+        // Assert
+        expect(text.errors).toEqual([]);
+        expect(filled.slice(4, -4)).not.toMatch(/[{}"'`\u2028]|\\(?!u[0-9a-f]{4})/);
+        expect(evaluate(filled.slice(3, -3), { read: () => undefined, captures: {} })).toBe(tricky);
+        expect(keyed.errors.map((error) => error.code)).toEqual(['SUI-MODULE-PARAM']);
+        expect(nested.errors.map((error) => error.code)).toEqual(['SUI-MODULE-PARAM']);
     });
 
     it('should prefix the as names and the result triggers that wait for them', () => {

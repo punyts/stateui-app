@@ -46,6 +46,12 @@ export interface ValidateDocumentOptions {
      * schemas is `SUI-LOGIC-FUNCTION-FIT`
      */
     functions?: FunctionLookup;
+    /**
+     * True when a `$.data` link target that the data does not hold is a field the bound model declares (an optional
+     * field a record leaves out). With it such a link is accepted; without it every `$.data` target must exist.
+     * `validateApp` gives one from the app's bindings and the owner's models (`declaredDataPaths`)
+     */
+    declaredData?(target: string): boolean;
 }
 
 /** How an app keeps its state: browser only, the statenet without server logic, or an app server */

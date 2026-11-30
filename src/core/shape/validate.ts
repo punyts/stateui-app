@@ -1,4 +1,5 @@
 import { ARTICULATION_NAMES, isArticulationName } from '../articulation/index.js';
+import { nearestNames } from '../assemble/nearest.js';
 import { buildError } from '../errors/index.js';
 import type { BuildError } from '../errors/index.js';
 import { META_KEYS, META_KEY_NAMES, PREFIXES, RESERVED_KEYS } from '../types.js';
@@ -97,12 +98,42 @@ function report(walk: Walk, code: StateCode, name: string, path: string): void {
 }
 
 /**
+ * Names a writer gives a property that a component calls otherwise, which an edit distance does not find: the HTML
+ * attribute `type` for a field's `inputType`, and `value` for a boolean field's `checked`. A closed list
+ */
+const PROPERTY_ALIASES: Readonly<Record<string, readonly string[]>> = {
+    type: ['inputType'],
+    value: ['checked', 'selected']
+};
+
+/**
+ * The properties of `candidates` a writer most likely meant by `name`: its aliases the candidates have, then the
+ * nearest names (`nearestNames`); at most three
+ */
+export function nearestProperties(name: string, candidates: readonly string[]): string[] {
+    const aliases = (Object.hasOwn(PROPERTY_ALIASES, name) ? (PROPERTY_ALIASES[name] as readonly string[]) : []).filter((alias) => candidates.includes(alias));
+    return [...new Set([...aliases, ...nearestNames(name, candidates)])].filter((candidate) => candidate !== name).slice(0, 3);
+}
+
+/** Reports SUI-STATE-UNKNOWN and adds the nearest of `candidates` to its message, when there are any */
+function reportUnknownName(walk: Walk, name: string, path: string, candidates: readonly string[]): void {
+    report(walk, 'SUI-STATE-UNKNOWN', name, path);
+    const near = nearestProperties(name, candidates);
+    if (near.length > 0) (walk.errors[walk.errors.length - 1] as BuildError).message += `; nearest: ${near.join(', ')}`;
+}
+
+/** The properties a node may set or link: every declared property but those the controller writes */
+function settable(shape: Shape): string[] {
+    return Object.entries(shape.properties).flatMap(([name, property]) => (property.runtime ? [] : [name]));
+}
+
+/**
  * Reports a property the shape does not have. For a shared property (`tone`, `size`, ...) the component does not
  * support, `other` carries the supported ones so the message can name them
  */
 function reportUnknown(walk: Walk, shape: Shape, name: string, path: string): void {
     if (!isArticulationName(name)) {
-        report(walk, 'SUI-STATE-UNKNOWN', name, path);
+        reportUnknownName(walk, name, path, settable(shape));
         return;
     }
     const supported = ARTICULATION_NAMES.filter((entry) => Object.hasOwn(shape.properties, entry));
@@ -162,7 +193,7 @@ function checkItem(items: Record<string, PropertyShape>, entry: JsonObject, base
         }
         const property = Object.hasOwn(items, key) ? items[key] : undefined;
         if (!property) {
-            report(walk, 'SUI-STATE-UNKNOWN', key, path);
+            reportUnknownName(walk, key, path, Object.keys(items));
             continue;
         }
         present.add(key);
