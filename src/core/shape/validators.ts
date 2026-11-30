@@ -1,6 +1,7 @@
 import { parsePathData } from '../geometry/pathData.js';
 import { isColor } from '../theme/value.js';
 import type { JsonValue } from '../types.js';
+import { isVectorImage } from '../vector/types.js';
 import {
     MAX_COLOR_LENGTH,
     MAX_EDIT_FACES,
@@ -370,7 +371,7 @@ export const VALIDATORS: { [K in ValidatorName]: ValidatorRule<K> } = {
         check: (value, options) => (typeof value === 'string' || Array.isArray(value)) && inBounds(value.length, options)
     },
     // The graphics validators below pass a value of a type they do not apply to: the property's type check has
-    // already refused it unless the property lists several types (`drawImage.src` is a string or an object)
+    // already refused it unless the property lists several types (`paintField.background` is a string or an object)
     color: {
         parse: parseTrue,
         applies: (type) => type === 'string',
@@ -405,6 +406,11 @@ export const VALIDATORS: { [K in ValidatorName]: ValidatorRule<K> } = {
         parse: parseTrue,
         applies: (type) => type === 'object',
         check: (value) => isPolyMesh(value)
+    },
+    vectorImage: {
+        parse: parseTrue,
+        applies: (type) => type === 'object',
+        check: (value) => !isObject(value) || isVectorImage(value)
     }
 };
 

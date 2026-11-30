@@ -1,6 +1,38 @@
 # Changelog
 
 ## Unreleased
+- **A release records its namespace revision.** `planRelease` takes the revision of the part's namespace that holds the
+  released body and writes it as `@version.revision`; the previous body is read from the namespace's history at that
+  revision, and a body that no longer matches its hash is released as a major version. `versionProblems` requires
+  `revision` as a positive integer. Breaking. Covered by `src/core/versions/versions.test.ts`.
+- **SVG becomes shapes.** `convertSvg(text, { path })` in `src/core/vector/` (exported from `/core`, DOM- and Node-free)
+  reads SVG with its own strict XML reader and gives a vector image `{ viewBox, children }` of the drawing shape nodes
+  (`path`, `rect`, `circle`, `ellipse`, `line`, `polyline`, `polygon`, `drawText`, `drawGroup`), with SVG inheritance
+  resolved into explicit paints, transforms decomposed into `x`/`y`/`rotate`/`scale`/`origin` or baked into path data,
+  `use` of a local id expanded, and keys from ids or the element name and a count. Scripts, `foreignObject`, images,
+  links, unknown elements, `on*` attributes and external references are refused; gradients, filters, masks, clip paths,
+  markers, patterns, style sheets, symbols and `fill-rule: evenodd` are dropped with a warning. Input is capped
+  (`MAX_SVG_TEXT`, `MAX_SVG_ELEMENTS`, `MAX_SVG_DEPTH`, `MAX_SVG_ATTRIBUTES`, `MAX_SVG_PATH_DATA`, `MAX_SVG_POINTS`,
+  `MAX_SVG_NAME` for element and attribute names), and so is the work nested `use` can multiply: `MAX_SVG_VISITS`
+  (20,000 element visits, weighted by attribute size) and `MAX_SVG_OUTPUT` (2 MiB of path data in all); geometry is read
+  once per element and a hidden shape is skipped before it is read. The root must be an unprefixed `svg`. Colours are
+  hex, `rgb()`, `hsl()`, the 148 CSS names, `none` and `currentColor` in any case; another colour or a length in a unit
+  other than px is dropped with a warning, once per element and attribute. `points`, `transform` and `viewBox` read
+  numbers as path data does (`parseNumberList`, new in `/core/geometry`). A transform that gives non-finite numbers is
+  refused on `transform`; text under a translate and a non-uniform scale keeps its place, and only text under a skew is
+  dropped. `isVectorImage` checks the form, `drawingOfVector` makes a `drawing` node of it. New catalog codes
+  `SUI-IMAGE-SVG-PARSE`, `-LIMIT`, `-ELEMENT`, `-ATTRIBUTE` and `-DROPPED` (a warning). Tests:
+  `src/core/vector/svg.test.ts` ("convertSvg review fixes" among them).
+- **A vector image in a document is checked against the catalog.** The shape validator `vectorImage` (`true`) checks
+  the form of an object value, and the document validator `vector` (`validateVectorImages`, registered after `scenes`)
+  checks every written property that declares it: each child is one of the nine vector shape kinds (in groups too),
+  checked against its catalog shape, with no `interactive`, `draggable` or `animate`. New catalog code
+  `SUI-IMAGE-VECTOR` ("Vector image at {path} is not valid: {reason}"). Tests: `src/core/shape/validators.test.ts`,
+  `src/core/shape/shape.test.ts`, `src/core/validate/validate.test.ts`, and the component library's
+  `test/graphics.test.ts`.
+- **Path transforms.** `src/core/geometry/` adds `Matrix` with `multiplyMatrix`, `applyMatrix`, `isIdentityMatrix` and
+  `IDENTITY_MATRIX`, `transformPath` (absolute `M L Q C Z` under a matrix, arcs as cubics of at most a quarter turn),
+  and `formatPathData` / `formatPathNumber`. Tests: `src/core/vector/svg.test.ts`.
 - **Raster images are state.** `src/core/images/` (exported from `/core`, DOM- and Node-free) holds stage 1 of
   statenet-media: the format `{ width, height, block, pixel, pixels }` with blocks at `pixels.r<row>.c<col>` (64-pixel
   default, 16..256), block values `#rrggbbaa` or `deflate:<base64url>`, pixel encodings `rgba8`, `rgb8` and `gray8`,

@@ -19,9 +19,9 @@ const EXPOSES = 'exposes';
  * The paint names a shape may use: the keys of the nearest ancestor's `paints`. `unknown` when that value is not
  * written out (a link), so no name can be checked; absent outside any node with a `paints` property
  */
-type PaintScope = { names: ReadonlySet<string> } | 'unknown' | undefined;
+export type PaintScope = { names: ReadonlySet<string> } | 'unknown' | undefined;
 
-type Visit = (node: Node, path: string, shape: Shape | undefined, scope: PaintScope) => void;
+export type Visit = (node: Node, path: string, shape: Shape | undefined, scope: PaintScope) => void;
 
 function shapeOf(library: ComponentLibrary, component: string): Shape | undefined {
     return Object.hasOwn(library, component) ? entryShape(library[component]) : undefined;
@@ -47,7 +47,7 @@ function walk(root: Node, rootPath: string, library: ComponentLibrary, visit: Vi
 }
 
 /** The resolved `app` tree, each screen and each composed tree on its own; a composed tree starts with no paint scope */
-function forEachTree(context: DocumentValidationContext, visit: Visit): void {
+export function forEachTree(context: DocumentValidationContext, visit: Visit): void {
     walk(context.tree.node, APP_PATH, context.library, visit);
     for (const [name, tree] of Object.entries(context.screens ?? {})) walk(tree.node, `$.screens.${name}`, context.library, visit);
     const composed = context.document.composed;

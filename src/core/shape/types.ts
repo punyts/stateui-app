@@ -88,6 +88,11 @@ export interface ValidatorOptions {
      * `vertices`); any other kind passes. The option is `true`
      */
     polyMesh?: true;
+    /**
+     * The value is a vector image (`isVectorImage`): `children`, an object of shape nodes, and an optional `viewBox`.
+     * The option is `true`; the `vector` document validator checks the shapes against the catalog
+     */
+    vectorImage?: true;
 }
 
 /** A property that is required only while a sibling property holds (or does not hold) a value */

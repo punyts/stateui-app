@@ -133,7 +133,7 @@ export type {
     TreeNode,
     ValidateOnOptions
 } from './on/index.js';
-export { MAX_SCENES_PER_PAGE, PAINTS_PROPERTY, SCENE3D_COMPONENT, documentValidators, libraryFromCatalog, ownState, registerDocumentValidator, validateDocument, validatePaints, validateSceneCount, validateShapeLabels } from './validate/index.js';
+export { MAX_SCENES_PER_PAGE, PAINTS_PROPERTY, SCENE3D_COMPONENT, VECTOR_SHAPES, documentValidators, libraryFromCatalog, ownState, registerDocumentValidator, validateDocument, validatePaints, validateSceneCount, validateShapeLabels, validateVectorImages } from './validate/index.js';
 export type {
     CatalogComponent,
     CatalogSource,
@@ -394,8 +394,37 @@ export {
     toBase64Url
 } from './images/index.js';
 export type { BlockChange, BlockCompression, BlockCompressor, BlockRef, DecodeImageOptions, EncodeImageOptions, PictureSize, PictureType, PixelBuffer, PixelEncoding, RasterHeader, RasterImage, ReadRasterResult } from './images/index.js';
-export { MAX_FLATTEN_SEGMENTS, flattenPath, parsePathData, pathBounds } from './geometry/index.js';
-export type { FlatSubpath, PathBounds, PathCommand, PathCommandType, PathDataResult, PathPoint } from './geometry/index.js';
+export {
+    IDENTITY_MATRIX,
+    MAX_FLATTEN_SEGMENTS,
+    applyMatrix,
+    flattenPath,
+    formatPathData,
+    formatPathNumber,
+    parseNumberList,
+    isIdentityMatrix,
+    multiplyMatrix,
+    parsePathData,
+    pathBounds,
+    transformPath
+} from './geometry/index.js';
+export type { FlatSubpath, Matrix, PathBounds, PathCommand, PathCommandType, PathDataResult, PathPoint } from './geometry/index.js';
+export {
+    MAX_SVG_ATTRIBUTES,
+    MAX_SVG_DEPTH,
+    MAX_SVG_ELEMENTS,
+    MAX_SVG_NAME,
+    MAX_SVG_OUTPUT,
+    MAX_SVG_PATH_DATA,
+    MAX_SVG_POINTS,
+    MAX_SVG_TEXT,
+    MAX_SVG_VISITS,
+    TEXT_COLOR_TOKEN,
+    convertSvg,
+    drawingOfVector,
+    isVectorImage
+} from './vector/index.js';
+export type { ConvertSvgOptions, ConvertSvgResult, VectorImage, VectorViewBox } from './vector/index.js';
 export {
     FIELD_TYPES,
     LENS_OPERATIONS,

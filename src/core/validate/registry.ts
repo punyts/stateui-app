@@ -5,6 +5,7 @@ import { validateAppRoot, validateRoutes } from './route.js';
 import { validatePaints, validateShapeLabels } from './paint.js';
 import { validateFunctions } from './functions.js';
 import { validateSceneCount } from './scenes.js';
+import { validateVectorImages } from './vector.js';
 import { validateSteps } from './steps.js';
 import type { DocumentValidator } from './types.js';
 
@@ -38,6 +39,7 @@ registerDocumentValidator('step', validateSteps);
 registerDocumentValidator('paint', validatePaints);
 registerDocumentValidator('label', validateShapeLabels);
 registerDocumentValidator('scenes', validateSceneCount);
+registerDocumentValidator('vector', validateVectorImages);
 registerDocumentValidator('logic', (context) => {
     if (context.document.logic === undefined) return [];
     const index = createLogicIndex(context.tree, context.library, undefined, { trees: context.screens ?? {} });

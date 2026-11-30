@@ -1,3 +1,6 @@
+import { applyMatrix } from './matrix.js';
+import type { Matrix } from './matrix.js';
+
 /**
  * SVG path data (the `d` of a `path` shape): a parser that gives a typed command list, and the geometry both
  * renderers share, flattening to polylines and the exact bounds. Nothing here touches a DOM, and nothing parsed
@@ -260,6 +263,27 @@ export function parsePathData(text: string): PathDataResult {
         }
     }
     return { ok: true, commands };
+}
+
+/**
+ * Reads a list of numbers as path data writes them: separated by whitespace or one comma, or written together
+ * (`0-1`, `0.5.5`). Undefined for anything else, a trailing comma among it; blank text is no numbers.
+ */
+export function parseNumberList(text: string): number[] | undefined {
+    const reader = new Reader(text);
+    const numbers: number[] = [];
+    reader.skipWhitespace();
+    while (!reader.done) {
+        const value = reader.number();
+        if (value === undefined) {
+            return undefined;
+        }
+        numbers.push(value);
+        if (reader.skipSeparator() && reader.done) {
+            return undefined;
+        }
+    }
+    return numbers;
 }
 
 /** A segment in absolute coordinates, with `S` and `T` turned into the curves they stand for. */
@@ -599,4 +623,126 @@ export function pathBounds(commands: readonly PathCommand[]): PathBounds | undef
         return undefined;
     }
     return { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
+}
+
+/** The cubic Bezier controls of one piece of a center-form arc, from `t1` to `t2` (at most a quarter turn). */
+function arcPieceControls(arc: CenterArc, t1: number, t2: number): [PathPoint, PathPoint] {
+    const k = (4 / 3) * Math.tan((t2 - t1) / 4);
+    const cos = Math.cos(arc.phi);
+    const sin = Math.sin(arc.phi);
+    const tangent = (theta: number): PathPoint => {
+        const x = -arc.rx * Math.sin(theta);
+        const y = arc.ry * Math.cos(theta);
+        return [cos * x - sin * y, sin * x + cos * y];
+    };
+    const p1 = arcPoint(arc, t1);
+    const p2 = arcPoint(arc, t2);
+    const d1 = tangent(t1);
+    const d2 = tangent(t2);
+    return [
+        [p1[0] + k * d1[0], p1[1] + k * d1[1]],
+        [p2[0] - k * d2[0], p2[1] - k * d2[1]]
+    ];
+}
+
+/**
+ * The commands moved by the affine transform `m`, as absolute `M`, `L`, `Q`, `C` and `Z` commands: `H` and `V` become
+ * lines, `S` and `T` the curves they stand for, and each arc cubic curves of at most a quarter turn, since an arc's
+ * radii do not survive a skew. The outline drawn is the same as the transformed original, within float rounding.
+ */
+export function transformPath(commands: readonly PathCommand[], m: Matrix): PathCommand[] {
+    const at = (p: PathPoint): [number, number] => applyMatrix(m, p[0], p[1]);
+    const out: PathCommand[] = [];
+    for (const segment of segmentsOf(commands)) {
+        switch (segment.kind) {
+            case 'move': {
+                const [x, y] = at(segment.to);
+                out.push({ type: 'M', relative: false, x, y });
+                break;
+            }
+            case 'line': {
+                const [x, y] = at(segment.to);
+                out.push({ type: 'L', relative: false, x, y });
+                break;
+            }
+            case 'quad': {
+                const [x1, y1] = at(segment.c);
+                const [x, y] = at(segment.to);
+                out.push({ type: 'Q', relative: false, x1, y1, x, y });
+                break;
+            }
+            case 'cubic': {
+                const [x1, y1] = at(segment.c1);
+                const [x2, y2] = at(segment.c2);
+                const [x, y] = at(segment.to);
+                out.push({ type: 'C', relative: false, x1, y1, x2, y2, x, y });
+                break;
+            }
+            case 'arc': {
+                const { arc } = segment;
+                const pieces = Math.max(1, Math.ceil(Math.abs(arc.delta) / (Math.PI / 2) - 1e-9));
+                for (let i = 0; i < pieces; i++) {
+                    const t1 = arc.start + (arc.delta * i) / pieces;
+                    const t2 = arc.start + (arc.delta * (i + 1)) / pieces;
+                    const [c1, c2] = arcPieceControls(arc, t1, t2);
+                    const [x1, y1] = at(c1);
+                    const [x2, y2] = at(c2);
+                    const [x, y] = at(i === pieces - 1 ? segment.to : arcPoint(arc, t2));
+                    out.push({ type: 'C', relative: false, x1, y1, x2, y2, x, y });
+                }
+                break;
+            }
+            case 'close':
+                out.push({ type: 'Z', relative: false });
+                break;
+        }
+    }
+    return out;
+}
+
+/** A number for path data: at most `digits` decimals, no trailing zeros, no `-0`. */
+export function formatPathNumber(value: number, digits = 4): string {
+    const rounded = Number(value.toFixed(digits));
+    return Object.is(rounded, -0) ? '0' : String(rounded);
+}
+
+/**
+ * Path data for the commands, one letter per command (upper case for absolute, lower case for relative) and numbers
+ * rounded to `digits` decimals. `parsePathData` reads it back.
+ */
+export function formatPathData(commands: readonly PathCommand[], digits = 4): string {
+    const n = (value: number): string => formatPathNumber(value, digits);
+    const parts: string[] = [];
+    for (const command of commands) {
+        const letter = command.relative ? command.type.toLowerCase() : command.type;
+        switch (command.type) {
+            case 'M':
+            case 'L':
+            case 'T':
+                parts.push(`${letter}${n(command.x)} ${n(command.y)}`);
+                break;
+            case 'H':
+                parts.push(`${letter}${n(command.x)}`);
+                break;
+            case 'V':
+                parts.push(`${letter}${n(command.y)}`);
+                break;
+            case 'C':
+                parts.push(`${letter}${[command.x1, command.y1, command.x2, command.y2, command.x, command.y].map(n).join(' ')}`);
+                break;
+            case 'S':
+                parts.push(`${letter}${[command.x2, command.y2, command.x, command.y].map(n).join(' ')}`);
+                break;
+            case 'Q':
+                parts.push(`${letter}${[command.x1, command.y1, command.x, command.y].map(n).join(' ')}`);
+                break;
+            case 'A':
+                parts.push(`${letter}${n(command.rx)} ${n(command.ry)} ${n(command.rotation)} ${command.largeArc ? 1 : 0} ${command.sweep ? 1 : 0} ${n(command.x)} ${n(command.y)}`);
+                break;
+            case 'Z':
+                parts.push(letter);
+                break;
+        }
+    }
+    return parts.join('');
 }

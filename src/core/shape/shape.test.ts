@@ -317,7 +317,7 @@ describe('parseShape', () => {
         });
 
         it('should hold exactly the closed set of validator names', () => {
-            expect(Object.keys(VALIDATORS)).toEqual(['oneOf', 'eachOf', 'pattern', 'regex', 'range', 'length', 'color', 'pathData', 'points', 'vector', 'fields', 'fileRef', 'polyMesh']);
+            expect(Object.keys(VALIDATORS)).toEqual(['oneOf', 'eachOf', 'pattern', 'regex', 'range', 'length', 'color', 'pathData', 'points', 'vector', 'fields', 'fileRef', 'polyMesh', 'vectorImage']);
         });
 
         it.each([
@@ -328,7 +328,8 @@ describe('parseShape', () => {
             ['fields', 'object', { x: { type: 'number' } }],
             ['fileRef', 'string', { types: ['image/png'], dataUrl: true }],
             ['fileRef', 'object', { types: ['image/png'] }],
-            ['polyMesh', 'object', true]
+            ['polyMesh', 'object', true],
+            ['vectorImage', 'object', true]
         ])('should accept the %s validator on type %s and keep its options', (name, type, options) => {
             const shape = propertyShape({ type, validators: { [name]: options } });
 
@@ -348,7 +349,8 @@ describe('parseShape', () => {
             ['vector', 'object'],
             ['fields', 'array'],
             ['fileRef', 'number'],
-            ['polyMesh', 'array']
+            ['polyMesh', 'array'],
+            ['vectorImage', 'string']
         ])('should reject the %s validator on type %s', (name, type) => {
             const options = { vector: 2, fields: { x: { type: 'number' } }, fileRef: { types: ['image/png'] } }[name] ?? true;
 

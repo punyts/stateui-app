@@ -344,6 +344,19 @@ describe('graphics validators', () => {
         });
     });
 
+    describe('vectorImage', () => {
+        const shape = shapeWith('object', { vectorImage: true });
+
+        it('should accept the form of a vector image and refuse any other object', () => {
+            // Act and assert
+            expect(passes(shape, { children: {} })).toBe(true);
+            expect(passes(shape, { viewBox: { x: 0, y: 0, width: 24, height: 24 }, children: { a: { component: 'path', d: 'M0 0' } } })).toBe(true);
+            expect(passes(shape, { viewBox: { x: 0, y: 0, width: 0, height: 24 }, children: {} })).toBe(false);
+            expect(passes(shape, { children: [] })).toBe(false);
+            expect(passes(shape, { children: {}, extra: 1 })).toBe(false);
+        });
+    });
+
     it('should pass a value of a type a graphics check does not apply to, for a property of several types', () => {
         const shape = shapeWith(['string', 'array'], { color: true, vector: 2 });
 
