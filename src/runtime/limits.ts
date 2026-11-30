@@ -54,38 +54,32 @@ export const MAX_ICON_PATH_LENGTH = 8 * 1024;
 /** Largest icons map, serialised, in UTF-8 bytes */
 export const MAX_ICONS_BYTES = 256 * 1024;
 
-/** Largest file a component can hand to the host or read from it: the `data` buffer of a `file` or `fileData` message (10 MiB) */
-export const MAX_FILE_BYTES = 10 * 1024 * 1024;
+/** Largest stream a component can upload or read: the `data` buffer of an `upload` or `streamData` message (100 MiB) */
+export const MAX_STREAM_BYTES = 100 * 1024 * 1024;
 
-/**
- * Largest JSON part of `file`, `fileCancel`, `fileProgress`, `fileResult`, `fileRead`, `fileData`, `fileRelease` and
- * `fileReleased` (the `data` buffer is not counted)
- */
-export const MAX_FILE_JSON_BYTES = 2 * 1024;
+/** Largest JSON part of `upload`, `uploadCancel`, `uploadProgress`, `streamRead` and `streamData` (the `data` buffer is not counted) */
+export const MAX_STREAM_JSON_BYTES = 4 * 1024;
 
-/** Longest file name, in characters */
+/** Largest `uploaded`: its record may be an imported text record, whose `content` is state, as large as a `write` */
+export const MAX_UPLOADED_BYTES = MAX_WRITE_BYTES;
+
+/** Longest file name of an upload, in characters */
 export const MAX_FILE_NAME_LENGTH = 255;
 
-/** Longest media type, in characters */
+/** Longest media type of an upload, in characters */
 export const MAX_FILE_TYPE_LENGTH = 127;
 
-/** Longest file id, in characters */
-export const MAX_FILE_ID_LENGTH = 128;
-
-/** How long `transferFile` waits for the host, in milliseconds: with no `fileProgress` or `fileResult` for this long it rejects with `offline` */
-export const FILE_IDLE_TIMEOUT_MS = 120_000;
-
-/** How long `releaseFile` waits for the host's `fileReleased`, in milliseconds; then it rejects with `offline`. The idle timeout of a transfer */
-export const FILE_RELEASE_TIMEOUT_MS = FILE_IDLE_TIMEOUT_MS;
+/** How long `upload` waits for the host, in milliseconds: with no `uploadProgress` or `uploaded` for this long it rejects with `offline` */
+export const STREAM_IDLE_TIMEOUT_MS = 120_000;
 
 /** How long `exportFile` waits for the host's `fileExported`, in milliseconds; then it rejects with `offline` */
 export const FILE_EXPORT_TIMEOUT_MS = 120_000;
 
-/** How long `readFile` waits for the host's `fileData`, in milliseconds; then it rejects with `offline` */
-export const FILE_READ_TIMEOUT_MS = 30_000;
+/** How long `readStream` waits for the host's `streamData`, in milliseconds; then it rejects with `offline` */
+export const STREAM_READ_TIMEOUT_MS = 30_000;
 
-/** Most bytes of read files a runtime keeps (50 MiB); past it the files no node uses go first, then the least recently read */
-export const FILE_CACHE_BYTES = 50 * 1024 * 1024;
+/** Most bytes of read streams a runtime keeps (50 MiB); past it the streams no value holds go first, then the least recently read */
+export const STREAM_CACHE_BYTES = 50 * 1024 * 1024;
 
 /** The names of the scripts a `load` may name in `chunks`: the closed set, today only the 3D renderer */
 export const CHUNK_NAMES = ['3d'] as const;
@@ -124,14 +118,12 @@ export const MESSAGE_BYTE_LIMITS = {
     inspected: MAX_EVENT_BYTES,
     watch: MAX_EVENT_BYTES,
     watched: MAX_EVENT_BYTES,
-    file: MAX_FILE_JSON_BYTES,
-    fileCancel: MAX_FILE_JSON_BYTES,
-    fileProgress: MAX_FILE_JSON_BYTES,
-    fileResult: MAX_FILE_JSON_BYTES,
-    fileRead: MAX_FILE_JSON_BYTES,
-    fileData: MAX_FILE_JSON_BYTES,
-    fileRelease: MAX_FILE_JSON_BYTES,
-    fileReleased: MAX_FILE_JSON_BYTES,
+    upload: MAX_STREAM_JSON_BYTES,
+    uploadCancel: MAX_STREAM_JSON_BYTES,
+    uploadProgress: MAX_STREAM_JSON_BYTES,
+    uploaded: MAX_UPLOADED_BYTES,
+    streamRead: MAX_STREAM_JSON_BYTES,
+    streamData: MAX_STREAM_JSON_BYTES,
     fileExport: MAX_EVENT_BYTES,
-    fileExported: MAX_FILE_JSON_BYTES
+    fileExported: MAX_STREAM_JSON_BYTES
 } as const;

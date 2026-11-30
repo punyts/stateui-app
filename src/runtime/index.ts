@@ -1,9 +1,7 @@
 export * from './protocol.js';
-export { FileTransferError } from './fileTransfer.js';
-export type { FileProgress, ReleaseFile, TransferFile, TransferFileOptions } from './fileTransfer.js';
-export type { FileData, ReadFile, ReadFileOptions } from './fileRead.js';
-export { isFilesSource, isGrant, MAX_GRANT_LENGTH } from './fileUrl.js';
-export type { FileUrl, FilesSource } from './fileUrl.js';
+export { StreamError } from './streams.js';
+export type { ReadStream, StreamData, Upload, UploadOptions, UploadProgress, UploadResult } from './streams.js';
+export type { StreamUrl } from './streamUrl.js';
 export type { ExportFile, FileExportSpec } from './fileExport.js';
 export { createChunkLoader, Load3dError, SCENE3D_GLOBAL } from './load3d.js';
 export type { ChunkLoader, ChunkLoaderOptions, Load3d, Load3dErrorCode, Scene3dChunk } from './load3d.js';

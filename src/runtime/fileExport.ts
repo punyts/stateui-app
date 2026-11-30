@@ -1,5 +1,5 @@
 import { FILE_EXPORT_TIMEOUT_MS } from './limits.js';
-import { FileTransferError } from './fileTransfer.js';
+import { StreamError } from './streams.js';
 import type { JsonObject } from '../core/types.js';
 import type { FileExportedMessage } from './messages.js';
 
@@ -12,7 +12,7 @@ export interface FileExportSpec {
 
 /**
  * The hook components use to have their records exported as a file the user saves. It resolves with the number of rows
- * written once the host handed the file to the browser, and rejects with a `FileTransferError` (`offline` when the host
+ * written once the host handed the file to the browser, and rejects with a `StreamError` (`offline` when the host
  * does not answer within `FILE_EXPORT_TIMEOUT_MS`, `internal` when the message could not be sent, or the host's code)
  */
 export type ExportFile = (spec: FileExportSpec) => Promise<number>;
@@ -32,7 +32,7 @@ export interface FileExports {
 
 interface PendingExport {
     resolve(rows: number): void;
-    reject(error: FileTransferError): void;
+    reject(error: StreamError): void;
     timer: ReturnType<typeof setTimeout>;
 }
 
@@ -54,11 +54,11 @@ export function createFileExports(port: FileExportPort): FileExports {
             lastId += 1;
             const requestId = lastId;
             return new Promise<number>((resolve, reject) => {
-                const timer = setTimeout(() => finish(requestId)?.reject(new FileTransferError('offline', 'The host did not answer')), FILE_EXPORT_TIMEOUT_MS);
+                const timer = setTimeout(() => finish(requestId)?.reject(new StreamError('offline', 'The host did not answer')), FILE_EXPORT_TIMEOUT_MS);
                 pending.set(requestId, { resolve, reject, timer });
                 if (!port.sendExport({ requestId, ...spec })) {
                     finish(requestId);
-                    reject(new FileTransferError('internal', 'The export could not be sent'));
+                    reject(new StreamError('internal', 'The export could not be sent'));
                 }
             });
         },
@@ -66,10 +66,10 @@ export function createFileExports(port: FileExportPort): FileExports {
             const entry = finish(message.requestId);
             if (!entry) return;
             if (message.ok) entry.resolve(message.rows);
-            else entry.reject(new FileTransferError(message.code, message.message));
+            else entry.reject(new StreamError(message.code, message.message));
         },
         cancelAll(): void {
-            for (const requestId of [...pending.keys()]) finish(requestId)?.reject(new FileTransferError('cancelled', 'The export was cancelled'));
+            for (const requestId of [...pending.keys()]) finish(requestId)?.reject(new StreamError('cancelled', 'The export was cancelled'));
         }
     };
 }

@@ -15,7 +15,8 @@ import {
     MAX_POINTS,
     OBJECT_FIELD_TYPES
 } from './types.js';
-import type { Bounds, FieldValidators, FileRefOptions, ObjectField, ObjectFieldType, PropertyType, ValidatorOptions } from './types.js';
+import { isStreamRecord } from '../streams/index.js';
+import type { Bounds, FieldValidators, StreamOptions, ObjectField, ObjectFieldType, PropertyType, ValidatorOptions } from './types.js';
 
 type ValidatorName = keyof ValidatorOptions;
 
@@ -61,22 +62,11 @@ const TOKEN_REFERENCE = /^\{[a-z0-9]+(?:\.[a-z0-9]+)+\}$/;
 /** A paint name: the key of a gradient in a drawing's `paints` */
 const PAINT_NAME = /^[a-z][A-Za-z0-9_-]*$/;
 
-/** A UUID in its canonical form, any version */
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 /** A media type such as `image/png` or `image/svg+xml` */
 const MEDIA_TYPE = /^[a-z]+\/[a-z0-9][a-z0-9.+-]*$/;
 
-/** The head of a `data:` URL: its media type, the optional parameters and `;base64` */
-const DATA_URL = /^data:([a-z]+\/[a-z0-9][a-z0-9.+-]*)((?:;[a-z0-9-]+=[a-z0-9.+-]+)*)(;base64)?,/i;
-
-const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/;
-
-/** The keys of a file reference */
-const FILE_REF_KEYS = ['id', 'name', 'size', 'type'];
-
 /** The validators a field of `fields` may carry */
-const FIELD_VALIDATOR_NAMES: readonly (keyof FieldValidators)[] = ['color', 'pathData', 'points', 'vector', 'fields', 'fileRef', 'range', 'oneOf'];
+const FIELD_VALIDATOR_NAMES: readonly (keyof FieldValidators)[] = ['color', 'pathData', 'points', 'vector', 'fields', 'stream', 'range', 'oneOf'];
 
 /** The keys of one field of `fields` */
 const OBJECT_FIELD_KEYS = ['type', 'values', 'required', 'validators'];
@@ -145,47 +135,24 @@ function isPolyMesh(value: JsonValue): boolean {
     return faces.every((face) => isFace(face, vertices.length));
 }
 
-function parseFileRef(options: JsonValue): FileRefOptions | undefined {
-    if (!isObject(options) || Object.keys(options).some((key) => key !== 'types' && key !== 'dataUrl')) return undefined;
-    const { types, dataUrl } = options;
+function parseStream(options: JsonValue): StreamOptions | undefined {
+    if (!isObject(options) || Object.keys(options).some((key) => key !== 'types')) return undefined;
+    const { types } = options;
+    if (types === undefined) return {};
     if (!Array.isArray(types) || types.length === 0) return undefined;
     if (!types.every((type): type is string => typeof type === 'string' && MEDIA_TYPE.test(type))) return undefined;
     if (new Set(types).size !== types.length) return undefined;
-    if (dataUrl !== undefined && typeof dataUrl !== 'boolean') return undefined;
-    // A data URL is only ever an image, so `dataUrl` needs an image type to accept
-    if (dataUrl === true && !types.some((type) => type.startsWith('image/'))) return undefined;
-    return dataUrl === undefined ? { types } : { types, dataUrl };
-}
-
-/** True when the value is a `data:` URL of an image type in `types`, with a well-formed base64 body when it says `;base64` */
-function isImageDataUrl(value: string, types: readonly string[]): boolean {
-    const head = DATA_URL.exec(value);
-    if (head === null) return false;
-    const type = (head[1] as string).toLowerCase();
-    if (!type.startsWith('image/') || !types.includes(type)) return false;
-    return head[3] === undefined || BASE64.test(value.slice(head[0].length));
+    return { types };
 }
 
 /**
- * True when the value is a file reference of a listed type. A string is a `data:` URL of a listed image type with
- * `dataUrl`; without it a `data:` URL is refused and any other string is not a file, so it is left to the property's
- * other validators (a colour or a file: `color` checks the string, `fileRef` the reference)
+ * True when an object value is a stream record (docs/design/statenet-media.md) whose `type` is one of `types` when they
+ * are given. A value that is not an object is left to the property's other validators (a colour: `color` checks the
+ * string, `stream` the record)
  */
-function isFileRef(value: JsonValue, options: FileRefOptions): boolean {
-    if (typeof value === 'string') return options.dataUrl === true ? isImageDataUrl(value, options.types) : !/^\s*data:/i.test(value);
+function isStreamValue(value: JsonValue, options: StreamOptions): boolean {
     if (!isObject(value)) return true;
-    if (Object.keys(value).some((key) => !FILE_REF_KEYS.includes(key))) return false;
-    const { id, name, size, type } = value;
-    return (
-        typeof id === 'string' &&
-        UUID.test(id) &&
-        typeof name === 'string' &&
-        typeof size === 'number' &&
-        Number.isInteger(size) &&
-        size >= 0 &&
-        typeof type === 'string' &&
-        options.types.includes(type)
-    );
+    return isStreamRecord(value) && (options.types === undefined || options.types.includes(value.type));
 }
 
 function isObjectFieldType(value: JsonValue | undefined): value is ObjectFieldType {
@@ -346,10 +313,10 @@ export const VALIDATORS: { [K in ValidatorName]: ValidatorRule<K> } = {
         applies: (type) => type === 'object',
         check: (value, options) => hasFields(value, options)
     },
-    fileRef: {
-        parse: parseFileRef,
-        applies: (type) => type === 'string' || type === 'object',
-        check: (value, options) => isFileRef(value, options)
+    stream: {
+        parse: parseStream,
+        applies: (type) => type === 'object',
+        check: (value, options) => isStreamValue(value, options)
     },
     polyMesh: {
         parse: parseTrue,

@@ -28,7 +28,7 @@ export type {
     CommandNeed,
     PayloadKind,
     FieldValidators,
-    FileRefOptions,
+    StreamOptions,
     ObjectField,
     ObjectFieldType,
     PropertyShape,

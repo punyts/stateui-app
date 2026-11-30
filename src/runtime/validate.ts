@@ -1,13 +1,11 @@
 import { isIconsMap } from './icons.js';
-import { isFilesSource, isGrant } from './fileUrl.js';
+import { isGrant, isStreamPath, isStreamsSource } from './streamUrl.js';
 import {
     CHUNK_HASH_PATTERN,
     CHUNK_NAMES,
     MAX_CHANGE_ID_LENGTH,
     MAX_ERROR_TEXT,
     MAX_ERRORS,
-    MAX_FILE_BYTES,
-    MAX_FILE_ID_LENGTH,
     MAX_FILE_NAME_LENGTH,
     MAX_FILE_TYPE_LENGTH,
     MAX_INSPECT_CHILDREN,
@@ -15,10 +13,12 @@ import {
     MAX_NAME_LENGTH,
     MAX_NONCE_LENGTH,
     MAX_PATH_LENGTH,
+    MAX_STREAM_BYTES,
     MAX_WRITES,
     MESSAGE_BYTE_LIMITS
 } from './limits.js';
-import { CHANGE_OPS, FILE_ERROR_CODES, MAX_FLOATING, MESSAGE_TYPES, PROTOCOL_VERSION } from './messages.js';
+import { CHANGE_OPS, MAX_FLOATING, MESSAGE_TYPES, PROTOCOL_VERSION, STREAM_ERROR_CODES } from './messages.js';
+import { isImportedTextRecord, isStreamRecord } from '../core/streams/index.js';
 import { isAppEvent } from '../core/types.js';
 import { isLanguageCode } from '../core/locale/languageCode.js';
 import { MAX_REQUEST_ID, MAX_REQUEST_NOTE } from '../core/on/types.js';
@@ -159,43 +159,44 @@ function isArrayBuffer(value: unknown): value is ArrayBuffer {
     return Object.prototype.toString.call(value) === '[object ArrayBuffer]';
 }
 
-function isFileReference(value: unknown): boolean {
-    return (
-        isRecord(value) &&
-        Object.keys(value).every((key) => ['id', 'name', 'size', 'type'].includes(key)) &&
-        isText(value['id'], MAX_FILE_ID_LENGTH) &&
-        isText(value['name'], MAX_FILE_NAME_LENGTH) &&
-        isInteger(value['size']) &&
-        (value['size'] as number) <= MAX_FILE_BYTES &&
-        typeof value['type'] === 'string' &&
-        value['type'].length <= MAX_FILE_TYPE_LENGTH
-    );
+/** A stream record of at most `MAX_STREAM_BYTES` */
+function isStoredRecord(value: unknown): boolean {
+    return isStreamRecord(value) && value.size <= MAX_STREAM_BYTES;
 }
 
-function isFileResult(m: Record<string, unknown>): boolean {
-    if (!isPositiveInteger(m['requestId'])) return false;
-    if (m['ok'] === true) return hasOnlyKeys(m, ['requestId', 'ok', 'file']) && isFileReference(m['file']);
+/** The failure form of `uploaded`, `streamData` and `fileExported`: a code of `STREAM_ERROR_CODES` and a message */
+function isStreamFailure(m: Record<string, unknown>): boolean {
     return (
+        isPositiveInteger(m['requestId']) &&
         m['ok'] === false &&
         hasOnlyKeys(m, ['requestId', 'ok', 'code', 'message']) &&
         typeof m['code'] === 'string' &&
-        (FILE_ERROR_CODES as readonly string[]).includes(m['code']) &&
+        (STREAM_ERROR_CODES as readonly string[]).includes(m['code']) &&
         isText(m['message'], MAX_ERROR_TEXT)
     );
 }
 
-/** A `fileData`: the reference and a buffer of exactly its size, or a failure like `fileResult`'s */
-function isFileData(m: Record<string, unknown>): boolean {
-    if (!isPositiveInteger(m['requestId'])) return false;
-    if (m['ok'] === true) {
-        return (
-            hasOnlyKeys(m, ['requestId', 'ok', 'file', 'data']) &&
-            isFileReference(m['file']) &&
-            isArrayBuffer(m['data']) &&
-            m['data'].byteLength === (m['file'] as { size: number }).size
-        );
-    }
-    return isFileResult(m);
+/** An `uploaded`: the record's path and the record (a stream record, or an imported text record), or a failure */
+function isUploaded(m: Record<string, unknown>): boolean {
+    if (m['ok'] !== true) return isStreamFailure(m);
+    return (
+        hasOnlyKeys(m, ['requestId', 'ok', 'path', 'record']) &&
+        isPositiveInteger(m['requestId']) &&
+        isStreamPath(m['path']) &&
+        (isStoredRecord(m['record']) || (isImportedTextRecord(m['record']) && isJson(m['record'])))
+    );
+}
+
+/** A `streamData`: the stream record and a buffer of exactly its size, or a failure */
+function isStreamData(m: Record<string, unknown>): boolean {
+    if (m['ok'] !== true) return isStreamFailure(m);
+    return (
+        hasOnlyKeys(m, ['requestId', 'ok', 'record', 'data']) &&
+        isPositiveInteger(m['requestId']) &&
+        isStoredRecord(m['record']) &&
+        isArrayBuffer(m['data']) &&
+        m['data'].byteLength === (m['record'] as { size: number }).size
+    );
 }
 
 function isFiniteNumber(value: unknown): value is number {
@@ -266,7 +267,7 @@ function isOpen(value: unknown): boolean {
 /** The structural check of the fields of each type; the envelope is already known to be sound */
 const FIELD_CHECKS: Record<MessageType, (message: Record<string, unknown>) => boolean> = {
     load: (m) =>
-        hasOnlyKeys(m, ['document', 'state', 'instance', 'icons', 'mode', 'chunks', 'keys', 'active', 'locale', 'open', 'files']) &&
+        hasOnlyKeys(m, ['document', 'state', 'instance', 'icons', 'mode', 'chunks', 'keys', 'active', 'locale', 'open', 'streams']) &&
         (m['mode'] === undefined || MODES.includes(m['mode'] as string)) &&
         isJsonObject(m['document']) &&
         isRecord(m['document']['app']) &&
@@ -278,7 +279,7 @@ const FIELD_CHECKS: Record<MessageType, (message: Record<string, unknown>) => bo
         (m['active'] === undefined || isActive(m['active'])) &&
         (m['locale'] === undefined || isLanguageCode(m['locale'])) &&
         (m['open'] === undefined || isOpen(m['open'])) &&
-        (m['files'] === undefined || isFilesSource(m['files'])),
+        (m['streams'] === undefined || isStreamsSource(m['streams'])),
     write: (m) =>
         hasOnlyKeys(m, ['writes', 'icons']) &&
         Array.isArray(m['writes']) &&
@@ -337,27 +338,26 @@ const FIELD_CHECKS: Record<MessageType, (message: Record<string, unknown>) => bo
         Array.isArray(m['nodes']) &&
         m['nodes'].length <= MAX_INSPECT_NODES &&
         m['nodes'].every(isInspectedNode),
-    file: (m) =>
-        hasOnlyKeys(m, ['requestId', 'name', 'size', 'mediaType', 'data']) &&
+    upload: (m) =>
+        hasOnlyKeys(m, ['requestId', 'path', 'name', 'size', 'mediaType', 'data']) &&
         isPositiveInteger(m['requestId']) &&
+        isStreamPath(m['path']) &&
         isText(m['name'], MAX_FILE_NAME_LENGTH) &&
         typeof m['mediaType'] === 'string' &&
         m['mediaType'].length <= MAX_FILE_TYPE_LENGTH &&
         isInteger(m['size']) &&
         isArrayBuffer(m['data']) &&
         m['data'].byteLength === m['size'],
-    fileCancel: (m) => hasOnlyKeys(m, ['requestId']) && isPositiveInteger(m['requestId']),
-    fileProgress: (m) =>
+    uploadCancel: (m) => hasOnlyKeys(m, ['requestId']) && isPositiveInteger(m['requestId']),
+    uploadProgress: (m) =>
         hasOnlyKeys(m, ['requestId', 'loaded', 'total']) &&
         isPositiveInteger(m['requestId']) &&
         isInteger(m['loaded']) &&
         isInteger(m['total']) &&
         (m['loaded'] as number) <= (m['total'] as number),
-    fileResult: isFileResult,
-    fileRead: (m) => hasOnlyKeys(m, ['requestId', 'id']) && isPositiveInteger(m['requestId']) && isText(m['id'], MAX_FILE_ID_LENGTH),
-    fileData: isFileData,
-    fileRelease: (m) => hasOnlyKeys(m, ['requestId', 'id']) && isPositiveInteger(m['requestId']) && isText(m['id'], MAX_FILE_ID_LENGTH),
-    fileReleased: (m) => (m['ok'] === true ? hasOnlyKeys(m, ['requestId', 'ok']) && isPositiveInteger(m['requestId']) : isFileResult(m)),
+    uploaded: isUploaded,
+    streamRead: (m) => hasOnlyKeys(m, ['requestId', 'path']) && isPositiveInteger(m['requestId']) && isStreamPath(m['path']),
+    streamData: isStreamData,
     fileExport: (m) =>
         hasOnlyKeys(m, ['requestId', 'source', 'name', 'request']) &&
         isPositiveInteger(m['requestId']) &&
@@ -366,7 +366,7 @@ const FIELD_CHECKS: Record<MessageType, (message: Record<string, unknown>) => bo
         typeof m['name'] === 'string' &&
         EXPORT_NAME_PATTERN.test(m['name']) &&
         readExportRequest(m['request']) !== undefined,
-    fileExported: (m) => (m['ok'] === true ? hasOnlyKeys(m, ['requestId', 'ok', 'rows']) && isPositiveInteger(m['requestId']) && isInteger(m['rows']) : isFileResult(m))
+    fileExported: (m) => (m['ok'] === true ? hasOnlyKeys(m, ['requestId', 'ok', 'rows']) && isPositiveInteger(m['requestId']) && isInteger(m['rows']) : isStreamFailure(m))
 };
 
 function isMessageType(value: unknown): value is MessageType {
@@ -395,7 +395,7 @@ export function validateMessage(value: unknown): ValidationResult {
     const size = byteLength(value);
     if (size === undefined) return { ok: false, reason: 'invalid' };
     if (size > MESSAGE_BYTE_LIMITS[value['type']]) return { ok: false, reason: 'oversized' };
-    if ((value['type'] === 'file' || value['type'] === 'fileData') && isArrayBuffer(value['data']) && value['data'].byteLength > MAX_FILE_BYTES) {
+    if ((value['type'] === 'upload' || value['type'] === 'streamData') && isArrayBuffer(value['data']) && value['data'].byteLength > MAX_STREAM_BYTES) {
         return { ok: false, reason: 'oversized' };
     }
     if (value['v'] !== PROTOCOL_VERSION || !isText(value['nonce'], MAX_NONCE_LENGTH)) return { ok: false, reason: 'invalid' };

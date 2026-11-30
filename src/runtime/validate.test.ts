@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_FILE_BYTES, MAX_WRITES, MESSAGE_BYTE_LIMITS, MESSAGE_TYPES, PROTOCOL_VERSION, isIconsMap, isWritablePath, validateMessage } from './protocol.js';
+import { MAX_STREAM_BYTES, MAX_WRITES, MESSAGE_BYTE_LIMITS, MESSAGE_TYPES, PROTOCOL_VERSION, isIconsMap, isWritablePath, validateMessage } from './protocol.js';
 
 const base = (type: string, fields: Record<string, unknown> = {}) => ({ v: PROTOCOL_VERSION, nonce: 'n', type, ...fields });
+const SOURCE = `sha256:${'a'.repeat(64)}`;
+const record = (size: number, type = 'image/png') => ({ type, size, source: SOURCE, name: 'a.png' });
 
 describe('a write by a node\u2019s id', () => {
     const write = (path: string, more: Record<string, unknown> = {}) => validateMessage({ v: PROTOCOL_VERSION, nonce: 'n', type: 'write', writes: [{ path, value: 1, ...more }] });
@@ -20,7 +22,7 @@ describe('a write by a node\u2019s id', () => {
 describe('runtime message validator', () => {
     it('should list the whole closed set', () => {
         expect([...MESSAGE_TYPES].sort()).toEqual(
-            ['change', 'command', 'decide', 'error', 'event', 'file', 'fileCancel', 'fileData', 'fileExport', 'fileExported', 'fileProgress', 'fileRead', 'fileRelease', 'fileReleased', 'fileResult', 'grant', 'history', 'inspect', 'inspected', 'key', 'load', 'locale', 'ping', 'pong', 'raised', 'ready', 'theme', 'watch', 'watched', 'write']
+            ['change', 'command', 'decide', 'error', 'event', 'fileExport', 'fileExported', 'grant', 'history', 'inspect', 'inspected', 'key', 'load', 'locale', 'ping', 'pong', 'raised', 'ready', 'streamData', 'streamRead', 'theme', 'upload', 'uploadCancel', 'uploadProgress', 'uploaded', 'watch', 'watched', 'write']
         );
     });
 
@@ -55,17 +57,17 @@ describe('runtime message validator', () => {
         base('error', { errors: [{ code: 'SUI-RUN-WRITE', message: 'm', severity: 'error', statePath: '$.data.a' }] }),
         base('ping', { id: 1 }),
         base('pong', { id: 1 }),
-        base('file', { requestId: 1, name: 'a.txt', size: 3, mediaType: 'text/plain', data: new ArrayBuffer(3) }),
-        base('fileCancel', { requestId: 1 }),
-        base('fileProgress', { requestId: 1, loaded: 1, total: 3 }),
-        base('fileResult', { requestId: 1, ok: true, file: { id: 'f', name: 'a.txt', size: 3, type: 'text/plain' } }),
-        base('fileResult', { requestId: 1, ok: false, code: 'quota', message: 'Full' }),
-        base('fileRead', { requestId: 1, id: '0b6e8c1a-3f1e-4a52-9a43-2f4f1c8f2d10' }),
-        base('fileData', { requestId: 1, ok: true, file: { id: 'f', name: 'a.png', size: 3, type: 'image/png' }, data: new ArrayBuffer(3) }),
-        base('fileData', { requestId: 1, ok: false, code: 'not_found', message: 'Gone' }),
-        base('fileRelease', { requestId: 1, id: '0b6e8c1a-3f1e-4a52-9a43-2f4f1c8f2d10' }),
-        base('fileReleased', { requestId: 1, ok: true }),
-        base('fileReleased', { requestId: 1, ok: false, code: 'offline', message: 'Gone' }),
+        base('upload', { requestId: 1, path: '$.data.docs.records.r1.photo', name: 'a.txt', size: 3, mediaType: 'text/plain', data: new ArrayBuffer(3) }),
+        base('upload', { requestId: 1, path: '$.data.x.list', name: 'a.png', size: 3, mediaType: '', data: new ArrayBuffer(3) }),
+        base('uploadCancel', { requestId: 1 }),
+        base('uploadProgress', { requestId: 1, loaded: 1, total: 3 }),
+        base('uploaded', { requestId: 1, ok: true, path: '$.data.x.list.3', record: record(3) }),
+        base('uploaded', { requestId: 1, ok: true, path: '$.data.x.notes', record: { type: 'text/markdown', size: 3, name: 'a.md', content: { p1: { _text: 'Hi' } } } }),
+        base('uploaded', { requestId: 1, ok: false, code: 'quota', message: 'Full' }),
+        base('uploaded', { requestId: 1, ok: false, code: 'refused', message: 'Refused' }),
+        base('streamRead', { requestId: 1, path: '$.screens.home.children.player.file' }),
+        base('streamData', { requestId: 1, ok: true, record: record(3), data: new ArrayBuffer(3) }),
+        base('streamData', { requestId: 1, ok: false, code: 'not_found', message: 'Gone' }),
         base('fileExport', { requestId: 1, source: '$.data.products', name: 'Products.csv', request: { columns: [{ key: 'name', field: 'name', title: 'Name' }] } }),
         base('fileExported', { requestId: 1, ok: true, rows: 0 }),
         base('fileExported', { requestId: 1, ok: false, code: 'too_large', message: 'Too many rows' })
@@ -107,28 +109,33 @@ describe('runtime message validator', () => {
         ['bad locale', base('locale', { locale: 'not a locale' })],
         ['empty error list', base('error', { errors: [] })],
         ['raised id with spaces', base('raised', { id: 'a b', event: 'press' })],
-        ['file with a size that differs from the buffer', base('file', { requestId: 1, name: 'a', size: 4, mediaType: 'text/plain', data: new ArrayBuffer(3) })],
-        ['file whose data is a typed array', base('file', { requestId: 1, name: 'a', size: 3, mediaType: 'text/plain', data: new Uint8Array(3) })],
-        ['file without a media type', base('file', { requestId: 1, name: 'a', size: 3, data: new ArrayBuffer(3) })],
-        ['fileResult with an unknown code', base('fileResult', { requestId: 1, ok: false, code: 'nope', message: 'm' })],
-        ['fileProgress with loaded above total', base('fileProgress', { requestId: 1, loaded: 4, total: 3 })],
-        ['fileRead without an id', base('fileRead', { requestId: 1 })],
-        ['fileRead with an empty id', base('fileRead', { requestId: 1, id: '' })],
-        ['fileRead with a long id', base('fileRead', { requestId: 1, id: 'x'.repeat(129) })],
-        ['fileRead with requestId 0', base('fileRead', { requestId: 0, id: 'f' })],
-        ['fileData whose buffer differs from the size', base('fileData', { requestId: 1, ok: true, file: { id: 'f', name: 'a', size: 4, type: 'image/png' }, data: new ArrayBuffer(3) })],
-        ['fileData whose data is a typed array', base('fileData', { requestId: 1, ok: true, file: { id: 'f', name: 'a', size: 3, type: 'image/png' }, data: new Uint8Array(3) })],
-        ['fileData without data', base('fileData', { requestId: 1, ok: true, file: { id: 'f', name: 'a', size: 3, type: 'image/png' } })],
-        ['fileData with an extra field', base('fileData', { requestId: 1, ok: true, file: { id: 'f', name: 'a', size: 3, type: 'image/png' }, data: new ArrayBuffer(3), more: 1 })],
-        ['fileData with an unknown code', base('fileData', { requestId: 1, ok: false, code: 'nope', message: 'm' })],
-        ['failed fileData with data', base('fileData', { requestId: 1, ok: false, code: 'internal', message: 'm', data: new ArrayBuffer(1) })],
-        ['fileRelease without an id', base('fileRelease', { requestId: 1 })],
-        ['fileRelease with an empty id', base('fileRelease', { requestId: 1, id: '' })],
-        ['fileRelease with a long id', base('fileRelease', { requestId: 1, id: 'x'.repeat(129) })],
-        ['fileRelease with requestId 0', base('fileRelease', { requestId: 0, id: 'f' })],
-        ['fileRelease with an extra field', base('fileRelease', { requestId: 1, id: 'f', more: 1 })],
-        ['fileReleased with a file reference', base('fileReleased', { requestId: 1, ok: true, file: { id: 'f', name: 'a', size: 3, type: 'image/png' } })],
-        ['fileReleased without ok', base('fileReleased', { requestId: 1 })],
+        ['upload with a size that differs from the buffer', base('upload', { requestId: 1, path: '$.data.a', name: 'a', size: 4, mediaType: 'text/plain', data: new ArrayBuffer(3) })],
+        ['upload whose data is a typed array', base('upload', { requestId: 1, path: '$.data.a', name: 'a', size: 3, mediaType: 'text/plain', data: new Uint8Array(3) })],
+        ['upload without a media type', base('upload', { requestId: 1, path: '$.data.a', name: 'a', size: 3, data: new ArrayBuffer(3) })],
+        ['upload without a path', base('upload', { requestId: 1, name: 'a', size: 3, mediaType: 'text/plain', data: new ArrayBuffer(3) })],
+        ['upload to $.runtime', base('upload', { requestId: 1, path: '$.runtime.x', name: 'a', size: 3, mediaType: 'text/plain', data: new ArrayBuffer(3) })],
+        ['upload to $.server', base('upload', { requestId: 1, path: '$.server.x', name: 'a', size: 3, mediaType: 'text/plain', data: new ArrayBuffer(3) })],
+        ['upload to $', base('upload', { requestId: 1, path: '$', name: 'a', size: 3, mediaType: 'text/plain', data: new ArrayBuffer(3) })],
+        ['upload to a path with a bad step', base('upload', { requestId: 1, path: '$.data.a b', name: 'a', size: 3, mediaType: 'text/plain', data: new ArrayBuffer(3) })],
+        ['uploaded with an unknown code', base('uploaded', { requestId: 1, ok: false, code: 'nope', message: 'm' })],
+        ['uploaded with a file reference', base('uploaded', { requestId: 1, ok: true, path: '$.data.a', record: { id: 'f', name: 'a', size: 3, type: 'image/png' } })],
+        ['uploaded without a path', base('uploaded', { requestId: 1, ok: true, record: record(3) })],
+        ['uploaded with a source that is not a hash', base('uploaded', { requestId: 1, ok: true, path: '$.data.a', record: { ...record(3), source: 'sha256:xyz' } })],
+        ['uploaded with an imported record of a binary type', base('uploaded', { requestId: 1, ok: true, path: '$.data.a', record: { type: 'image/png', size: 3, content: 'x' } })],
+        ['uploaded with a record over the stream limit', base('uploaded', { requestId: 1, ok: true, path: '$.data.a', record: record(MAX_STREAM_BYTES + 1) })],
+        ['uploadProgress with loaded above total', base('uploadProgress', { requestId: 1, loaded: 4, total: 3 })],
+        ['streamRead without a path', base('streamRead', { requestId: 1 })],
+        ['streamRead with an id', base('streamRead', { requestId: 1, id: 'f' })],
+        ['streamRead of $.runtime', base('streamRead', { requestId: 1, path: '$.runtime.icons' })],
+        ['streamRead of a prototype step', base('streamRead', { requestId: 1, path: '$.data.__proto__' })],
+        ['streamRead with requestId 0', base('streamRead', { requestId: 0, path: '$.data.a' })],
+        ['streamData whose buffer differs from the size', base('streamData', { requestId: 1, ok: true, record: record(4), data: new ArrayBuffer(3) })],
+        ['streamData whose data is a typed array', base('streamData', { requestId: 1, ok: true, record: record(3), data: new Uint8Array(3) })],
+        ['streamData without data', base('streamData', { requestId: 1, ok: true, record: record(3) })],
+        ['streamData with an imported text record', base('streamData', { requestId: 1, ok: true, record: { type: 'text/plain', size: 0, content: '' }, data: new ArrayBuffer(0) })],
+        ['streamData with an extra field', base('streamData', { requestId: 1, ok: true, record: record(3), data: new ArrayBuffer(3), more: 1 })],
+        ['streamData with an unknown code', base('streamData', { requestId: 1, ok: false, code: 'nope', message: 'm' })],
+        ['failed streamData with data', base('streamData', { requestId: 1, ok: false, code: 'internal', message: 'm', data: new ArrayBuffer(1) })],
         ['decide with an unknown action', base('decide', { action: 'apply', id: 'r-1' })],
         ['decide without an id', base('decide', { action: 'approve' })],
         ['decide with a long id', base('decide', { action: 'approve', id: 'x'.repeat(65) })],
@@ -141,9 +148,8 @@ describe('runtime message validator', () => {
         ['fileExport with a name that is not a csv', base('fileExport', { requestId: 1, source: '$.data.a', name: 'a.exe', request: { columns: [{ key: 'n', field: 'n', title: 'N' }] } })],
         ['fileExport with rows', base('fileExport', { requestId: 1, source: '$.data.a', name: 'a.csv', request: { columns: [{ key: 'n', field: 'n', title: 'N' }], rows: [] } })],
         ['fileExported without rows', base('fileExported', { requestId: 1, ok: true })],
-        ['fileReleased without a requestId', base('fileReleased', { ok: true })],
-        ['fileReleased with an unknown code', base('fileReleased', { requestId: 1, ok: false, code: 'nope', message: 'm' })],
-        ['failed fileReleased without a message', base('fileReleased', { requestId: 1, ok: false, code: 'internal' })]
+        ['uploaded without a requestId', base('uploaded', { ok: true, path: '$.data.a', record: record(3) })],
+        ['failed uploaded without a message', base('uploaded', { requestId: 1, ok: false, code: 'internal' })]
     ])('should reject %s as invalid', (_name, value) => {
         expect(validateMessage(value)).toEqual({ ok: false, reason: 'invalid' });
     });
@@ -153,26 +159,26 @@ describe('runtime message validator', () => {
         expect(validateMessage(base('raised', { id: 'a', event: 'press', value: 'x'.repeat(70 * 1024) }))).toEqual({ ok: false, reason: 'oversized' });
     });
 
-    it('should report a file buffer over MAX_FILE_BYTES as oversized and a long fileResult message as oversized', () => {
-        const data = new ArrayBuffer(MAX_FILE_BYTES + 1);
-        expect(validateMessage(base('file', { requestId: 1, name: 'a', size: data.byteLength, mediaType: 'text/plain', data }))).toEqual({ ok: false, reason: 'oversized' });
-        expect(validateMessage(base('fileResult', { requestId: 1, ok: false, code: 'internal', message: 'x'.repeat(3000) })).ok).toBe(false);
+    it('should report an upload buffer over MAX_STREAM_BYTES as oversized and a long uploaded message as not valid', () => {
+        // Arrange
+        const data = new ArrayBuffer(MAX_STREAM_BYTES + 1);
+
+        // Act and Assert
+        expect(MAX_STREAM_BYTES).toBe(100 * 1024 * 1024);
+        expect(validateMessage(base('upload', { requestId: 1, path: '$.data.a', name: 'a', size: data.byteLength, mediaType: 'text/plain', data }))).toEqual({ ok: false, reason: 'oversized' });
+        expect(validateMessage(base('uploaded', { requestId: 1, ok: false, code: 'internal', message: 'x'.repeat(3000) })).ok).toBe(false);
     });
 
-    it('should report a fileData buffer over MAX_FILE_BYTES and a fileRead over the JSON limit as oversized', () => {
-        const data = new ArrayBuffer(MAX_FILE_BYTES + 1);
-        const file = { id: 'f', name: 'a.png', size: data.byteLength, type: 'image/png' };
-        expect(validateMessage(base('fileData', { requestId: 1, ok: true, file, data }))).toEqual({ ok: false, reason: 'oversized' });
-        expect(validateMessage(base('fileRead', { requestId: 1, id: 'x'.repeat(3000) }))).toEqual({ ok: false, reason: 'oversized' });
-        expect(MESSAGE_BYTE_LIMITS.fileRead).toBe(2 * 1024);
-        expect(MESSAGE_BYTE_LIMITS.fileData).toBe(2 * 1024);
-    });
+    it('should report a streamData buffer over MAX_STREAM_BYTES and a streamRead over the JSON limit as oversized', () => {
+        // Arrange
+        const data = new ArrayBuffer(MAX_STREAM_BYTES + 1);
 
-    it('should report a fileRelease and a fileReleased over the JSON limit as oversized, with the small file limit', () => {
-        expect(validateMessage(base('fileRelease', { requestId: 1, id: 'x'.repeat(3000) }))).toEqual({ ok: false, reason: 'oversized' });
-        expect(validateMessage(base('fileReleased', { requestId: 1, ok: false, code: 'internal', message: 'x'.repeat(3000) }))).toEqual({ ok: false, reason: 'oversized' });
-        expect(MESSAGE_BYTE_LIMITS.fileRelease).toBe(2 * 1024);
-        expect(MESSAGE_BYTE_LIMITS.fileReleased).toBe(2 * 1024);
+        // Act and Assert
+        expect(validateMessage(base('streamData', { requestId: 1, ok: true, record: record(data.byteLength), data }))).toEqual({ ok: false, reason: 'oversized' });
+        expect(validateMessage(base('streamRead', { requestId: 1, path: '$.data.' + 'x'.repeat(5000) }))).toEqual({ ok: false, reason: 'oversized' });
+        expect(MESSAGE_BYTE_LIMITS.streamRead).toBe(4 * 1024);
+        expect(MESSAGE_BYTE_LIMITS.streamData).toBe(4 * 1024);
+        expect(MESSAGE_BYTE_LIMITS.uploaded).toBe(MESSAGE_BYTE_LIMITS.write);
     });
 
     it('should treat a value that cannot be serialised as oversized or invalid, never throw', () => {
@@ -213,18 +219,19 @@ describe('runtime message validator', () => {
         expect(validateMessage(base('key', { key: 'mod+e', extra: 1 })).ok).toBe(false);
     });
 
-    it('should take the files of a load and a grant only of their shapes', () => {
+    it('should take the streams of a load and a grant only of their shapes', () => {
         // Arrange
         const document = { app: { component: 'panel' } };
-        const url = 'https://magnetic.example/paths/7/apps/0b6e8c1a-3f1e-4a52-9a43-2f4f1c8f2d10/files';
+        const url = 'https://magnetic.example/paths/1000000001/instance/0b6e8c1a-3f1e-4a52-9a43-2f4f1c8f2d10';
         const grant = 'N3guMGI2ZS4xNzAw.q1w2e3r4t5y6u7i8o9p0-_';
 
         // Act and Assert
-        expect(validateMessage(base('load', { document, files: { url, grant } })).ok).toBe(true);
-        expect(validateMessage(base('load', { document, files: { url: 'http://localhost:3000/paths/7/apps/a/files' } })).ok).toBe(true);
+        expect(validateMessage(base('load', { document, streams: { url, grant } })).ok).toBe(true);
+        expect(validateMessage(base('load', { document, streams: { url: 'http://localhost:3000/paths/7/instance/a' } })).ok).toBe(true);
+        expect(validateMessage(base('load', { document, files: { url } })).ok).toBe(false);
         expect(validateMessage(base('grant', { grant })).ok).toBe(true);
-        for (const files of [
-            { url: '/paths/7/apps/a/files' },
+        for (const streams of [
+            { url: '/paths/7/instance/a' },
             { url: 'javascript:alert(1)' },
             { url: 'https://user:pw@magnetic.example/files' },
             { url: url + '?g=x' },
@@ -235,7 +242,7 @@ describe('runtime message validator', () => {
             { url, extra: 1 },
             'https://magnetic.example/files'
         ]) {
-            expect(validateMessage(base('load', { document, files })).ok, JSON.stringify(files)).toBe(false);
+            expect(validateMessage(base('load', { document, streams })).ok, JSON.stringify(streams)).toBe(false);
         }
         expect(validateMessage(base('grant', { grant: 'a.' + 'b'.repeat(4000) })).ok).toBe(true);
         expect(validateMessage(base('grant', { grant: 'x' })).ok).toBe(false);

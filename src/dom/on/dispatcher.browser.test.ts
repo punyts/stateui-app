@@ -429,131 +429,139 @@ describe('on dispatch in Chromium', () => {
     });
 });
 
-describe('ui-file-transfer in Chromium', () => {
-    const reference = { id: 'f1', name: 'a.txt', size: 1, type: 'text/plain' };
+describe('ui-stream-upload in Chromium', () => {
+    const result = { path: '$.data.photos.0', record: { type: 'text/plain', size: 1, source: `sha256:${'a'.repeat(64)}` } };
 
     afterEach(() => {
         for (const host of Array.from(document.body.children)) unmount(host);
         document.body.replaceChildren();
     });
 
-    function request(onProgress?: () => void, signal?: AbortSignal) {
+    function request(path: unknown, onProgress?: () => void, signal?: AbortSignal) {
         const respond = vi.fn<(result: Promise<unknown>) => void>();
         const file = new File(['a'], 'a.txt', { type: 'text/plain' });
-        const detail = { file, respond, ...(onProgress ? { onProgress } : {}), ...(signal ? { signal } : {}) };
+        const detail = { path, file, respond, ...(onProgress ? { onProgress } : {}), ...(signal ? { signal } : {}) };
         return { respond, file, detail };
     }
 
-    it('should hand the file, the progress callback and the signal to hooks.transferFile and respond with its promise', async () => {
+    it('should hand the path, the file, the progress callback and the signal to hooks.upload and respond with its promise', async () => {
         // Arrange
-        const { host, hooks, element, store } = mountApp(panel({ b: { component: 'button' } }));
-        const transferFile = vi.fn(() => Promise.resolve(reference));
-        const dispatcher = createDispatcher({ host, store, library, hooks: { ...hooks, transferFile } });
+        const { host, element, store, dispatcher } = mountApp(panel({ b: { component: 'button' } }));
+        const upload = vi.fn(() => Promise.resolve(result));
+        const second = createDispatcher({ host, store, library, hooks: { upload } });
         const onProgress = vi.fn();
         const controller = new AbortController();
-        const { respond, file, detail } = request(onProgress, controller.signal);
+        const { respond, file, detail } = request('$.data.photos', onProgress, controller.signal);
 
         // Act
-        raise(element('$.app.children.b'), 'ui-file-transfer', detail);
+        raise(element('$.app.children.b'), 'ui-stream-upload', detail);
 
         // Assert
-        expect(transferFile).toHaveBeenCalledWith(file, { onProgress, signal: controller.signal });
+        expect(upload).toHaveBeenCalledWith('$.data.photos', file, { onProgress, signal: controller.signal });
         expect(respond).toHaveBeenCalledTimes(1);
-        await expect(respond.mock.calls[0]?.[0]).resolves.toEqual(reference);
+        await expect(respond.mock.calls[0]?.[0]).resolves.toEqual(result);
+        second.dispose();
         dispatcher.dispose();
     });
 
-    it('should leave the request unanswered when the host gives no transferFile hook', () => {
+    it('should leave the request unanswered when the host gives no upload hook', () => {
         // Arrange
         const { element } = mountApp(panel({ b: { component: 'button' } }));
-        const { respond, detail } = request();
+        const { respond, detail } = request('$.data.photos');
 
         // Act
-        raise(element('$.app.children.b'), 'ui-file-transfer', detail);
+        raise(element('$.app.children.b'), 'ui-stream-upload', detail);
 
         // Assert
         expect(respond).not.toHaveBeenCalled();
     });
 
-    it('should ignore a detail that is not a file request and stop listening after dispose', () => {
+    it('should ignore a detail without a path or a file and stop listening after dispose', () => {
         // Arrange
         const { host, element, dispatcher, store } = mountApp(panel({ b: { component: 'button' } }));
-        const transferFile = vi.fn(() => Promise.resolve(reference));
-        const second = createDispatcher({ host, store, library, hooks: { transferFile } });
-        const { respond, detail } = request();
+        const upload = vi.fn(() => Promise.resolve(result));
+        const second = createDispatcher({ host, store, library, hooks: { upload } });
+        const { respond, detail } = request('$.data.photos');
 
         // Act
-        raise(element('$.app.children.b'), 'ui-file-transfer', { file: 'no', respond });
+        raise(element('$.app.children.b'), 'ui-stream-upload', { path: '$.data.photos', file: 'no', respond });
+        raise(element('$.app.children.b'), 'ui-stream-upload', request('').detail);
         second.dispose();
-        raise(element('$.app.children.b'), 'ui-file-transfer', detail);
+        raise(element('$.app.children.b'), 'ui-stream-upload', detail);
 
         // Assert
-        expect(transferFile).not.toHaveBeenCalled();
+        expect(upload).not.toHaveBeenCalled();
         expect(respond).not.toHaveBeenCalled();
         dispatcher.dispose();
     });
 });
 
-describe('ui-file-read in Chromium', () => {
-    const read = { file: { id: 'f1', name: 'a.png', size: 1, type: 'image/png' }, data: new ArrayBuffer(1) };
+describe('ui-stream-read and ui-stream-url in Chromium', () => {
+    const read = { record: { type: 'image/png', size: 1, source: `sha256:${'a'.repeat(64)}` }, data: new ArrayBuffer(1) };
 
     afterEach(() => {
         for (const host of Array.from(document.body.children)) unmount(host);
         document.body.replaceChildren();
     });
 
-    function request(id: unknown, signal?: AbortSignal) {
-        const respond = vi.fn<(result: Promise<unknown>) => void>();
-        const detail = { id, respond, ...(signal ? { signal } : {}) };
+    function request(path: unknown, signal?: AbortSignal) {
+        const respond = vi.fn<(result: unknown) => void>();
+        const detail = { path, respond, ...(signal ? { signal } : {}) };
         return { respond, detail };
     }
 
-    it('should hand the id and the signal to hooks.readFile and respond with its promise', async () => {
+    it('should hand the path and the signal to hooks.readStream and respond with its promise', async () => {
         // Arrange
-        const { host, hooks, element, store } = mountApp(panel({ b: { component: 'button' } }));
-        const readFile = vi.fn(() => Promise.resolve(read));
-        const dispatcher = createDispatcher({ host, store, library, hooks: { ...hooks, readFile } });
+        const { host, element, store, dispatcher } = mountApp(panel({ b: { component: 'button' } }));
+        const readStream = vi.fn(() => Promise.resolve(read));
+        const second = createDispatcher({ host, store, library, hooks: { readStream } });
         const controller = new AbortController();
-        const { respond, detail } = request('f1', controller.signal);
+        const { respond, detail } = request('$.data.photo', controller.signal);
 
         // Act
-        raise(element('$.app.children.b'), 'ui-file-read', detail);
+        raise(element('$.app.children.b'), 'ui-stream-read', detail);
 
         // Assert
-        expect(readFile).toHaveBeenCalledWith('f1', { signal: controller.signal });
+        expect(readStream).toHaveBeenCalledWith('$.data.photo', controller.signal);
         expect(respond).toHaveBeenCalledTimes(1);
         await expect(respond.mock.calls[0]?.[0]).resolves.toEqual(read);
+        second.dispose();
         dispatcher.dispose();
     });
 
-    it('should leave the request unanswered when the host gives no readFile hook', () => {
+    it('should respond with the URL hooks.streamUrl gives for the path', () => {
         // Arrange
-        const { element } = mountApp(panel({ b: { component: 'button' } }));
-        const { respond, detail } = request('f1');
+        const { host, element, store, dispatcher } = mountApp(panel({ b: { component: 'button' } }));
+        const streamUrl = vi.fn((path: string) => `https://host/paths/1/instance/a/${path.slice(2).replaceAll('.', '/')}`);
+        const second = createDispatcher({ host, store, library, hooks: { streamUrl } });
+        const { respond, detail } = request('$.data.photo');
 
         // Act
-        raise(element('$.app.children.b'), 'ui-file-read', detail);
+        raise(element('$.app.children.b'), 'ui-stream-url', detail);
 
         // Assert
-        expect(respond).not.toHaveBeenCalled();
+        expect(respond).toHaveBeenCalledWith('https://host/paths/1/instance/a/data/photo');
+        second.dispose();
+        dispatcher.dispose();
     });
 
-    it('should ignore a detail that is not a read request and stop listening after dispose', () => {
+    it('should leave a read or URL request unanswered without the hook, and ignore one without a path', () => {
         // Arrange
-        const { host, element, dispatcher, store } = mountApp(panel({ b: { component: 'button' } }));
-        const readFile = vi.fn(() => Promise.resolve(read));
-        const second = createDispatcher({ host, store, library, hooks: { readFile } });
-        const { respond, detail } = request('f1');
+        const { host, element, store, dispatcher } = mountApp(panel({ b: { component: 'button' } }));
+        const readStream = vi.fn(() => Promise.resolve(read));
+        const unanswered = request('$.data.photo');
+        const pathless = request(5);
+        const second = createDispatcher({ host, store, library, hooks: { readStream } });
 
         // Act
-        raise(element('$.app.children.b'), 'ui-file-read', request(5).detail);
-        raise(element('$.app.children.b'), 'ui-file-read', request('').detail);
-        second.dispose();
-        raise(element('$.app.children.b'), 'ui-file-read', detail);
+        raise(element('$.app.children.b'), 'ui-stream-url', unanswered.detail);
+        raise(element('$.app.children.b'), 'ui-stream-read', pathless.detail);
 
         // Assert
-        expect(readFile).not.toHaveBeenCalled();
-        expect(respond).not.toHaveBeenCalled();
+        expect(unanswered.respond).not.toHaveBeenCalled();
+        expect(pathless.respond).not.toHaveBeenCalled();
+        expect(readStream).not.toHaveBeenCalled();
+        second.dispose();
         dispatcher.dispose();
     });
 });

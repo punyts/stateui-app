@@ -1,7 +1,7 @@
 export { isIconsMap } from './icons.js';
 export { isLanguageCode } from '../core/locale/languageCode.js';
 export * from './limits.js';
-export { APP_EVENTS, CHANGE_OPS, FILE_ERROR_CODES, INBOUND_TYPES, MESSAGE_TYPES, OUTBOUND_TYPES, PROTOCOL_VERSION } from './messages.js';
+export { APP_EVENTS, CHANGE_OPS, INBOUND_TYPES, MESSAGE_TYPES, OUTBOUND_TYPES, PROTOCOL_VERSION, STREAM_ERROR_CODES } from './messages.js';
 export type {
     AppEventName,
     ChangeMessage,
@@ -10,16 +10,8 @@ export type {
     RaisedMessage,
     ErrorMessage,
     EventMessage,
-    FileCancelMessage,
-    FileDataMessage,
-    FileErrorCode,
-    FileMessage,
-    FileProgressMessage,
-    FileReadMessage,
-    FileReleaseMessage,
-    FileReleasedMessage,
-    FileReference,
-    FileResultMessage,
+    FileExportedMessage,
+    FileExportMessage,
     IconData,
     IconPathData,
     IconsMap,
@@ -45,10 +37,19 @@ export type {
     RuntimeMessage,
     RuntimeMode,
     StateSnapshotData,
+    StreamDataMessage,
+    StreamErrorCode,
+    StreamReadMessage,
     ThemeMessage,
+    UploadCancelMessage,
+    UploadedMessage,
+    UploadMessage,
+    UploadProgressMessage,
     WatchedMessage,
     WatchMessage,
     WriteMessage
 } from './messages.js';
 export { isWritablePath, KEY_CHORD, MAX_KEYS, validateMessage } from './validate.js';
 export type { DropReason, ValidationResult } from './validate.js';
+export { isGrant, isStreamPath, isStreamsSource, MAX_GRANT_LENGTH, MAX_STREAMS_URL_LENGTH, streamSteps } from './streamUrl.js';
+export type { StreamsSource } from './streamUrl.js';

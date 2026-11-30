@@ -18,6 +18,7 @@ function passes(shape: Shape, value: JsonValue): boolean {
 }
 
 const UUID = '3f2b8c1e-9a4d-4e6f-8b7a-1c2d3e4f5a6b';
+const SOURCE = `sha256:${'0123456789abcdef'.repeat(4)}`;
 
 describe('graphics validators', () => {
     it('should report a refused value as SUI-STATE-INVALID at the property state path', () => {
@@ -173,7 +174,7 @@ describe('graphics validators', () => {
                 fit: { type: 'string', values: ['contain', 'cover'] },
                 easing: { type: 'string', validators: { oneOf: ['linear', 'ease'] } },
                 color: { type: 'string', validators: { color: true } },
-                map: { type: 'object', validators: { fileRef: { types: ['image/png'] } } },
+                map: { type: 'object', validators: { stream: { types: ['image/png'] } } },
                 offset: { type: 'array', validators: { vector: 2 } },
                 loop: { type: 'boolean' },
                 inner: { type: 'object', validators: { fields: { a: { type: 'string', required: true } } } }
@@ -189,7 +190,7 @@ describe('graphics validators', () => {
                     fit: 'cover',
                     easing: 'ease',
                     color: '{color.accent.base}',
-                    map: { id: UUID, name: 'wood.png', size: 10, type: 'image/png' },
+                    map: { type: 'image/png', size: 10, source: SOURCE, name: 'wood.png' },
                     offset: [1, 2],
                     loop: true,
                     inner: { a: 'b' }
@@ -206,7 +207,7 @@ describe('graphics validators', () => {
             ['a field that fails range', { x: 0, width: -1 }],
             ['a field that fails oneOf', { x: 0, width: 1, easing: 'bounce' }],
             ['a field that fails color', { x: 0, width: 1, color: '#12' }],
-            ['a field that fails fileRef', { x: 0, width: 1, map: { id: 'x', name: 'a', size: 1, type: 'image/png' } }],
+            ['a field that fails stream', { x: 0, width: 1, map: { id: UUID, name: 'a', size: 1, type: 'image/png' } }],
             ['a field that fails vector', { x: 0, width: 1, offset: [1] }],
             ['an object field that is an array', { x: 0, width: 1, inner: [] }],
             ['a nested field list that fails', { x: 0, width: 1, inner: {} }]
@@ -260,58 +261,53 @@ describe('graphics validators', () => {
         });
     });
 
-    describe('fileRef', () => {
-        const objects = shapeWith('object', { fileRef: { types: ['image/png', 'image/jpeg'] } });
-        const either = shapeWith(['string', 'object'], { fileRef: { types: ['image/png', 'model/gltf-binary'], dataUrl: true } });
-        const strings = shapeWith('string', { fileRef: { types: ['image/png'] } });
+    describe('stream', () => {
+        const images = shapeWith('object', { stream: { types: ['image/png', 'image/jpeg'] } });
+        const any = shapeWith('object', { stream: {} });
+        const record = (fields: Record<string, unknown> = {}) => ({ type: 'image/png', size: 10, source: SOURCE, ...fields });
 
-        it('should accept a file reference of a listed type', () => {
-            expect(passes(objects, { id: UUID, name: 'a.png', size: 0, type: 'image/png' })).toBe(true);
-            expect(passes(objects, { id: UUID.toUpperCase(), name: 'b.jpg', size: 2048, type: 'image/jpeg' })).toBe(true);
+        it('should accept a stream record of a listed type, with its optional keys', () => {
+            // Act and Assert
+            expect(passes(images, record())).toBe(true);
+            expect(passes(images, record({ type: 'image/jpeg', name: 'b.jpg', width: 640, height: 480 }))).toBe(true);
+            expect(passes(any, record({ type: 'video/mp4', duration: 12.5 }))).toBe(true);
         });
 
         it.each([
-            ['an id that is not a UUID', { id: 'abc', name: 'a.png', size: 0, type: 'image/png' }],
-            ['a negative size', { id: UUID, name: 'a.png', size: -1, type: 'image/png' }],
-            ['a size that is not an integer', { id: UUID, name: 'a.png', size: 1.5, type: 'image/png' }],
-            ['a type that is not listed', { id: UUID, name: 'a.gif', size: 1, type: 'image/gif' }],
-            ['a missing name', { id: UUID, size: 1, type: 'image/png' }],
-            ['a name that is not a string', { id: UUID, name: 5, size: 1, type: 'image/png' }],
-            ['an extra key', { id: UUID, name: 'a.png', size: 1, type: 'image/png', url: 'x' }]
+            ['an old file reference', { id: UUID, name: 'a.png', size: 0, type: 'image/png' }],
+            ['an SVG record', { type: 'image/svg+xml', size: 10, source: SOURCE }],
+            ['an HTML record', { type: 'text/html', size: 10, source: SOURCE }],
+            ['a source that is not a sha256 hash', { type: 'image/png', size: 10, source: 'sha256:ABC' }],
+            ['a source with upper-case hex', { type: 'image/png', size: 10, source: `sha256:${'A'.repeat(64)}` }],
+            ['a missing source', { type: 'image/png', size: 10 }],
+            ['a negative size', { type: 'image/png', size: -1, source: SOURCE }],
+            ['a size that is not an integer', { type: 'image/png', size: 1.5, source: SOURCE }],
+            ['a name that is not a string', { type: 'image/png', size: 1, source: SOURCE, name: 5 }],
+            ['an extra key', { type: 'image/png', size: 1, source: SOURCE, url: 'x' }],
+            ['an imported text record', { type: 'text/plain', size: 1, content: 'x' }]
         ])('should refuse %s', (_, value) => {
-            expect(passes(objects, value)).toBe(false);
+            // Act and Assert
+            expect(passes(images, value)).toBe(false);
         });
 
-        it('should accept a data URL of a listed image type only with dataUrl', () => {
-            expect(passes(either, 'data:image/png;base64,iVBORw0KGgo=')).toBe(true);
-            expect(passes(either, 'data:image/png,raw')).toBe(true);
-            expect(passes(strings, 'data:image/png;base64,iVBORw0KGgo=')).toBe(false);
+        it('should refuse an SVG or HTML record where the property lists types, and take any stream record without types', () => {
+            // Act and Assert
+            expect(passes(images, record({ type: 'image/svg+xml' }))).toBe(false);
+            expect(passes(any, record({ type: 'text/html' }))).toBe(true);
+            expect(passes(any, { id: UUID, name: 'a.png', size: 0, type: 'image/png' })).toBe(false);
         });
 
-        it.each([
-            ['an image type that is not listed', 'data:image/gif;base64,R0lGOD=='],
-            ['a listed type that is not an image', 'data:model/gltf-binary;base64,Z2xURg=='],
-            ['a base64 body with stray characters', 'data:image/png;base64,iVBOR w0K'],
-            ['a URL that is not a data URL', 'https://example.com/a.png'],
-            ['a data URL without a comma', 'data:image/png;base64']
-        ])('should refuse %s', (_, value) => {
-            expect(passes(either, value)).toBe(false);
-        });
+        it('should leave a string to the other validators on a property that is a string or an object', () => {
+            // Arrange
+            const background = shapeWith(['string', 'object'], { color: true, stream: { types: ['image/png'] } });
 
-        it('should leave a string that is not a data URL to the other validators without dataUrl (G2.9b)', () => {
-            const background = shapeWith(['string', 'object'], { color: true, fileRef: { types: ['image/png'] } });
-
+            // Act and Assert
             expect(passes(background, '#ff0000')).toBe(true);
             expect(passes(background, '{color.surface.base}')).toBe(true);
             expect(passes(background, 'not a colour')).toBe(false);
             expect(passes(background, 'data:image/png;base64,iVBORw0KGgo=')).toBe(false);
-            expect(passes(background, { id: UUID, name: 'a.png', size: 1, type: 'image/png' })).toBe(true);
-            expect(passes(background, { id: UUID, name: 'a.txt', size: 1, type: 'text/plain' })).toBe(false);
-        });
-
-        it('should still check a file reference on a property that is a string or an object', () => {
-            expect(passes(either, { id: UUID, name: 'm.glb', size: 9, type: 'model/gltf-binary' })).toBe(true);
-            expect(passes(either, { id: UUID, name: 'm.glb', size: 9, type: 'model/gltf' })).toBe(false);
+            expect(passes(background, record())).toBe(true);
+            expect(passes(background, record({ type: 'text/plain' }))).toBe(false);
         });
     });
 

@@ -13,8 +13,8 @@ import type { JsonValue } from '../../core/types.js';
 import { CommandFailure, runCommand } from './commands.js';
 import { createRaisedRecorder } from './raised.js';
 import type { CommandContext } from './commands.js';
-import { FILE_EXPORT_EVENT, FILE_READ_EVENT, FILE_RELEASE_EVENT, FILE_TRANSFER_EVENT, FILE_URL_EVENT, LOAD_3D_EVENT } from './types.js';
-import type { Dispatcher, DispatcherOptions, FileExportRequest, FileReadRequest, FileReleaseRequest, FileTransferRequest, FileUrlRequest, Load3dRequest } from './types.js';
+import { FILE_EXPORT_EVENT, LOAD_3D_EVENT, STREAM_READ_EVENT, STREAM_UPLOAD_EVENT, STREAM_URL_EVENT } from './types.js';
+import type { Dispatcher, DispatcherOptions, FileExportRequest, Load3dRequest, StreamReadRequest, StreamUploadRequest, StreamUrlRequest } from './types.js';
 
 const DEFAULT_ROOT = '$.app';
 const RUNTIME_NODES = '$.runtime.nodes.';
@@ -52,28 +52,22 @@ export function componentTags(library: ComponentLibrary): Set<string> {
     return result;
 }
 
-function isFileTransfer(value: unknown): value is FileTransferRequest {
+function hasPath(value: unknown): value is { path: string; respond: unknown } {
     if (typeof value !== 'object' || value === null) return false;
-    const request = value as Partial<FileTransferRequest>;
-    return request.file instanceof File && typeof request.respond === 'function';
+    const request = value as { path?: unknown; respond?: unknown };
+    return typeof request.path === 'string' && request.path.length > 0 && typeof request.respond === 'function';
 }
 
-function isFileRead(value: unknown): value is FileReadRequest {
-    if (typeof value !== 'object' || value === null) return false;
-    const request = value as Partial<FileReadRequest>;
-    return typeof request.id === 'string' && request.id.length > 0 && typeof request.respond === 'function';
+function isStreamUpload(value: unknown): value is StreamUploadRequest {
+    return hasPath(value) && (value as Partial<StreamUploadRequest>).file instanceof File;
 }
 
-function isFileUrl(value: unknown): value is FileUrlRequest {
-    if (typeof value !== 'object' || value === null) return false;
-    const request = value as Partial<FileUrlRequest>;
-    return typeof request.id === 'string' && request.id.length > 0 && typeof request.respond === 'function';
+function isStreamRead(value: unknown): value is StreamReadRequest {
+    return hasPath(value);
 }
 
-function isFileRelease(value: unknown): value is FileReleaseRequest {
-    if (typeof value !== 'object' || value === null) return false;
-    const request = value as Partial<FileReleaseRequest>;
-    return typeof request.id === 'string' && request.id.length > 0 && typeof request.respond === 'function';
+function isStreamUrl(value: unknown): value is StreamUrlRequest {
+    return hasPath(value);
 }
 
 function isFileExport(value: unknown): value is FileExportRequest {
@@ -400,43 +394,34 @@ function jsonOf(value: unknown): JsonValue | undefined {
         if (isReported(REPORT.command)) report(REPORT.command, 'Commands ran', { event: type, path: self.path, commands: commands.map((command) => command.command) });
     }
 
-    /** Answers `ui-file-transfer` with the host's `transferFile` hook; without one the event goes on. Only a request raised in this app is answered: an app inside a component never gets the hooks of the app around it */
-    function transfer(event: Event): void {
+    /** Answers `ui-stream-upload` with the host's `upload` hook; without one the event goes on. Only a request raised in this app is answered: an app inside a component never gets the hooks of the app around it */
+    function upload(event: Event): void {
         const request: unknown = event instanceof CustomEvent ? event.detail : undefined;
-        if (!isFileTransfer(request) || !hooks?.transferFile || raisedElsewhere(event, tags, store)) return;
+        if (!isStreamUpload(request) || !hooks?.upload || raisedElsewhere(event, tags, store)) return;
         event.stopPropagation();
-        const { file, onProgress, signal } = request;
+        const { path, file, onProgress, signal } = request;
         request.respond(
-            hooks.transferFile(file, {
+            hooks.upload(path, file, {
                 ...(onProgress === undefined ? {} : { onProgress }),
                 ...(signal === undefined ? {} : { signal })
             })
         );
     }
 
-    /** Answers `ui-file-read` with the host's `readFile` hook; without one the event goes on. Only a request raised in this app is answered: an app inside a component never gets the hooks of the app around it */
-    function read(event: Event): void {
+    /** Answers `ui-stream-read` with the host's `readStream` hook; without one the event goes on. Only a request raised in this app is answered: an app inside a component never gets the hooks of the app around it */
+    function readStream(event: Event): void {
         const request: unknown = event instanceof CustomEvent ? event.detail : undefined;
-        if (!isFileRead(request) || !hooks?.readFile || raisedElsewhere(event, tags, store)) return;
+        if (!isStreamRead(request) || !hooks?.readStream || raisedElsewhere(event, tags, store)) return;
         event.stopPropagation();
-        const { id, signal } = request;
-        request.respond(hooks.readFile(id, signal === undefined ? {} : { signal }));
+        request.respond(hooks.readStream(request.path, request.signal));
     }
 
-    /** Answers `ui-file-url` with the host's `fileUrl` hook; without one the event goes on. Only a request raised in this app is answered: an app inside a component never gets the hooks of the app around it */
-    function fileUrl(event: Event): void {
+    /** Answers `ui-stream-url` with the host's `streamUrl` hook; without one the event goes on. Only a request raised in this app is answered: an app inside a component never gets the hooks of the app around it */
+    function streamUrl(event: Event): void {
         const request: unknown = event instanceof CustomEvent ? event.detail : undefined;
-        if (!isFileUrl(request) || !hooks?.fileUrl || raisedElsewhere(event, tags, store)) return;
+        if (!isStreamUrl(request) || !hooks?.streamUrl || raisedElsewhere(event, tags, store)) return;
         event.stopPropagation();
-        request.respond(hooks.fileUrl(request.id));
-    }
-
-    /** Answers `ui-file-release` with the host's `releaseFile` hook; without one the event goes on. Only a request raised in this app is answered: an app inside a component never gets the hooks of the app around it */
-    function release(event: Event): void {
-        const request: unknown = event instanceof CustomEvent ? event.detail : undefined;
-        if (!isFileRelease(request) || !hooks?.releaseFile || raisedElsewhere(event, tags, store)) return;
-        event.stopPropagation();
-        request.respond(hooks.releaseFile(request.id));
+        request.respond(hooks.streamUrl(request.path));
     }
 
     /** Answers `ui-file-export` with the host's `exportFile` hook; without one the event goes on. Only a request raised in this app is answered: an app inside a component never gets the hooks of the app around it */
@@ -456,10 +441,9 @@ function jsonOf(value: unknown): JsonValue | undefined {
     }
 
     for (const name of names) host.addEventListener(name, handle, true);
-    host.addEventListener(FILE_TRANSFER_EVENT, transfer);
-    host.addEventListener(FILE_READ_EVENT, read);
-    host.addEventListener(FILE_URL_EVENT, fileUrl);
-    host.addEventListener(FILE_RELEASE_EVENT, release);
+    host.addEventListener(STREAM_UPLOAD_EVENT, upload);
+    host.addEventListener(STREAM_READ_EVENT, readStream);
+    host.addEventListener(STREAM_URL_EVENT, streamUrl);
     host.addEventListener(FILE_EXPORT_EVENT, exportFile);
     host.addEventListener(LOAD_3D_EVENT, load3d);
 
@@ -475,10 +459,9 @@ function jsonOf(value: unknown): JsonValue | undefined {
         dispose(): void {
             recorder.dispose();
             for (const name of names) host.removeEventListener(name, handle, true);
-            host.removeEventListener(FILE_TRANSFER_EVENT, transfer);
-            host.removeEventListener(FILE_READ_EVENT, read);
-            host.removeEventListener(FILE_URL_EVENT, fileUrl);
-            host.removeEventListener(FILE_RELEASE_EVENT, release);
+            host.removeEventListener(STREAM_UPLOAD_EVENT, upload);
+            host.removeEventListener(STREAM_READ_EVENT, readStream);
+            host.removeEventListener(STREAM_URL_EVENT, streamUrl);
             host.removeEventListener(FILE_EXPORT_EVENT, exportFile);
             host.removeEventListener(LOAD_3D_EVENT, load3d);
         }

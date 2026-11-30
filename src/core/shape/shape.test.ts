@@ -326,7 +326,7 @@ describe('parseShape', () => {
         });
 
         it('should hold exactly the closed set of validator names', () => {
-            expect(Object.keys(VALIDATORS)).toEqual(['oneOf', 'eachOf', 'pattern', 'regex', 'range', 'length', 'color', 'pathData', 'points', 'vector', 'fields', 'fileRef', 'polyMesh', 'vectorImage']);
+            expect(Object.keys(VALIDATORS)).toEqual(['oneOf', 'eachOf', 'pattern', 'regex', 'range', 'length', 'color', 'pathData', 'points', 'vector', 'fields', 'stream', 'polyMesh', 'vectorImage']);
         });
 
         it.each([
@@ -335,8 +335,8 @@ describe('parseShape', () => {
             ['points', 'array', true],
             ['vector', 'array', 3],
             ['fields', 'object', { x: { type: 'number' } }],
-            ['fileRef', 'string', { types: ['image/png'], dataUrl: true }],
-            ['fileRef', 'object', { types: ['image/png'] }],
+            ['stream', 'object', { types: ['image/png'] }],
+            ['stream', 'object', {}],
             ['polyMesh', 'object', true],
             ['vectorImage', 'object', true]
         ])('should accept the %s validator on type %s and keep its options', (name, type, options) => {
@@ -345,10 +345,10 @@ describe('parseShape', () => {
             expect(shape.properties.value?.validators).toEqual({ [name]: options });
         });
 
-        it('should accept fileRef on a property that is a string or an object', () => {
-            const shape = propertyShape({ type: ['string', 'object'], validators: { fileRef: { types: ['image/png'] } } });
+        it('should accept stream on a property that is a string or an object', () => {
+            const shape = propertyShape({ type: ['string', 'object'], validators: { stream: { types: ['image/png'] } } });
 
-            expect(shape.properties.value?.validators.fileRef).toEqual({ types: ['image/png'] });
+            expect(shape.properties.value?.validators.stream).toEqual({ types: ['image/png'] });
         });
 
         it.each([
@@ -357,11 +357,12 @@ describe('parseShape', () => {
             ['points', 'string'],
             ['vector', 'object'],
             ['fields', 'array'],
-            ['fileRef', 'number'],
+            ['stream', 'number'],
+            ['stream', 'string'],
             ['polyMesh', 'array'],
             ['vectorImage', 'string']
         ])('should reject the %s validator on type %s', (name, type) => {
-            const options = { vector: 2, fields: { x: { type: 'number' } }, fileRef: { types: ['image/png'] } }[name] ?? true;
+            const options = { vector: 2, fields: { x: { type: 'number' } }, stream: { types: ['image/png'] } }[name] ?? true;
 
             expect(parseCodes({ summary: 'x', properties: { a: { type, validators: { [name]: options } } } })).toEqual(['SUI-BUILD-SHAPE']);
         });
@@ -386,15 +387,14 @@ describe('parseShape', () => {
             ['fields', { x: { type: 'number', validators: { color: true } } }],
             ['fields', { x: { type: 'string', validators: { range: { min: 0 } } } }],
             ['fields', { x: { type: 'string', validators: { color: false } } }],
-            ['fileRef', {}],
-            ['fileRef', { types: [] }],
-            ['fileRef', { types: ['png'] }],
-            ['fileRef', { types: ['image/png', 'image/png'] }],
-            ['fileRef', { types: ['image/png'], dataUrl: 'yes' }],
-            ['fileRef', { types: ['application/pdf'], dataUrl: true }],
-            ['fileRef', { types: ['image/png'], maxSize: 10 }]
+            ['stream', true],
+            ['stream', { types: [] }],
+            ['stream', { types: ['png'] }],
+            ['stream', { types: ['image/png', 'image/png'] }],
+            ['stream', { types: ['image/png'], dataUrl: true }],
+            ['stream', { types: ['image/png'], maxSize: 10 }]
         ])('should reject malformed %s options %j', (name, options) => {
-            const type = { color: 'string', pathData: 'string', points: 'array', vector: 'array', fields: 'object', fileRef: 'object' }[name];
+            const type = { color: 'string', pathData: 'string', points: 'array', vector: 'array', fields: 'object', stream: 'object' }[name];
 
             expect(parseCodes({ summary: 'x', properties: { a: { type, validators: { [name]: options } } } })).toEqual(['SUI-BUILD-SHAPE']);
         });
@@ -402,7 +402,7 @@ describe('parseShape', () => {
         it('should keep the field list of fields, with nested validators, on the shape', () => {
             const fields = {
                 color: { type: 'string', required: true, validators: { color: true } },
-                map: { type: 'object', validators: { fileRef: { types: ['image/png'] } } },
+                map: { type: 'object', validators: { stream: { types: ['image/png'] } } },
                 opacity: { type: 'number', validators: { range: { min: 0, max: 1 } } },
                 side: { type: 'string', values: ['front', 'back'] },
                 kind: { type: 'string', validators: { oneOf: ['a', 'b'] } }

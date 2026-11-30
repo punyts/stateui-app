@@ -21,9 +21,8 @@ import type { AppHost } from '../dom/embed/types.js';
 import type { CommandContext } from '../dom/on/commands.js';
 import { applyOverlay } from '../dom/theme/index.js';
 import type { ThemeStore } from '../dom/theme/index.js';
-import { createFileReads } from './fileRead.js';
-import { createFileUrls } from './fileUrl.js';
-import { createFileTransfers } from './fileTransfer.js';
+import { createStreamReads, createUploads } from './streams.js';
+import { createStreamUrls } from './streamUrl.js';
 import { createFileExports } from './fileExport.js';
 import { describeNode, nodesAt, nodesOf, rectOf } from './inspect.js';
 import { MAX_ERROR_TEXT, MAX_ERRORS } from './limits.js';
@@ -34,11 +33,10 @@ import type {
     InspectedNode,
     InspectRect,
     EventMessage,
-    FileDataMessage,
-    FileProgressMessage,
-    FileReleasedMessage,
     FileExportedMessage,
-    FileResultMessage,
+    StreamDataMessage,
+    UploadedMessage,
+    UploadProgressMessage,
     IconsMap,
     InboundMessage,
     InspectMessage,
@@ -65,12 +63,12 @@ const DATA_ROOT = '$.data';
 const MAX_POSTED_ERRORS = 200;
 /** Window errors that report no failure: a ResizeObserver whose callback changed layout leaves notifications for the next frame */
 const BENIGN_ERROR = /^ResizeObserver loop (completed with undelivered notifications|limit exceeded)/;
-/** How long after a change the runtime looks for read files no node uses any more, in milliseconds */
-const FILE_RELEASE_DELAY_MS = 1000;
+/** How long after a change the runtime looks for read streams no value holds any more, in milliseconds */
+const STREAM_RELEASE_DELAY_MS = 1000;
 /** A key Shift makes of another, named by the key it is on in a host's chord (`mod+shift+=` for Ctrl+Shift+=) */
 const SHIFTED: Readonly<Record<string, string>> = { '+': '=', _: '-' };
-/** The branches whose values can hold a file reference: the app node, the screens and the data */
-const FILE_USE_ROOTS = ['$.app', '$.screens', DATA_ROOT];
+/** The branches whose values can hold a stream record: the app node, the screens and the data */
+const STREAM_USE_ROOTS = ['$.app', '$.screens', DATA_ROOT];
 /** A frame's request effects without a host adapter: the frame's origin is the runtime's, not the browser edge's */
 const FRAME_REQUESTS = noRequests('a runtime frame calls no route until its host gives a request adapter');
 
@@ -172,7 +170,7 @@ export interface RuntimeCoreOptions extends Omit<RuntimeOptions, 'host'> {
     /** The nonce every message in and out carries */
     readonly nonce: string;
     readonly library: ComponentLibrary;
-    /** Sends a message of the runtime to its host; `transfer` holds the buffers it moves (`file`) */
+    /** Sends a message of the runtime to its host; `transfer` holds the buffers it moves (`upload`) */
     readonly post: (message: Record<string, unknown>, transfer?: Transferable[]) => void;
     /**
      * True when the host element is part of a larger page (an app inside another, not a frame): the app is mounted
@@ -237,12 +235,13 @@ export interface RuntimeCore {
  * It posts `emit`, `decide` (a `request.*` command), `history` (`undo` or `redo`) from the dispatcher hooks and `error` for validation and
  * runtime errors.
  *
- * Files: the dispatcher's `transferFile` hook posts `file` (answered by `fileProgress` and `fileResult`), its
- * `readFile` hook posts `fileRead` (answered by `fileData`) and its `releaseFile` hook posts `fileRelease` (answered by
- * `fileReleased`; the cached bytes of a released file are dropped); its `exportFile` hook posts `fileExport` (answered by
- * `fileExported`). The bytes of read files are kept by id across loads
- * (`createFileReads`, at most `FILE_CACHE_BYTES`) and released a moment after a change once no value of the app node,
- * the screens or the data holds the id any more; `dispose` cancels the waiting reads and drops them all.
+ * Streams (docs/design/statenet-media.md): the dispatcher's `upload` hook posts `upload` with the state path where the
+ * record goes (answered by `uploadProgress` and `uploaded`), its `readStream` hook posts `streamRead` with the path of a
+ * record (answered by `streamData`), and its `streamUrl` hook gives the URL of the record's path under the `streams` of the
+ * `load` with the grant the host gave last; its `exportFile` hook posts `fileExport` (answered by `fileExported`). The
+ * bytes of read streams are kept by path and source across loads (`createStreamReads`, at most `STREAM_CACHE_BYTES`),
+ * used again while the record at the path keeps its source, and released a moment after a change once no value of the
+ * app node, the screens or the data holds the source any more; `dispose` cancels the waiting reads and drops them all.
  *
  * Chunks (G3.3): when `load` names a `3d` chunk in `chunks`, the dispatcher gets the `load3d` hook, which a `scene3d`
  * asks with `ui-load-3d`. It adds one `<script src="./<hash>.js">` to the page (`createChunkLoader`), resolves with
@@ -281,43 +280,40 @@ export function createRuntime(options: RuntimeCoreOptions): RuntimeCore {
         return true;
     }
 
-    const files = createFileTransfers({
-        sendFile: (message) => post({ type: 'file', ...message }, [message.data]),
+    const uploads = createUploads({
+        sendUpload: (message) => post({ type: 'upload', ...message }, [message.data]),
         sendCancel: (requestId) => {
-            post({ type: 'fileCancel', requestId });
-        },
-        sendRelease: (requestId, id) => post({ type: 'fileRelease', requestId, id })
+            post({ type: 'uploadCancel', requestId });
+        }
     });
     const exports = createFileExports({ sendExport: (message) => post({ type: 'fileExport', ...message }) });
 
-    /**
-     * The ids a node still uses: an id is used while it appears anywhere in the values of the app node, the screens or the
-     * data (the definition of `isFileReferenced` in `@punyts/stateui-mcp`, which the server's file sweep uses)
-     */
-    function usedIds(ids: readonly string[]): ReadonlySet<string> {
+    /** The sources a value still holds: a source is used while it appears anywhere in the values of the app node, the screens or the data */
+    function usedSources(sources: readonly string[]): ReadonlySet<string> {
         const store = mounted?.store;
-        if (!store || ids.length === 0) return new Set();
-        const text = FILE_USE_ROOTS.map((root) => JSON.stringify(store.get(root as never)) ?? '').join('\n').toLowerCase();
-        return new Set(ids.filter((id) => text.includes(id.toLowerCase())));
+        if (!store || sources.length === 0) return new Set();
+        const text = STREAM_USE_ROOTS.map((root) => JSON.stringify(store.get(root as never)) ?? '').join('\n');
+        return new Set(sources.filter((source) => source !== '' && text.includes(source)));
     }
 
-    const urls = createFileUrls();
+    /** The `source` of the record at a state path now */
+    function sourceAt(path: string): string | undefined {
+        const value: unknown = mounted?.store?.get(path as never);
+        return isRecord(value) && typeof value['source'] === 'string' ? value['source'] : undefined;
+    }
+
+    const urls = createStreamUrls();
     const chunks = createChunkLoader(doc, options.chunkBase === undefined ? {} : { base: options.chunkBase });
-    const reads = createFileReads(
-        {
-            sendRead: (requestId, id) => post({ type: 'fileRead', requestId, id })
-        },
-        { usedIds }
-    );
+    const reads = createStreamReads({ sendRead: (requestId, path) => post({ type: 'streamRead', requestId, path }) }, { usedSources, sourceAt });
     let releaseTimer: ReturnType<typeof setTimeout> | undefined;
 
-    /** Releases the read files no node uses, a moment after the state changed; nothing to do while none is kept */
+    /** Releases the read streams no value holds, a moment after the state changed; nothing to do while none is kept */
     function scheduleRelease(): void {
         if (releaseTimer !== undefined || reads.cached().length === 0) return;
         releaseTimer = setTimeout(() => {
             releaseTimer = undefined;
             if (!disposed) reads.release();
-        }, FILE_RELEASE_DELAY_MS);
+        }, STREAM_RELEASE_DELAY_MS);
     }
 
     function postErrors(errors: readonly BuildError[]): void {
@@ -424,7 +420,7 @@ export function createRuntime(options: RuntimeCoreOptions): RuntimeCore {
     }
 
     function teardown(): void {
-        files.cancelAll();
+        uploads.cancelAll();
         capture?.stop();
         capture = undefined;
         mounted?.dispose();
@@ -439,7 +435,7 @@ export function createRuntime(options: RuntimeCoreOptions): RuntimeCore {
     function load(message: LoadMessage): void {
         teardown();
         hostKeys = new Set(message.keys ?? []);
-        urls.set(message.files);
+        urls.set(message.streams);
         documentIcons = appIconNames(message.document.icons);
         passwordData = passwordDataPaths(message.document);
         loadedDocument = message.document;
@@ -464,11 +460,9 @@ export function createRuntime(options: RuntimeCoreOptions): RuntimeCore {
                 message.document,
                 library,
                 {
-                    transferFile: files.transferFile,
-                    readFile: reads.readFile,
-                    fileUrl: urls.fileUrl,
-                    // A file given back is gone from the host, so its cached bytes go too
-                    releaseFile: (id) => files.releaseFile(id).then(() => reads.forget(id)),
+                    upload: uploads.upload,
+                    readStream: reads.readStream,
+                    streamUrl: urls.streamUrl,
                     exportFile: exports.exportFile,
                     // Only a host that serves the 3D chunk names it; without the hook a scene shows its fallback
                     ...(message.chunks?.['3d'] !== undefined && { load3d: chunks.load3d(message.chunks['3d']) }),
@@ -782,17 +776,14 @@ export function createRuntime(options: RuntimeCoreOptions): RuntimeCore {
             case 'event':
                 appEvent(message);
                 return;
-            case 'fileProgress':
-                files.progress(message as FileProgressMessage);
+            case 'uploadProgress':
+                uploads.progress(message as UploadProgressMessage);
                 return;
-            case 'fileResult':
-                files.result(message as FileResultMessage);
+            case 'uploaded':
+                uploads.uploaded(message as UploadedMessage);
                 return;
-            case 'fileData':
-                reads.data(message as FileDataMessage);
-                return;
-            case 'fileReleased':
-                files.released(message as FileReleasedMessage);
+            case 'streamData':
+                reads.data(message as StreamDataMessage);
                 return;
             case 'fileExported':
                 exports.exported(message as FileExportedMessage);
@@ -887,7 +878,7 @@ export function createRuntime(options: RuntimeCoreOptions): RuntimeCore {
             watchResize?.disconnect();
             if (watchFrame !== 0) clearTimeout(watchFrame);
             teardown();
-            files.cancelAll();
+            uploads.cancelAll();
             reads.cancelAll();
             exports.cancelAll();
             chunks.dispose();

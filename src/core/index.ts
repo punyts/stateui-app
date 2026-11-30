@@ -59,7 +59,7 @@ export type {
     ColorForm,
     ComponentCategory,
     FieldValidators,
-    FileRefOptions,
+    StreamOptions,
     KeyRule,
     NodeChild,
     ObjectField,
@@ -429,6 +429,8 @@ export {
     isVectorImage
 } from './vector/index.js';
 export type { ConvertSvgOptions, ConvertSvgResult, VectorImage, VectorViewBox } from './vector/index.js';
+export { IMPORTED_TEXT_TYPES, MAX_RECORD_NAME_LENGTH, MAX_RECORD_TYPE_LENGTH, STREAM_SOURCE_PATTERN, isImportedTextRecord, isMediaType, isStreamRecord } from './streams/index.js';
+export type { ImportedTextRecord, StreamRecord } from './streams/index.js';
 export {
     FIELD_TYPES,
     LENS_OPERATIONS,

@@ -3,73 +3,61 @@ import type { BuildError } from '../../core/errors/index.js';
 import type { HistoryStep, RequestDecision } from '../../core/on/index.js';
 import type { ComponentLibrary } from '../../core/resolve/index.js';
 import type { JsonValue } from '../../core/types.js';
-import type { FileData, ReadFile } from '../../runtime/fileRead.js';
-import type { FileUrl } from '../../runtime/fileUrl.js';
 import type { Load3d, Scene3dChunk } from '../../runtime/load3d.js';
-import type { FileProgress, ReleaseFile, TransferFile } from '../../runtime/fileTransfer.js';
+import type { ReadStream, StreamData, Upload, UploadProgress, UploadResult } from '../../runtime/streams.js';
+import type { StreamUrl } from '../../runtime/streamUrl.js';
 import type { ExportFile, FileExportSpec } from '../../runtime/fileExport.js';
-import type { FileReference } from '../../runtime/messages.js';
-
-/** The event a component raises to hand a file to the host's `transferFile` hook; a controller cannot reach the hooks, so the dispatcher answers it. Bubbles and is composed */
-export const FILE_TRANSFER_EVENT = 'ui-file-transfer';
 
 /**
- * The `detail` of `ui-file-transfer`. The dispatcher calls `respond` once, synchronously, with the promise
- * `hooks.transferFile` returns, and stops the event. When the host gives no hook `respond` is never called, so a component
- * treats an event that comes back unanswered as a transfer that cannot be made
+ * The event a component raises to upload a file through the host's `upload` hook (docs/design/statenet-media.md); a
+ * controller cannot reach the hooks, so the dispatcher answers it. Bubbles and is composed
  */
-export interface FileTransferRequest {
+export const STREAM_UPLOAD_EVENT = 'ui-stream-upload';
+
+/**
+ * The `detail` of `ui-stream-upload`. The dispatcher calls `respond` once, synchronously, with the promise `hooks.upload`
+ * returns, and stops the event. When the host gives no hook `respond` is never called, so a component treats an event
+ * that comes back unanswered as an upload that cannot be made
+ */
+export interface StreamUploadRequest {
+    /** The resolved state path where the record goes; when it holds a list, the server appends the record */
+    readonly path: string;
     readonly file: File;
     /** Called for each progress report of the host */
-    readonly onProgress?: (progress: FileProgress) => void;
-    /** Aborting it cancels the transfer */
+    readonly onProgress?: (progress: UploadProgress) => void;
+    /** Aborting it cancels the upload */
     readonly signal?: AbortSignal;
-    respond(result: Promise<FileReference>): void;
+    respond(result: Promise<UploadResult>): void;
 }
 
-/** The event a component raises to read a stored file through the host's `readFile` hook. Bubbles and is composed */
-export const FILE_READ_EVENT = 'ui-file-read';
+/** The event a component raises to read the bytes of a stored stream through the host's `readStream` hook. Bubbles and is composed */
+export const STREAM_READ_EVENT = 'ui-stream-read';
 
 /**
- * The `detail` of `ui-file-read`. The dispatcher calls `respond` once, synchronously, with the promise `hooks.readFile`
- * returns, and stops the event. When the host gives no hook `respond` is never called, so a component treats an event
- * that comes back unanswered as the `offline` failure of the read
+ * The `detail` of `ui-stream-read`. The dispatcher calls `respond` once, synchronously, with the promise
+ * `hooks.readStream` returns, and stops the event. When the host gives no hook `respond` is never called, so a component
+ * treats an event that comes back unanswered as the `offline` failure of the read
  */
-export interface FileReadRequest {
-    /** The id of the file's reference */
-    readonly id: string;
+export interface StreamReadRequest {
+    /** The resolved state path of the stream record */
+    readonly path: string;
     /** Aborting it cancels the read */
     readonly signal?: AbortSignal;
-    respond(result: Promise<FileData>): void;
+    respond(result: Promise<StreamData>): void;
 }
 
-/** The event a component raises for the URL of a stored file through the host's `fileUrl` hook. Bubbles and is composed */
-export const FILE_URL_EVENT = 'ui-file-url';
+/** The event a component raises for the URL of a stored stream through the host's `streamUrl` hook. Bubbles and is composed */
+export const STREAM_URL_EVENT = 'ui-stream-url';
 
 /**
- * The `detail` of `ui-file-url`. The dispatcher calls `respond` once, synchronously, with the URL `hooks.fileUrl` gives
- * (undefined when the hook has none for the id), and stops the event. When the host gives no hook `respond` is never
- * called, so a component treats an event that comes back unanswered as a file it cannot show
+ * The `detail` of `ui-stream-url`. The dispatcher calls `respond` once, synchronously, with the URL `hooks.streamUrl`
+ * gives (undefined when it has none for the path), and stops the event. When the host gives no hook `respond` is never
+ * called, so a component treats an event that comes back unanswered as a stream it cannot show
  */
-export interface FileUrlRequest {
-    /** The id of the file's reference */
-    readonly id: string;
+export interface StreamUrlRequest {
+    /** The resolved state path of the stream record */
+    readonly path: string;
     respond(url: string | undefined): void;
-}
-
-/** The event a component raises to give a stored file back through the host's `releaseFile` hook. Bubbles and is composed */
-export const FILE_RELEASE_EVENT = 'ui-file-release';
-
-/**
- * The `detail` of `ui-file-release`. The dispatcher calls `respond` once, synchronously, with the promise
- * `hooks.releaseFile` returns, and stops the event. When the host gives no hook `respond` is never called, so a component
- * treats an event that comes back unanswered as a release that cannot be made (the host's sweep removes the file once
- * nothing references it)
- */
-export interface FileReleaseRequest {
-    /** The id of the file's reference */
-    readonly id: string;
-    respond(result: Promise<void>): void;
 }
 
 /** The event a component raises to have its records exported as a file the user saves, through the host's `exportFile` hook (C1). Bubbles and is composed */
@@ -141,25 +129,20 @@ export interface DispatchHooks {
      */
     travel?(step: HistoryStep): void;
     /**
-     * Hands a file to the host and resolves with the reference of the stored file (E8.39). Set by the runtime inside
-     * the preview frame; absent when the app is mounted without a host that takes files
+     * Uploads a file to the state path where its record goes and resolves with the record and its path. Set by the
+     * runtime inside the preview frame; absent when the app is mounted without a host that takes uploads
      */
-    transferFile?: TransferFile;
+    upload?: Upload;
     /**
-     * Reads a stored file through the host and resolves with its reference and bytes (G1.9). Set by the runtime inside
-     * the preview frame; absent when the app is mounted without a host that reads files
+     * Reads the bytes of the stream whose record is at a state path and resolves with the record and the bytes. Set by
+     * the runtime inside the preview frame; absent when the app is mounted without a host that reads streams
      */
-    readFile?: ReadFile;
+    readStream?: ReadStream;
     /**
-     * Gives the URL a stored file is read from on `/paths`, with the read grant the frame holds. Set by the runtime;
-     * absent when the app is mounted without a host that serves files by URL
+     * Gives the URL the stream whose record is at a state path is read from on `/paths`, with the read grant the frame
+     * holds. Set by the runtime; absent when the app is mounted without a host that serves streams by URL
      */
-    fileUrl?: FileUrl;
-    /**
-     * Gives a stored file back to the host (G2.5). Set by the runtime inside the preview frame; absent when the app is
-     * mounted without a host that takes files
-     */
-    releaseFile?: ReleaseFile;
+    streamUrl?: StreamUrl;
     /**
      * Has the authority build a CSV file of a grid's records and hands it to the browser to save (C1). Set by the
      * runtime inside the preview frame; absent when the app is mounted without a host that exports

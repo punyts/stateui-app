@@ -34,7 +34,7 @@ export const OBJECT_FIELD_TYPES = ['number', 'integer', 'string', 'boolean', 'ar
 export type ObjectFieldType = (typeof OBJECT_FIELD_TYPES)[number];
 
 /** The validators a field of the `fields` validator may carry */
-export type FieldValidators = Pick<ValidatorOptions, 'color' | 'pathData' | 'points' | 'vector' | 'fields' | 'fileRef' | 'range' | 'oneOf'>;
+export type FieldValidators = Pick<ValidatorOptions, 'color' | 'pathData' | 'points' | 'vector' | 'fields' | 'stream' | 'range' | 'oneOf'>;
 
 /** One field of an object checked by the `fields` validator */
 export interface ObjectField {
@@ -52,12 +52,10 @@ export interface ObjectField {
     validators?: FieldValidators;
 }
 
-/** The options of the `fileRef` validator */
-export interface FileRefOptions {
-    /** The media types a file may have (`image/png`), at least one */
-    types: string[];
-    /** True when a `data:` URL of one of the image types in `types` is accepted as well */
-    dataUrl?: boolean;
+/** The options of the `stream` validator */
+export interface StreamOptions {
+    /** The media types the record may have (`image/png`), at least one; any type when absent */
+    types?: string[];
 }
 
 /** The options of each named validator. The set of names is closed */
@@ -80,8 +78,11 @@ export interface ValidatorOptions {
     vector?: 2 | 3;
     /** The value is an object whose keys are only these fields, each checked by its type, values and validators */
     fields?: Record<string, ObjectField>;
-    /** The value is a file reference `{ id, name, size, type }`, or with `dataUrl` a `data:` URL of an image type */
-    fileRef?: FileRefOptions;
+    /**
+     * The value is a stream record `{ type, size, source, name?, duration?, width?, height? }` (docs/design/statenet-media.md)
+     * whose `type` is one of `types` when they are given; a value that is not an object is left to the other validators
+     */
+    stream?: StreamOptions;
     /**
      * The value is a `mesh` geometry whose `custom` kind holds `vertices` (at most `MAX_EDIT_VERTICES` `[x, y, z]` of
      * finite numbers) and `faces` (at most `MAX_EDIT_FACES` lists of 3 to `MAX_FACE_SIDES` distinct indices into

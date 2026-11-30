@@ -1,6 +1,27 @@
 # Changelog
 
 ## Unreleased
+- **Stored media are streams, addressed by the state path of their record.** Breaking. A stored file is a stream
+  record `{ type, size, source: 'sha256:<64 hex>', name?, duration?, width?, height? }` (`isStreamRecord`), and an
+  imported text file a text record `{ type, size, name?, content }` (`isImportedTextRecord`), both from
+  `@punyts/stateui-app/core`. The hooks `transferFile`, `readFile`, `releaseFile` and `fileUrl` are replaced by
+  `upload(path, file, { onProgress, signal })` (resolves `{ path, record }`), `readStream(path, signal)` (resolves
+  `{ record, data }`) and `streamUrl(path)`; there is no release, since the server removes a stream with its record.
+  `StreamError` replaces `FileTransferError`, `STREAM_ERROR_CODES` (with `refused`) replaces `FILE_ERROR_CODES`, and
+  `MAX_STREAM_BYTES` is 100 MiB. Tests: `src/runtime/streams.test.ts`, `src/core/streams/records.test.ts`,
+  `src/dom/on/dispatcher.browser.test.ts` (not yet run).
+- **Stream messages: `upload`, `uploadCancel`, `uploadProgress`, `uploaded`, `streamRead`, `streamData`.** Breaking.
+  They replace `file`, `fileCancel`, `fileProgress`, `fileResult`, `fileRead`, `fileData`, `fileRelease` and
+  `fileReleased`; `upload` and `streamRead` carry the resolved state path, `uploaded` the path the server wrote the
+  record at. `load.streams` (`{ url, grant? }`, the instance namespace on `/paths`) replaces `load.files`, and
+  `streamUrl` builds `<url>/<path steps>?g=<grant>`, refusing `$.runtime`, `$.server` and odd steps. Read bytes are
+  cached by path and source. Tests: `src/runtime/validate.test.ts`, `src/runtime/streamUrl.test.ts`.
+- **Events `ui-stream-upload`, `ui-stream-read` and `ui-stream-url`.** Breaking. They replace `ui-file-transfer`,
+  `ui-file-read`, `ui-file-release` and `ui-file-url`; each detail names the record's path. Test:
+  `src/dom/on/dispatcher.browser.test.ts` (not yet run).
+- **The `stream` validator replaces `fileRef`.** Breaking. `{ "types"?: [media types] }`: an object value must be a
+  stream record of one of the types; the `dataUrl` option is gone. Tests: `src/core/shape/validators.test.ts`,
+  `src/core/shape/shape.test.ts`.
 - **An unknown property names the nearest ones.** `SUI-STATE-UNKNOWN` (a property, a link or a map item field the shape
   lacks) ends with `; nearest: …`: first a closed alias list (`type` for `inputType`, `value` for `checked` or
   `selected`) where the shape has the alias, then `nearestNames` over the properties a node may set (`nearestProperties`).

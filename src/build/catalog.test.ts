@@ -261,7 +261,7 @@ describe('shapeEntry', () => {
                 points: { type: 'array', validators: { points: true } },
                 origin: { type: 'array', validators: { vector: 2 } },
                 viewBox: { type: 'object', validators: { fields: viewBox } },
-                src: { type: ['string', 'object'], validators: { fileRef: { types: ['image/png'], dataUrl: true } } }
+                src: { type: ['string', 'object'], validators: { stream: { types: ['image/png'] } } }
             }
         });
         const { tag: _tag, ...component } = scanned('figure');
@@ -275,7 +275,7 @@ describe('shapeEntry', () => {
         expect(written?.d?.validators).toEqual({ pathData: true });
         expect(written?.points?.validators).toEqual({ points: true });
         expect(written?.origin?.validators).toEqual({ vector: 2 });
-        expect(written?.src?.validators).toEqual({ fileRef: { types: ['image/png'], dataUrl: true } });
+        expect(written?.src?.validators).toEqual({ stream: { types: ['image/png'] } });
     });
 
     it('should give an example that passes the graphics validators of its required properties', () => {
@@ -286,8 +286,7 @@ describe('shapeEntry', () => {
                 d: { type: 'string', required: true, validators: { pathData: true } },
                 points: { type: 'array', required: true, validators: { points: true, length: { min: 2, max: 2 } } },
                 origin: { type: 'array', required: true, validators: { vector: 3 } },
-                src: { type: ['object', 'string'], required: true, validators: { fileRef: { types: ['image/png'] } } },
-                image: { type: 'string', required: true, validators: { fileRef: { types: ['model/gltf-binary', 'image/webp'], dataUrl: true } } },
+                src: { type: ['object', 'string'], required: true, validators: { stream: { types: ['image/png'] } } },
                 material: {
                     type: 'object',
                     required: true,
@@ -297,7 +296,7 @@ describe('shapeEntry', () => {
                             opacity: { type: 'number', required: true, validators: { range: { min: 0.5, max: 1 } } },
                             side: { type: 'string', required: true, values: ['front', 'back'] },
                             blend: { type: 'string', required: true, validators: { oneOf: ['normal', 'add'] } },
-                            map: { type: 'object', required: true, validators: { fileRef: { types: ['image/jpeg'] } } },
+                            map: { type: 'object', required: true, validators: { stream: { types: ['image/jpeg'] } } },
                             offset: { type: 'array', required: true, validators: { vector: 2 } },
                             flat: { type: 'boolean', required: true },
                             note: { type: 'string', required: true },
@@ -310,7 +309,7 @@ describe('shapeEntry', () => {
 
         const example = exampleNode('figure', shape);
 
-        expect(example).toMatchObject({ fill: '#000000', d: 'M0 0', points: [[0, 0], [0, 0]], origin: [0, 0, 0], image: 'data:image/webp;base64,' });
+        expect(example).toMatchObject({ fill: '#000000', d: 'M0 0', points: [[0, 0], [0, 0]], origin: [0, 0, 0], src: { type: 'image/png', size: 0 } });
         expect(example.material).not.toHaveProperty('optional');
         expect(validateNode(shape, example, '$.app')).toEqual([]);
     });

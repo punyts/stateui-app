@@ -1,5 +1,5 @@
 import type { AppInstance } from '../core/snapshot/index.js';
-import type { FilesSource } from './fileUrl.js';
+import type { StreamsSource } from './streamUrl.js';
 import type { AppDocument, AppEventName, JsonObject, JsonValue } from '../core/types.js';
 
 export { APP_EVENTS } from '../core/types.js';
@@ -9,10 +9,10 @@ export type { AppEventName } from '../core/types.js';
 export const PROTOCOL_VERSION = 1;
 
 /** Messages the host sends to the runtime */
-export const INBOUND_TYPES = ['load', 'write', 'command', 'locale', 'theme', 'grant', 'event', 'ping', 'inspect', 'watch', 'fileProgress', 'fileResult', 'fileData', 'fileReleased', 'fileExported'] as const;
+export const INBOUND_TYPES = ['load', 'write', 'command', 'locale', 'theme', 'grant', 'event', 'ping', 'inspect', 'watch', 'uploadProgress', 'uploaded', 'streamData', 'fileExported'] as const;
 
 /** Messages the runtime sends to the host */
-export const OUTBOUND_TYPES = ['ready', 'change', 'raised', 'error', 'pong', 'file', 'fileCancel', 'fileRead', 'fileRelease', 'fileExport', 'key', 'inspected', 'watched', 'decide', 'history'] as const;
+export const OUTBOUND_TYPES = ['ready', 'change', 'raised', 'error', 'pong', 'upload', 'uploadCancel', 'streamRead', 'fileExport', 'key', 'inspected', 'watched', 'decide', 'history'] as const;
 
 /** The whole closed set of message types */
 export const MESSAGE_TYPES = [...INBOUND_TYPES, ...OUTBOUND_TYPES] as const;
@@ -59,29 +59,23 @@ export interface ProtocolError {
 }
 
 /**
- * The reasons a file transfer, read or release fails: what `fileResult`, `fileData` and `fileReleased` carry as
- * `code`, and what `transferFile`, `readFile` and `releaseFile` reject with
+ * The reasons an upload, a stream read or an export fails: what `uploaded`, `streamData` and `fileExported` carry as
+ * `code`, and what `upload`, `readStream` and `exportFile` reject with. `quota` is the owner's storage limit, `refused`
+ * the owner's authority refusing the record
  */
-export const FILE_ERROR_CODES = [
+export const STREAM_ERROR_CODES = [
     'too_large',
     'unsupported_type',
     'quota',
     'not_found',
     'unauthorized',
+    'refused',
     'offline',
     'cancelled',
     'internal'
 ] as const;
 
-export type FileErrorCode = (typeof FILE_ERROR_CODES)[number];
-
-/** What a component keeps of an uploaded file: a reference, never the bytes */
-export interface FileReference {
-    id: string;
-    name: string;
-    size: number;
-    type: string;
-}
+export type StreamErrorCode = (typeof STREAM_ERROR_CODES)[number];
 
 interface Envelope<T extends MessageType> {
     /** The protocol version, `PROTOCOL_VERSION` */
@@ -141,8 +135,11 @@ export interface LoadMessage extends Envelope<'load'> {
     active?: Record<string, string>;
     locale?: string;
     open?: { screen: string; params?: JsonValue };
-    /** Where the app's files are read on `/paths`, and the read grant the frame appends (`FilesSource`); absent where the host serves none */
-    files?: FilesSource;
+    /**
+     * Where the view's streams are read on `/paths` (the absolute URL of its instance namespace) and the read grant the
+     * frame appends (`StreamsSource`); absent where the host serves none
+     */
+    streams?: StreamsSource;
 }
 
 /** Path writes for `$.data` and `$.app`, with the icons the new revision uses for the first time */
@@ -166,7 +163,7 @@ export interface LocaleMessage extends Envelope<'locale'> {
     locale: string;
 }
 
-/** Replace the read grant of `/paths` the runtime appends to file URLs; the host sends one before the last runs out */
+/** Replace the read grant of `/paths` the runtime appends to stream URLs; the host sends one before the last runs out */
 export interface GrantMessage extends Envelope<'grant'> {
     grant: string;
 }
@@ -319,73 +316,60 @@ export interface ErrorMessage extends Envelope<'error'> {
 }
 
 /**
- * A file the user gave a component, for the host to upload. `requestId` is a positive integer the runtime makes;
- * `data` is an `ArrayBuffer` of `size` bytes that travels in the transfer list (moved, not copied)
+ * A file the user gave a component, for the host to upload to its node (`POST /paths/<owner>/<path>`). `requestId` is a
+ * positive integer the runtime makes; `path` the resolved state path where the record goes (when it holds a list, the
+ * server appends); `data` an `ArrayBuffer` of `size` bytes that travels in the transfer list (moved, not copied)
  */
-export interface FileMessage extends Envelope<'file'> {
+export interface UploadMessage extends Envelope<'upload'> {
     requestId: number;
+    path: string;
     name: string;
     size: number;
-    /** The media type of the file. Not `type`: that is the message type of the envelope */
+    /** The media type the browser gave. Not `type`: that is the message type of the envelope. The server checks the bytes */
     mediaType: string;
     data: ArrayBuffer;
 }
 
 /** The user removed the file, or the component went away: the host aborts the upload */
-export interface FileCancelMessage extends Envelope<'fileCancel'> {
+export interface UploadCancelMessage extends Envelope<'uploadCancel'> {
     requestId: number;
 }
 
 /** How many bytes of the file the host has uploaded so far */
-export interface FileProgressMessage extends Envelope<'fileProgress'> {
+export interface UploadProgressMessage extends Envelope<'uploadProgress'> {
     requestId: number;
     loaded: number;
     total: number;
 }
 
-/** The end of a transfer: the reference of the stored file, or the reason it failed */
-export type FileResultMessage = Envelope<'fileResult'> &
+/**
+ * The end of an upload: the path the server wrote the record at (the item's path when the upload's path holds a list)
+ * and the record (a stream record, or an imported text record for a text file), or the reason it failed
+ */
+export type UploadedMessage = Envelope<'uploaded'> &
     (
-        | { requestId: number; ok: true; file: FileReference }
-        | { requestId: number; ok: false; code: FileErrorCode; message: string }
+        | { requestId: number; ok: true; path: string; record: JsonObject }
+        | { requestId: number; ok: false; code: StreamErrorCode; message: string }
     );
 
 /**
- * A component asks for the bytes of a stored file (`readFile`). `requestId` is a positive integer the runtime makes;
- * `id` is the file's id from its reference. The host answers with `fileData`
+ * A component asks for the bytes of the stream whose record is at `path` (`readStream`). `requestId` is a positive
+ * integer the runtime makes. The host answers with `streamData`
  */
-export interface FileReadMessage extends Envelope<'fileRead'> {
+export interface StreamReadMessage extends Envelope<'streamRead'> {
     requestId: number;
-    id: string;
+    path: string;
 }
 
 /**
- * The answer to `fileRead`: the reference of the stored file and its bytes (`data`, an `ArrayBuffer` of `file.size`
+ * The answer to `streamRead`: the stream record at the path and its bytes (`data`, an `ArrayBuffer` of `record.size`
  * bytes that travels in the transfer list), or the reason it could not be read
  */
-export type FileDataMessage = Envelope<'fileData'> &
+export type StreamDataMessage = Envelope<'streamData'> &
     (
-        | { requestId: number; ok: true; file: FileReference; data: ArrayBuffer }
-        | { requestId: number; ok: false; code: FileErrorCode; message: string }
+        | { requestId: number; ok: true; record: JsonObject; data: ArrayBuffer }
+        | { requestId: number; ok: false; code: StreamErrorCode; message: string }
     );
-
-/**
- * A component gives a stored file back (`releaseFile`), so a field that saves often does not fill the app's quota.
- * `requestId` is a positive integer the runtime makes; `id` is the file's id from its reference. The host answers with
- * `fileReleased`
- */
-export interface FileReleaseMessage extends Envelope<'fileRelease'> {
-    requestId: number;
-    id: string;
-}
-
-/**
- * The answer to `fileRelease`: `ok: true` when the file is gone, was never there, or is kept by the host because the
- * app or its live state still references it (the host's sweep removes it once nothing does); otherwise the reason. Not
- * `fileResult`, whose `ok: true` form carries a file reference
- */
-export type FileReleasedMessage = Envelope<'fileReleased'> &
-    ({ requestId: number; ok: true } | { requestId: number; ok: false; code: FileErrorCode; message: string });
 
 /**
  * A grid asks for its records as a CSV file the user saves (`exportFile`). `source` is the resolved state path of its
@@ -402,7 +386,7 @@ export interface FileExportMessage extends Envelope<'fileExport'> {
 
 /** The answer to `fileExport`: `ok: true` with the number of rows written once the file is handed to the browser to save, otherwise the reason */
 export type FileExportedMessage = Envelope<'fileExported'> &
-    ({ requestId: number; ok: true; rows: number } | { requestId: number; ok: false; code: FileErrorCode; message: string });
+    ({ requestId: number; ok: true; rows: number } | { requestId: number; ok: false; code: StreamErrorCode; message: string });
 
 export type InboundMessage =
     | LoadMessage
@@ -415,10 +399,9 @@ export type InboundMessage =
     | PingMessage
     | InspectMessage
     | WatchMessage
-    | FileProgressMessage
-    | FileResultMessage
-    | FileDataMessage
-    | FileReleasedMessage
+    | UploadProgressMessage
+    | UploadedMessage
+    | StreamDataMessage
     | FileExportedMessage;
 export type OutboundMessage =
     | ReadyMessage
@@ -428,10 +411,9 @@ export type OutboundMessage =
     | HistoryMessage
     | ErrorMessage
     | PongMessage
-    | FileMessage
-    | FileCancelMessage
-    | FileReadMessage
-    | FileReleaseMessage
+    | UploadMessage
+    | UploadCancelMessage
+    | StreamReadMessage
     | FileExportMessage
     | KeyMessage
     | InspectedMessage
