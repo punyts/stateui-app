@@ -26,7 +26,7 @@ import { createStreamUrls } from './streamUrl.js';
 import { createFileExports } from './fileExport.js';
 import { describeNode, nodesAt, nodesOf, rectOf } from './inspect.js';
 import { MAX_ERROR_TEXT, MAX_ERRORS } from './limits.js';
-import { createChunkLoader } from './load3d.js';
+import { createChunkLoader } from './chunkLoader.js';
 import { INBOUND_TYPES, MAX_FLOATING, POPOVER_TOGGLE_EVENT, PROTOCOL_VERSION } from './messages.js';
 import type {
     CommandMessage,
@@ -50,11 +50,13 @@ import type {
     ThemeMessage,
     WriteMessage
 } from './messages.js';
+import type { PackageSet } from './packages.js';
 import { runCommandMessage } from './runCommandMessage.js';
 import { isRuntimeProperty } from './runtimeProperties.js';
 import { validateMessage } from './validate.js';
 import { noRequests, pageRequests } from '../dom/mount/requests.js';
 import type { LogicRequestAdapter } from '../core/logic/index.js';
+import type { LeaveAdapter } from '../core/route/index.js';
 
 const STEP_NAME = 'runtime-load';
 const ICONS_PATH = '$.runtime.icons';
@@ -95,6 +97,17 @@ export interface RuntimeOptions {
      * request effects fail with a reason
      */
     request?: LogicRequestAdapter;
+    /**
+     * Loads another page of the page's origin for `navigate` with a `/…` target (`MountOptions.leave`). Absent: the app
+     * cannot leave its page. A host passes it only for an app that is the page itself
+     */
+    leave?: LeaveAdapter;
+    /**
+     * The runtime packages of the page (docs/design/stateui-runtime-packages.md): before a `load`, or a `write` of a
+     * node, the packages of the components it names are loaded, and the messages that come meanwhile wait in order.
+     * Its library, overlays and functions are the ones the runtime uses. Absent: every component is in `library` already
+     */
+    packages?: PackageSet;
 }
 
 /** How many messages the runtime dropped, by reason */
@@ -245,11 +258,18 @@ export interface RuntimeCore {
  *
  * Chunks (G3.3): when `load` names a `3d` chunk in `chunks`, the dispatcher gets the `load3d` hook, which a `scene3d`
  * asks with `ui-load-3d`. It adds one `<script src="./<hash>.js">` to the page (`createChunkLoader`), resolves with
- * `globalThis.__stateui3d` once the script has run, rejects with a `Load3dError` (`load_failed`, `script_error`,
+ * `globalThis.__stateui3d` once the script has run, rejects with a `ChunkLoadError` (`load_failed`, `script_error`,
  * `timeout` after `CHUNK_LOAD_TIMEOUT_MS`) and returns the same promise on later calls, across loads too. An error the
  * chunk throws while it loads is its load's `script_error`, not a `SUI-RUN-BINDING`. Without `chunks` there is no hook,
  * so the event goes unanswered and the scene shows its `_fallback`; an app with no scene never asks, so the script is
  * never requested.
+ *
+ * Runtime packages (docs/design/stateui-runtime-packages.md): with `packages`, a `load` or `write` that names components
+ * of a package not yet loaded waits while `prepare` loads those packages in parallel; the messages after it queue in
+ * order behind it (a `ping` does not). Once settled, the document, instance and write values are passed through
+ * `substitute`, so a node of a package that failed mounts as the placeholder with a `SUI-PACKAGE-LOAD`, posted with the
+ * app's other errors, and the rest of the document mounts. An error event of a package script still loading is the
+ * package's, not a `SUI-RUN-BINDING`.
  */
 export function createRuntime(options: RuntimeCoreOptions): RuntimeCore {
     const { host, nonce, library } = options;
@@ -432,8 +452,17 @@ export function createRuntime(options: RuntimeCoreOptions): RuntimeCore {
         for (const [name, icon] of Object.entries(icons)) if (!documentIcons.has(name)) store.set(`${ICONS_PATH}.${name}`, icon as never);
     }
 
-    function load(message: LoadMessage): void {
+    function load(asked: LoadMessage): void {
         teardown();
+        // A node whose package did not load is mounted as the placeholder, so the rest of the document mounts
+        const document = options.packages?.substitute(asked.document, '$') ?? { value: asked.document, errors: [] };
+        const instance = asked.instance === undefined ? undefined : options.packages?.substitute(asked.instance, '$');
+        const packageErrors = document.errors;
+        const message: LoadMessage = {
+            ...asked,
+            document: document.value,
+            ...(instance !== undefined && { instance: instance.value })
+        };
         hostKeys = new Set(message.keys ?? []);
         urls.set(message.streams);
         documentIcons = appIconNames(message.document.icons);
@@ -483,10 +512,11 @@ export function createRuntime(options: RuntimeCoreOptions): RuntimeCore {
                     mode: message.mode ?? 'standalone',
                     route: options.route ?? false,
                     ...(options.inPage === true && { embedded: true }),
-                    ...(options.functions !== undefined && { functions: options.functions }),
+                    ...(options.packages !== undefined ? { functions: options.packages.functions() } : options.functions !== undefined && { functions: options.functions }),
                     ...(options.apps !== undefined && { apps: options.apps }),
                     ...(options.request !== undefined ? { request: options.request } : options.inPage === true ? { request: pageRequests(host) } : { request: FRAME_REQUESTS }),
-                    ...(message.instance !== undefined && { instance: message.instance })
+                    ...(message.instance !== undefined && { instance: message.instance }),
+                    ...(options.leave !== undefined && { leave: options.leave })
                 }
             );
         } finally {
@@ -496,7 +526,7 @@ export function createRuntime(options: RuntimeCoreOptions): RuntimeCore {
             if (pageLocale !== undefined) registerMountStep(LOCALE_STEP_NAME, pageLocale);
         }
         if (!app.store) {
-            postErrors(app.errors);
+            postErrors([...packageErrors, ...app.errors]);
             return;
         }
         mounted = app;
@@ -509,7 +539,7 @@ export function createRuntime(options: RuntimeCoreOptions): RuntimeCore {
             command({ type: 'command', target: screen, command: 'navigate', ...(params !== undefined && { value: params }) } as CommandMessage);
         }
         scheduleRelease();
-        if (app.errors.length > 0) postErrors(app.errors);
+        if (packageErrors.length + app.errors.length > 0) postErrors([...packageErrors, ...app.errors]);
         post({ type: 'ready' });
     }
 
@@ -546,7 +576,7 @@ export function createRuntime(options: RuntimeCoreOptions): RuntimeCore {
      * node's own state on the node without knowing where the node is. A whole node below `$.app` (a value with a `component`) is mounted as a load would
      * mount it, and removing a node removes its links; every other write is a plain store write
      */
-    function applyWrite(app: MountedApp, store: NonNullable<MountedApp['store']>, asked: PathWrite): BuildError[] {
+    function applyWrite(app: MountedApp, store: NonNullable<MountedApp['store']>, asked: PathWrite, origin: typeof SYNC_WRITE | undefined): BuildError[] {
         let write = asked;
         if (asked.path.startsWith('#')) {
             const path = pathOfReference(store, asked.path);
@@ -556,10 +586,10 @@ export function createRuntime(options: RuntimeCoreOptions): RuntimeCore {
         // A runtime property the host still has from an older view is the component's own, so it is not written over
         if (isRuntimeProperty(store, library, write.path)) return [];
         const inApp = NODE_PREFIXES.some((prefix) => write.path.startsWith(prefix));
-        if (inApp && write.remove !== true && isNodeValue(write.value)) return app.writeNode(write.path, write.value as never, SYNC_WRITE);
+        if (inApp && write.remove !== true && isNodeValue(write.value)) return app.writeNode(write.path, write.value as never, origin);
         let done: boolean;
-        if (write.remove === true) done = inApp && isNodeValue(store.get(write.path as never)) ? app.removeNode(write.path, SYNC_WRITE) : store.delete(write.path, SYNC_WRITE);
-        else done = store.set(write.path, write.value as never, SYNC_WRITE);
+        if (write.remove === true) done = inApp && isNodeValue(store.get(write.path as never)) ? app.removeNode(write.path, origin) : store.delete(write.path, origin);
+        else done = store.set(write.path, write.value as never, origin);
         return done ? [] : [buildError('SUI-RUN-WRITE', { path: write.path, statePath: write.path })];
     }
 
@@ -572,9 +602,12 @@ export function createRuntime(options: RuntimeCoreOptions): RuntimeCore {
         }
         if (message.icons) writeIcons(store, message.icons);
         const refused: BuildError[] = [];
-        for (const write of message.writes) {
+        for (const asked of message.writes) {
+            const substituted = asked.value === undefined || options.packages === undefined ? undefined : options.packages.substitute(asked.value, asked.path);
+            if (substituted !== undefined) refused.push(...substituted.errors);
+            const write: PathWrite = substituted === undefined ? asked : { ...asked, value: substituted.value };
             try {
-                refused.push(...applyWrite(app, store, write));
+                refused.push(...applyWrite(app, store, write, message.logic === true && options.inPage === true ? undefined : SYNC_WRITE));
             } catch (thrown) {
                 report.error('runtime write failed', { path: write.path, reason: String(thrown) });
                 refused.push(buildError('SUI-RUN-WRITE', { path: write.path, statePath: write.path }));
@@ -802,6 +835,44 @@ export function createRuntime(options: RuntimeCoreOptions): RuntimeCore {
         }
     }
 
+    /** Messages that came while the packages a message needs were loading, in order */
+    const waiting: InboundMessage[] = [];
+    /** The packages being loaded for the first waiting message; undefined while none are */
+    let gate: Promise<void> | undefined;
+
+    /** The packages a message needs that are still to load: those of the components a load or a node write names */
+    function prepare(message: InboundMessage): Promise<void> | undefined {
+        const packages = options.packages;
+        if (packages === undefined) return undefined;
+        if (message.type === 'load') return packages.prepare([message.document, message.instance, message.state?.app]);
+        if (message.type === 'write') return packages.prepare(message.writes.map((write) => write.value));
+        return undefined;
+    }
+
+    /** Handles a message, or keeps it until the packages it (or one before it) needs have loaded; `ping` never waits */
+    function accept(message: InboundMessage): void {
+        if (disposed) return;
+        if (gate === undefined && message.type !== 'ping') {
+            const loading = prepare(message);
+            if (loading !== undefined) {
+                gate = loading.then(() => {
+                    gate = undefined;
+                    for (const next of waiting.splice(0)) accept(next);
+                });
+            }
+        }
+        if (gate !== undefined && message.type !== 'ping') {
+            waiting.push(message);
+            return;
+        }
+        try {
+            handle(message);
+        } catch (error) {
+            report.error('runtime message failed', { type: message.type, reason: String(error) });
+            postErrors([buildError('SUI-RUN-BINDING', { component: 'runtime', path: '$', statePath: '$' })]);
+        }
+    }
+
     function onMessage(data: unknown): void {
         const result = validateMessage(data);
         if (!result.ok) {
@@ -817,19 +888,14 @@ export function createRuntime(options: RuntimeCoreOptions): RuntimeCore {
             dropped.unhandled += 1;
             return;
         }
-        try {
-            handle(message as InboundMessage);
-        } catch (error) {
-            report.error('runtime message failed', { type: message.type, reason: String(error) });
-            postErrors([buildError('SUI-RUN-BINDING', { component: 'runtime', path: '$', statePath: '$' })]);
-        }
+        accept(message as InboundMessage);
     }
 
     function onFailure(event: Event): void {
         // The browser raises this when a resize handler changes layout again; nothing failed
         if (event instanceof ErrorEvent && event.error == null && BENIGN_ERROR.test(event.message)) return;
         // A chunk script that throws while it loads fails its load, which the scene reports as SUI-RUN-3D
-        if (chunks.owns(event)) return;
+        if (chunks.owns(event) || options.packages?.owns(event) === true) return;
         postErrors([buildError('SUI-RUN-BINDING', { component: 'runtime', path: '$', statePath: '$' })]);
     }
 

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CHUNK_LOAD_TIMEOUT_MS } from './limits.js';
-import { createChunkLoader, Load3dError, SCENE3D_GLOBAL } from './load3d.js';
+import { createChunkLoader, ChunkLoadError, SCENE3D_GLOBAL } from './chunkLoader.js';
 
 const HASH = '0123456789abcdef';
 const SRC = `https://runtime.test/runtime/${HASH}.js`;
@@ -103,7 +103,7 @@ describe('3D chunk loader', () => {
         const error = await loading.catch((thrown: unknown) => thrown);
 
         // Assert
-        expect(error).toBeInstanceOf(Load3dError);
+        expect(error).toBeInstanceOf(ChunkLoadError);
         expect(error).toMatchObject({ code: 'load_failed' });
         expect(load3d()).toBe(loading);
         expect(scripts).toHaveLength(1);

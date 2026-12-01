@@ -3,7 +3,7 @@ import type { NodeOptions } from '@punyts/stateui';
 import type { BuildError } from '../../core/errors/index.js';
 import type { ComponentToken } from '../../core/theme/index.js';
 import type { ComponentLibrary } from '../../core/resolve/index.js';
-import type { RouteState } from '../../core/route/index.js';
+import type { LeaveAdapter, RouteState } from '../../core/route/index.js';
 import type { AppInstance } from '../../core/snapshot/index.js';
 import type { FunctionCatalog } from '../../core/functions/index.js';
 import type { LogicRequestAdapter } from '../../core/logic/index.js';
@@ -124,6 +124,11 @@ export interface MountOptions {
      * never calls a route with the viewer's cookies unless its host passes an adapter
      */
     request?: LogicRequestAdapter;
+    /**
+     * Loads another page of the app's origin, for `navigate` with a `/…` target (`pageLeave` loads it in the window).
+     * Absent: such a `navigate` fails, so only an app its host lets be the page leaves it
+     */
+    leave?: LeaveAdapter;
     /**
      * True when the app is mounted inside another app's component: `$.runtime.embedded` is set, so the app leaves the
      * document's title alone. The app host's answer sets it, with `route: false`

@@ -1,4 +1,4 @@
-import type { ComponentCategory } from './categories.js';
+import type { ComponentCategory, RuntimePackageName } from './categories.js';
 import type { ComponentToken } from '../theme/types.js';
 import type { JsonValue } from '../types.js';
 
@@ -193,6 +193,8 @@ export interface Shape {
     tokenGroup?: string;
     /** The component's category, for search and the category index; absent until the library curates it */
     category?: ComponentCategory;
+    /** The runtime package the component's element is built into; absent until the library assigns one */
+    package?: RuntimePackageName;
     /** Three to eight one-line phrases of what the component is for, searched first; absent until curated */
     purposes?: string[];
     /**

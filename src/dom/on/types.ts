@@ -3,7 +3,7 @@ import type { BuildError } from '../../core/errors/index.js';
 import type { HistoryStep, RequestDecision } from '../../core/on/index.js';
 import type { ComponentLibrary } from '../../core/resolve/index.js';
 import type { JsonValue } from '../../core/types.js';
-import type { Load3d, Scene3dChunk } from '../../runtime/load3d.js';
+import type { Load3d, Scene3dChunk } from '../../runtime/chunkLoader.js';
 import type { ReadStream, StreamData, Upload, UploadProgress, UploadResult } from '../../runtime/streams.js';
 import type { StreamUrl } from '../../runtime/streamUrl.js';
 import type { ExportFile, FileExportSpec } from '../../runtime/fileExport.js';
@@ -78,7 +78,7 @@ export const LOAD_3D_EVENT = 'ui-load-3d';
 
 /**
  * The `detail` of `ui-load-3d`. The dispatcher calls `respond` once, synchronously, with the promise `hooks.load3d`
- * returns (it resolves with `globalThis.__stateui3d` and rejects with a `Load3dError`), and stops the event. When the
+ * returns (it resolves with `globalThis.__stateui3d` and rejects with a `ChunkLoadError`), and stops the event. When the
  * host gives no hook (no chunk is served) `respond` is never called, so the scene treats an event that comes back
  * unanswered as a renderer it cannot load and shows its `_fallback`
  */

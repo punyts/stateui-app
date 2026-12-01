@@ -3,7 +3,7 @@ import { buildError } from '../core/errors/index.js';
 import type { BuildError } from '../core/errors/index.js';
 import type { ComponentToken } from '../core/theme/index.js';
 import { typesOf } from '../core/shape/index.js';
-import type { ComponentCategory, ObjectField, PropertyShape, Shape, ValidatorOptions } from '../core/shape/index.js';
+import type { ComponentCategory, ObjectField, RuntimePackageName, PropertyShape, Shape, ValidatorOptions } from '../core/shape/index.js';
 import type { ExposedPath, ScannedComponent } from '../core/convention/index.js';
 import type { JsonObject, JsonValue, Node } from '../core/types.js';
 import type { PatternCatalogEntry } from './patterns.js';
@@ -52,6 +52,8 @@ interface EntryBase {
 /** The keys search reads: the category and the purpose phrases. An entry carries each when its file declares it */
 export interface SearchKeys {
     category?: ComponentCategory;
+    /** The runtime package the component is built into (docs/design/stateui-runtime-packages.md) */
+    package?: RuntimePackageName;
     purposes?: string[];
 }
 
@@ -279,6 +281,7 @@ export function exampleNode(name: string, shape: Shape): Node {
 function searchKeysOf(source: SearchKeys): SearchKeys {
     return {
         ...(source.category === undefined ? {} : { category: source.category }),
+        ...(source.package === undefined ? {} : { package: source.package }),
         ...(source.purposes === undefined ? {} : { purposes: source.purposes })
     };
 }

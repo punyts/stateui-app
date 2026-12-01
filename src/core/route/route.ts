@@ -1,4 +1,6 @@
 import { nearestNames } from '../assemble/nearest.js';
+import { routeProblem } from '../logic/request.js';
+import { isPageTarget } from './page.js';
 import { cloneJson, isObject } from '../resolve/merge.js';
 import { fitsType } from '../shape/fit.js';
 import type { PropertyType } from '../shape/index.js';
@@ -137,12 +139,19 @@ export interface NavigateProblem {
 }
 
 /**
- * Checks a `navigate` command before it runs: the target must be a screen (a template target is not checked), and
+ * Checks a `navigate` command before it runs: the target must be a screen or a page of the origin (`/apps/{id}`, a
+ * route as a request effect has), a target from state or a template is not checked, and
  * the literal params must be declared and fit; a param whose value is only known at run time is checked by name only
  */
 export function checkNavigate(screens: RouteScreens | undefined, target: JsonValue | undefined, params: JsonValue | undefined): NavigateProblem | undefined {
     if (typeof target !== 'string' || target === '') return { code: 'SUI-ROUTE-SCREEN', reason: 'navigate needs the screen name as its target' };
-    if (target.includes('{{')) return undefined;
+    if (target.includes('{{') || target.startsWith('$.') || target.startsWith('#')) return undefined;
+    if (isPageTarget(target)) {
+        const problem = routeProblem(target);
+        if (problem !== undefined) return { code: 'SUI-ROUTE-SCREEN', reason: problem.replace('"route"', 'a page target') };
+        if (params !== undefined && params !== null && !isObject(params) && !isDynamic(params)) return { code: 'SUI-ROUTE-PARAMS', reason: 'the params of navigate must be an object' };
+        return undefined;
+    }
     if (screens === undefined || !Object.hasOwn(screens, target)) return { code: 'SUI-ROUTE-SCREEN', reason: unknownScreen(screens, target) };
     if (params !== undefined && params !== null && !isObject(params)) {
         return isDynamic(params) ? undefined : { code: 'SUI-ROUTE-PARAMS', reason: 'the params of navigate must be an object' };

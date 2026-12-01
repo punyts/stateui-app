@@ -9,7 +9,7 @@ import type { Link } from '../../core/links/index.js';
 import { DEFAULT_LOCALE, extractBaseOverlay } from '../../core/locale/index.js';
 import { RUNTIME_PATHS, applyLinks, disposeLinks, extractLinks, isLinkApplied } from '../../core/links/index.js';
 import { cloneJson, entryShape, resolveNode } from '../../core/resolve/index.js';
-import { APP_COMPONENT, ROUTE_PATH, initialRoute, isRouteRefusal, routeTo, screenPath } from '../../core/route/index.js';
+import { APP_COMPONENT, ROUTE_PATH, initialRoute, isPageTarget, isRouteRefusal, pageHref, routeTo, screenPath } from '../../core/route/index.js';
 import type { RouteState } from '../../core/route/index.js';
 import { isNodeValue } from '../../core/resolve/merge.js';
 import type { ComponentLibrary } from '../../core/resolve/index.js';
@@ -379,9 +379,18 @@ export function mountApp(
     const loading = functions?.prepare(functionPaths([document, ...placedTemplates(library, [state.app, state.screens])]));
     if (loading === undefined) mount(host, store, '$', { callable, resolver, nodeOptions: context.options });
     const navigate =
-        screens === undefined
+        screens === undefined && options.leave === undefined
             ? undefined
             : (screen: string, params: JsonValue | undefined): string | undefined => {
+                  // A page of the origin: the app is left for it, when its host gives a way to
+                  if (isPageTarget(screen)) {
+                      const href = pageHref(screen, params);
+                      if (typeof href !== 'string') return href.reason;
+                      if (options.leave === undefined) return `the app cannot leave its page for ${href}: its host gives no way to`;
+                      options.leave(href);
+                      return undefined;
+                  }
+                  if (screens === undefined) return `the app has no screens, so it cannot navigate to "${screen}"`;
                   const current: unknown = store.get(ROUTE_PATH as never);
                   const route = routeTo(screens, screen, params, typeof current === 'object' && current !== null ? (current as RouteState) : undefined);
                   if (isRouteRefusal(route)) return route.reason;
@@ -477,6 +486,7 @@ export function mountApp(
                 },
                 ...(functions ? { functions } : {}),
                 request: options.request ?? (options.embedded === true ? EMBEDDED_REQUESTS : pageRequests(host)),
+                ...(options.leave !== undefined ? { leave: options.leave } : {}),
                 ...(mode === 'full' ? { side: 'browser' as const } : {})
             });
         } catch (error) {

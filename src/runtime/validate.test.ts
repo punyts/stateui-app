@@ -37,6 +37,7 @@ describe('runtime message validator', () => {
             instance: { app: {}, screens: { home: {} }, route: { screen: 'home', params: { id: 'p1' } }, theme: { active: { mode: 'dark' } }, data: { bag: {} } }
         }),
         base('write', { writes: [{ path: '$.data.a', value: 1 }, { path: '$.app.children.x', remove: true }] }),
+        base('write', { writes: [{ path: '$.data.a', value: 1 }], logic: true }),
         base('write', { writes: [{ path: '$.runtime.sync', value: { mode: 'full', status: 'offline', waiting: 2 } }, { path: '$.theme.mode', value: 'dark' }] }),
         base('event', { name: 'sync.rejected', payload: { path: '$.data.a', reason: 'no' } }),
         base('event', { name: 'sync.requested', payload: { id: 'r-1', path: '$.data.a' } }),
@@ -100,6 +101,7 @@ describe('runtime message validator', () => {
         ['change to $.runtime', base('change', { change: { id: 'c', path: '$.runtime.sync.status', op: 'set', value: 'x' } })],
         ['change to $.server', base('change', { change: { id: 'c', path: '$.server.token', op: 'set', value: 'x' } })],
         ['change with a long id', base('change', { change: { id: 'x'.repeat(129), path: '$.data.a', op: 'set', value: 1 } })],
+        ['write with a logic flag that is not a boolean', base('write', { writes: [{ path: '$.data.a', value: 1 }], logic: 'yes' })],
         ['write to $.server', base('write', { writes: [{ path: '$.server.token', value: 1 }] })],
         ['write to $.runtime', base('write', { writes: [{ path: '$.runtime.icons.a', value: 1 }] })],
         ['write to a prototype path', base('write', { writes: [{ path: '$.data.__proto__.x', value: 1 }] })],

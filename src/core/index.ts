@@ -34,6 +34,8 @@ export {
     OBJECT_FIELD_TYPES,
     checkPurposes,
     isComponentCategory,
+    isRuntimePackageName,
+    RUNTIME_PACKAGES,
     normalizePurpose,
     PROPERTY_KEYS,
     PROPERTY_TYPES,
@@ -58,6 +60,7 @@ export type {
     PayloadKind,
     ColorForm,
     ComponentCategory,
+    RuntimePackageName,
     FieldValidators,
     StreamOptions,
     KeyRule,
@@ -568,6 +571,8 @@ export { checkSharedData } from './validate/index.js';
 export type { AppValidation, AppValidationError, AssembleOptions, AssembleResult, PartSource, ValidateAppOptions } from './assemble/index.js';
 export { splitDocument } from './convert/index.js';
 export type { SplitInput, SplitProblem, SplitRename, SplitResult } from './convert/index.js';
+export { MAX_PAGE_PATH, isPageTarget, pageHref, pagePathProblem } from './route/index.js';
+export type { LeaveAdapter } from './route/index.js';
 export { NAVIGATE_COMMAND, ROUTE_PATH, checkNavigate, initialRoute, isRouteRefusal, keptRoutes, paramDefaults, routeTo } from './route/index.js';
 export type { NavigateProblem, RouteScreens, RouteState } from './route/index.js';
 export { APP_COMPONENT, findAppNodes, screenPath } from './route/index.js';

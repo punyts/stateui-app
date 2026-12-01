@@ -11,7 +11,12 @@ import { COMMAND_NEEDS, MAX_PATTERN_LENGTH, MAX_SUMMARY_LENGTH, PAYLOAD_KINDS, P
 import type { CommandNeed, PayloadKind, PropertyShape, PropertyType, Shape } from './types.js';
 import type { ComponentToken } from '../theme/types.js';
 import { VALIDATORS, isValidatorName } from './validators.js';
-import { COMPONENT_CATEGORIES, MAX_PURPOSE_LENGTH, checkPurposes, isComponentCategory } from './categories.js';
+import { COMPONENT_CATEGORIES, MAX_PURPOSE_LENGTH, RUNTIME_PACKAGES, checkPurposes, isComponentCategory, isRuntimePackageName } from './categories.js';
+
+/** `SUI-BUILD-PACKAGE` for a file whose `package` is not one of the runtime packages */
+export function packageError(file: string): BuildError {
+    return buildError('SUI-BUILD-PACKAGE', { file, name: RUNTIME_PACKAGES.join(', ') });
+}
 
 /** `SUI-BUILD-CATEGORY` for a file: a missing category, or one not in the list */
 export function categoryError(file: string): BuildError {
@@ -715,6 +720,18 @@ export const SHAPE_KEYS: readonly KeyRule<Shape>[] = [
                 return;
             }
             shape.category = value;
+        }
+    },
+    {
+        name: 'package',
+        type: 'any',
+        required: false,
+        rule(value, shape, context) {
+            if (!isRuntimePackageName(value)) {
+                context.errors.push(packageError(context.file));
+                return;
+            }
+            shape.package = value;
         }
     },
     {

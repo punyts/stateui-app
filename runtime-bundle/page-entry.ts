@@ -1,31 +1,28 @@
-import { libraryFromCatalog } from '@punyts/stateui-app/core';
-import type { CatalogSource } from '@punyts/stateui-app/core';
 import { mountApp } from '@punyts/stateui-app';
-import { createRuntime, PAGE_GLOBAL } from '@punyts/stateui-app/runtime';
+import { createPackageSet, createRuntime, PAGE_GLOBAL } from '@punyts/stateui-app/runtime';
 import type { StateuiPage } from '@punyts/stateui-app/runtime';
-import catalog from '@punyts/stateui-components/catalog.json' with { type: 'json' };
-import { COMPONENT_FUNCTIONS } from '@punyts/stateui-components/functions';
-import { register } from '@punyts/stateui-components/register';
-import overlays from 'virtual:component-overlays';
+import { core, manifest } from 'virtual:runtime-core';
+import { PLACEHOLDER } from './placeholder.ts';
 
 /**
- * Entry of the page bundle: the script a page loads to mount apps in its own elements rather than in frames. It
- * registers the component library and sets `window.stateuiPage` (`StateuiPage`), which a host script (the live view of
+ * Entry of the page's `core` runtime package: the script a page loads to mount apps in its own elements rather than in
+ * frames. It registers the `core` components, loads the other packages from beside its own script when a document uses
+ * their components, and sets `window.stateuiPage` (`StateuiPage`), which a host script (the live view of
  * `@punyts/stateui-mcp`) and the page's own scripts use
  */
-register(window);
-const library = libraryFromCatalog(catalog as unknown as CatalogSource);
-const functions = [COMPONENT_FUNCTIONS];
-/** The folder of this script: the server serves the 3D chunk beside it */
+/** The folder of this script: the server serves the packages and the 3D chunk beside it */
 const script = document.currentScript instanceof HTMLScriptElement ? document.currentScript.src : '';
 const chunkBase = script === '' ? './' : new URL('./', script).href;
+const packages = createPackageSet(window, { core, manifest, placeholder: PLACEHOLDER, base: chunkBase });
 
 const page: StateuiPage = {
-    library,
-    functions,
-    componentOverlays: overlays,
+    library: packages.library,
+    functions: () => packages.functions(),
+    componentOverlays: packages.componentOverlays,
+    loadPackages: (document) => packages.prepare([document]) ?? Promise.resolve(),
     mountApp,
-    createRuntime: (options) => createRuntime({ ...options, library, componentOverlays: overlays, functions, inPage: true, chunkBase })
+    createRuntime: (options) =>
+        createRuntime({ ...options, library: packages.library, componentOverlays: packages.componentOverlays, packages, inPage: true, chunkBase })
 };
 
 (window as unknown as Record<string, unknown>)[PAGE_GLOBAL] = page;

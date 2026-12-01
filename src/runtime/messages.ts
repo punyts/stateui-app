@@ -146,6 +146,12 @@ export interface LoadMessage extends Envelope<'load'> {
 export interface WriteMessage extends Envelope<'write'> {
     writes: PathWrite[];
     icons?: IconsMap;
+    /**
+     * True: the writes are the app's own changes, so its logic runs on them, as on a user's. Only for a host that is the
+     * only writer of an unsynced app (a page that runs it in place); a synced app's writes come from the sync and the
+     * logic skips them, so several windows run each transition once
+     */
+    logic?: boolean;
 }
 
 /**

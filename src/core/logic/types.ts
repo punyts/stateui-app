@@ -438,6 +438,8 @@ export interface LogicHost {
     schedule?(ms: number, run: () => void): () => void;
     /** The document's screens, which `navigate` moves `$.route` between; without it every `navigate` fails */
     screens?(): RouteScreens | undefined;
+    /** Loads another page of the app's origin (`navigate` with a `/…` target); without it such a `navigate` fails */
+    leave?(path: string): void;
     /** The functions this side runs; without them a compute unit or a function call fails when it runs */
     functions?: FunctionLookup;
     /**

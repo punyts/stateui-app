@@ -2,8 +2,8 @@ import { buildError } from '../errors/index.js';
 import type { BuildError } from '../errors/index.js';
 import { entryShape, resolveNode } from '../resolve/index.js';
 import type { ComponentLibrary, DocumentComposed } from '../resolve/index.js';
-import { MAX_SUMMARY_LENGTH, categoryError, checkPurposes, isComponentCategory, purposesError } from '../shape/index.js';
-import type { ComponentCategory, Shape } from '../shape/index.js';
+import { MAX_SUMMARY_LENGTH, categoryError, checkPurposes, isComponentCategory, isRuntimePackageName, packageError, purposesError } from '../shape/index.js';
+import type { ComponentCategory, RuntimePackageName, Shape } from '../shape/index.js';
 import { RESERVED_KEYS } from '../types.js';
 import type { JsonObject, JsonValue, Node } from '../types.js';
 
@@ -32,16 +32,23 @@ export interface ParsedComposed {
     /** One line, at most `MAX_SUMMARY_LENGTH` characters; absent when the file has none */
     summary?: string;
     category?: ComponentCategory;
+    /** The runtime package the component goes in; absent when the file names none */
+    package?: RuntimePackageName;
     /** Three to eight one-line phrases; absent when the file has none */
     purposes?: string[];
     errors: BuildError[];
 }
 
 /** Reads and checks the search keys of a composed file with the shape rules; a bad value is an error and left out */
-function readSearchKeys(json: JsonObject, file: string): Pick<ParsedComposed, 'summary' | 'category' | 'purposes'> & { errors: BuildError[] } {
+function readSearchKeys(json: JsonObject, file: string): Pick<ParsedComposed, 'summary' | 'category' | 'package' | 'purposes'> & { errors: BuildError[] } {
     const errors: BuildError[] = [];
-    const out: Pick<ParsedComposed, 'summary' | 'category' | 'purposes'> = {};
+    const out: Pick<ParsedComposed, 'summary' | 'category' | 'package' | 'purposes'> = {};
     const { summary, category, purposes } = json;
+    const runtimePackage = json['package'];
+    if (runtimePackage !== undefined) {
+        if (isRuntimePackageName(runtimePackage)) out.package = runtimePackage;
+        else errors.push(packageError(file));
+    }
     if (summary !== undefined) {
         if (typeof summary === 'string' && summary.trim() !== '' && summary.length <= MAX_SUMMARY_LENGTH && !/[\r\n]/.test(summary)) out.summary = summary;
         else errors.push(buildError('SUI-BUILD-SUMMARY', { file, limit: MAX_SUMMARY_LENGTH }));
@@ -132,8 +139,8 @@ export function withoutExposes(tree: Node): Node {
 
 /**
  * Reads the JSON of a `*.composed.json`: a default tree (an object with a `component` name), its `exposes` map and
- * the search keys `summary`, `category` and `purposes` (checked with the shape rules). The tree comes back without
- * those four keys. A file that is not a tree is `SUI-BUILD-SHAPE`; an `exposes` that is not an
+ * the search keys `summary`, `category` and `purposes` and the runtime `package` (checked with the shape rules). The
+ * tree comes back without those five keys. A file that is not a tree is `SUI-BUILD-SHAPE`; an `exposes` that is not an
  * object of non-empty descriptions is `SUI-BUILD-EXPOSES`. Whether each path resolves needs the library, so
  * `checkComposedExposes` does that once every component is known
  */
@@ -141,7 +148,7 @@ export function parseComposed(json: unknown, file: string): ParsedComposed {
     if (!isObject(json) || typeof json[RESERVED_KEYS.component] !== 'string') {
         return { exposes: [], errors: [buildError('SUI-BUILD-SHAPE', { file, name: '$' })] };
     }
-    const { summary: _summary, category: _category, purposes: _purposes, ...treeKeys } = withoutExposes(json as Node);
+    const { summary: _summary, category: _category, package: _package, purposes: _purposes, ...treeKeys } = withoutExposes(json as Node);
     const tree = treeKeys as Node;
     const { errors: searchErrors, ...search } = readSearchKeys(json, file);
     const raw = json[EXPOSES_KEY];

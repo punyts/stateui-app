@@ -1,112 +1,266 @@
 import { createHash } from 'node:crypto';
-import { readdirSync } from 'node:fs';
+import { existsSync, readdirSync, realpathSync } from 'node:fs';
 import { mkdir, readdir, rm, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { gzipSync } from 'node:zlib';
 import { build } from 'esbuild';
-import type { Plugin } from 'esbuild';
+import type { Metafile, Plugin } from 'esbuild';
 
-/** What the API reads to serve the bundle: the content hash and the name of the script file */
-export interface RuntimeBundleManifest {
-    hash: string;
+/**
+ * The runtime packages (docs/design/stateui-runtime-packages.md), in load order. `core` is the runtime with the
+ * everyday components and loads first; the others load when a document uses one of their components. The 3D chunk of
+ * `@punyts/stateui-3d` is built on its own
+ */
+export const PACKAGE_NAMES = ['core', 'extended', 'graphics'] as const;
+export type PackageName = (typeof PACKAGE_NAMES)[number];
+
+/** One package in the manifest: its script, its components and the packages it needs besides `core` */
+export interface ManifestPackage {
     script: string;
-    /** The page bundle's script (page-entry.ts), content-hashed too; absent when the build had no page entry */
-    page?: string;
-    /** The names of the catalog components the bundle was built with, so a server can tell when it is out of date */
+    components: string[];
+    needs: string[];
+}
+
+/** What a server reads to serve the runtime: the frame's core script, the page's core script and every package */
+export interface RuntimeBundleManifest {
+    /** The hash of the frame's `core` script */
+    hash: string;
+    /** The frame's `core` script, `<hash>.js`: the runtime page loads it */
+    script: string;
+    /** The page's `core` script (page-entry.ts), content-hashed too */
+    page: string;
+    /** Every package with its script; the servers serve each beside the core scripts */
+    packages: Record<PackageName, ManifestPackage>;
+    /** The names of every catalog component the packages were built with, so a server can tell when they are out of date */
     components: string[];
 }
 
 export interface RuntimeBundleOptions {
-    /** The bundle entry file */
+    /** The frame's entry file */
     entry: string;
-    /** The page bundle's entry file, built beside it into the same folder */
-    pageEntry?: string;
-    /** The folder the script and `manifest.json` are written to; files of earlier builds are removed from it */
+    /** The page bundle's entry file */
+    pageEntry: string;
+    /** The folder the scripts and `manifest.json` are written to; files of earlier builds are removed from it */
     outDir: string;
+    /** Most bytes the frame's `core` script may have gzipped; no gate when absent */
+    coreGzipLimit?: number;
 }
 
 export const MANIFEST_FILE = 'manifest.json';
 const HASH_LENGTH = 16;
 
-const OVERLAYS_MODULE = 'virtual:component-overlays';
-const OVERLAY_FILE = /^(.+).locale.([a-z]+(?:-[a-z0-9]+)*).json$/;
+/**
+ * The gzip size gate of the frame's `core` script, a little above what it measured when the packages were split
+ * (2026-11-30: 361,461 bytes). The sign-in page loads `core` alone, so `core` stays small: a component that pushes it
+ * past the gate belongs in another package
+ */
+export const CORE_GZIP_LIMIT = 365_000;
+
+const PACKAGES_GLOBAL = '__stateuiPackages';
+const MODULES_GLOBAL = '__stateuiModules';
+const CORE_MODULE = 'virtual:runtime-core';
+const OVERLAY_FILE = /^(.+)\.locale\.([a-z]+(?:-[a-z0-9]+)*)\.json$/;
+
+const require = createRequire(import.meta.url);
+
+/** The folder every module key is relative to: the workspace, the parent of this library */
+const ROOT = realpathSync(resolve(dirname(fileURLToPath(import.meta.url)), '..', '..'));
+
+interface CatalogComponent {
+    name: string;
+    tier: 'root' | 'shape' | 'composed';
+    package?: string;
+    tag?: string;
+    shape?: Record<string, unknown>;
+    placement?: unknown;
+    tree?: unknown;
+}
+
+/** The library's components with what the runtime reads; read on the server, it never ships whole */
+function readCatalog(): { folder: string; components: CatalogComponent[] } {
+    const file = require.resolve('@punyts/stateui-components/catalog.json');
+    const catalog = require(file) as { components: CatalogComponent[] };
+    return { folder: dirname(file), components: catalog.components };
+}
+
+/** A component's library entry, as `libraryFromCatalog` makes it, without the shape's summary, which only search reads */
+function libraryEntry(component: CatalogComponent): unknown {
+    if (component.tier === 'composed') return { tier: 'composed', tree: component.tree };
+    const { summary: _summary, ...shape } = component.shape ?? {};
+    if (component.tier === 'shape') return { tier: 'shape', shape };
+    return { tier: 'root', tag: component.tag, shape: component.placement === undefined ? shape : { ...shape, placement: component.placement } };
+}
+
+/** The component names a composed tree uses */
+function treeComponents(node: unknown, found: Set<string> = new Set()): Set<string> {
+    if (Array.isArray(node)) for (const item of node) treeComponents(item, found);
+    else if (typeof node === 'object' && node !== null) {
+        const record = node as Record<string, unknown>;
+        if (typeof record['component'] === 'string') found.add(record['component']);
+        for (const value of Object.values(record)) treeComponents(value, found);
+    }
+    return found;
+}
+
+/** A module's key in `__stateuiModules`: its real path relative to the workspace, with forward slashes */
+function keyOf(path: string): string {
+    return relative(ROOT, realpathSync(path)).split(sep).join('/');
+}
+
+/** The keys of the files a metafile lists, real files only (no virtual modules) */
+function inputKeys(metafile: Metafile, workingDir: string): Set<string> {
+    const keys = new Set<string>();
+    for (const input of Object.keys(metafile.inputs)) {
+        // A virtual module (`pkg:`, `core-module:`) or the entry given as text is no file
+        const absolute = resolve(workingDir, input);
+        if (existsSync(absolute)) keys.add(keyOf(absolute));
+    }
+    return keys;
+}
 
 /**
- * The module `virtual:component-overlays`: every `<name>.locale.<code>.json` the component library ships, as the
- * `ComponentOverlays` map (component name, then language code) that `startRuntime` takes, so component text
- * translates in the preview. The files are found by listing the library's `dist/components` folder
+ * The source of one package's module: imports of its components' modules, function modules and overlays, and the
+ * package object. A component of tier `root` has a module (`<name>.js`), a function module when the library has one
+ * (`dist/functions/<name>.js`) and its overlays (`<name>.locale.<code>.json`); `shape` and `composed` components have
+ * their overlays only
  */
-function componentOverlaysPlugin(): Plugin {
+function packageSource(name: PackageName, components: readonly CatalogComponent[], folder: string): string {
+    const functionsFolder = join(folder, '..', 'functions');
+    const overlayFiles = readdirSync(folder).filter((file) => OVERLAY_FILE.test(file)).sort();
+    const lines: string[] = [];
+    const elements: string[] = [];
+    const functions: string[] = [];
+    const overlays: string[] = [];
+    for (const component of components) {
+        if (component.tier === 'root') {
+            lines.push(`import * as element${elements.length} from ${JSON.stringify(join(folder, `${component.name}.js`))};`);
+            elements.push(`element${elements.length}`);
+        }
+        const functionsFile = join(functionsFolder, `${component.name}.js`);
+        if (existsSync(functionsFile)) {
+            lines.push(`import { FUNCTIONS as functions${functions.length} } from ${JSON.stringify(functionsFile)};`);
+            functions.push(`functions${functions.length}`);
+        }
+        for (const file of overlayFiles) {
+            const match = OVERLAY_FILE.exec(file);
+            if (match?.[1] !== component.name) continue;
+            lines.push(`import overlay${overlays.length} from ${JSON.stringify(join(folder, file))} with { type: 'json' };`);
+            overlays.push(`[${JSON.stringify(component.name)}, ${JSON.stringify(match[2])}, overlay${overlays.length}]`);
+        }
+    }
+    if (functions.length > 0) lines.push(`import { componentFunctionCatalog } from ${JSON.stringify(join(functionsFolder, 'catalog.js'))};`);
+    const entries: Record<string, unknown> = {};
+    for (const component of components) entries[component.name] = libraryEntry(component);
+    lines.push(
+        `const elements = [${elements.join(', ')}];`,
+        'const overlays = {};',
+        `for (const [component, code, overlay] of [${overlays.join(', ')}]) (overlays[component] ??= {})[code] = overlay;`,
+        `export const runtimePackage = {`,
+        `    components: ${JSON.stringify(entries)},`,
+        '    register(window) {',
+        `        if (window.customElements !== globalThis.customElements) throw new Error('register needs the window the page runs in');`,
+        '        for (const element of elements) if (!window.customElements.get(element.tag)) element.register();',
+        '    },',
+        ...(functions.length > 0 ? [`    functions: componentFunctionCatalog(${JSON.stringify(`components.${name}`)}, [${functions.join(', ')}]),`] : []),
+        '    overlays',
+        '};',
+        ''
+    );
+    return lines.join('\n');
+}
+
+/** The entry of a package other than `core`: it sets the package's entry of `__stateuiPackages` */
+function packageEntry(name: PackageName): string {
+    return [
+        `import { runtimePackage } from 'pkg:${name}';`,
+        `(globalThis.${PACKAGES_GLOBAL} ??= {})[${JSON.stringify(name)}] = runtimePackage;`,
+        ''
+    ].join('\n');
+}
+
+/**
+ * The module `virtual:runtime-core`: the `core` package, the manifest of the others, and the publishing of the modules
+ * the others import (`__stateuiModules`, each marked as an ES module so a default import reads its `default`)
+ */
+function coreSource(published: readonly string[], manifest: Record<string, ManifestPackage>): string {
+    return [
+        `import { runtimePackage } from 'pkg:core';`,
+        ...published.map((key, index) => `import * as module${index} from ${JSON.stringify(join(ROOT, key))};`),
+        `const modules = (globalThis.${MODULES_GLOBAL} ??= {});`,
+        `for (const [key, module] of [${published.map((key, index) => `[${JSON.stringify(key)}, module${index}]`).join(', ')}]) {`,
+        `    Object.defineProperty(module, '__esModule', { value: true });`,
+        '    modules[key] = module;',
+        '}',
+        `(globalThis.${PACKAGES_GLOBAL} ??= {}).core = runtimePackage;`,
+        'export const core = runtimePackage;',
+        `export const manifest = ${JSON.stringify(manifest)};`,
+        ''
+    ].join('\n');
+}
+
+interface Sources {
+    folder: string;
+    byPackage: Map<PackageName, CatalogComponent[]>;
+}
+
+/**
+ * The virtual modules of a build: `pkg:<name>` (a package's module), `virtual:runtime-core`, and, for a package other
+ * than `core`, every module `core` holds, read from `__stateuiModules` (`external`). `used` collects the keys of those
+ */
+function virtualModules(sources: Sources, core: string, external?: { keys: ReadonlySet<string>; used: Set<string> }): Plugin {
     return {
-        name: 'component-overlays',
+        name: 'runtime-packages',
         setup(esbuild) {
-            esbuild.onResolve({ filter: /^virtual:component-overlays$/ }, () => ({ path: OVERLAYS_MODULE, namespace: 'overlays' }));
-            esbuild.onLoad({ filter: /.*/, namespace: 'overlays' }, () => {
-                const require = createRequire(import.meta.url);
-                const folder = dirname(require.resolve('@punyts/stateui-components/catalog.json'));
-                const imports: string[] = [];
-                const entries: string[] = [];
-                for (const file of readdirSync(folder).sort()) {
-                    const match = OVERLAY_FILE.exec(file);
-                    if (!match) continue;
-                    const [, component, code] = match;
-                    imports.push(`import overlay${imports.length} from './${file}' with { type: 'json' };`);
-                    entries.push(`[${JSON.stringify(component)}, ${JSON.stringify(code)}, overlay${entries.length}]`);
-                }
-                const contents = [
-                    ...imports,
-                    `const overlays = {};`,
-                    `for (const [component, code, overlay] of [${entries.join(', ')}]) (overlays[component] ??= {})[code] = overlay;`,
-                    'export default overlays;',
-                    ''
-                ].join('\n');
-                return { contents, loader: 'js', resolveDir: folder };
+            esbuild.onResolve({ filter: /^pkg:/ }, (args) => ({ path: args.path.slice(4), namespace: 'pkg' }));
+            esbuild.onLoad({ filter: /.*/, namespace: 'pkg' }, (args) => ({
+                contents: packageSource(args.path as PackageName, sources.byPackage.get(args.path as PackageName) ?? [], sources.folder),
+                loader: 'js',
+                resolveDir: sources.folder
+            }));
+            esbuild.onResolve({ filter: /^virtual:runtime-core$/ }, () => ({ path: 'core', namespace: 'runtime-core' }));
+            esbuild.onLoad({ filter: /.*/, namespace: 'runtime-core' }, () => ({ contents: core, loader: 'js', resolveDir: ROOT }));
+            if (external === undefined) return;
+            esbuild.onResolve({ filter: /.*/ }, async (args) => {
+                if (args.kind === 'entry-point' || args.pluginData === 'resolving' || args.namespace === 'core-module' || args.namespace === 'core-cjs') return undefined;
+                if (args.path.startsWith('pkg:') || args.path.startsWith('core-cjs:')) return undefined;
+                const resolved = await esbuild.resolve(args.path, { kind: args.kind, resolveDir: args.resolveDir, importer: args.importer, pluginData: 'resolving', ...(args.with === undefined ? {} : { with: args.with }) });
+                if (resolved.errors.length > 0 || resolved.external || resolved.namespace !== 'file') return undefined;
+                const key = keyOf(resolved.path);
+                if (!external.keys.has(key)) return { path: resolved.path, sideEffects: resolved.sideEffects };
+                external.used.add(key);
+                return { path: key, namespace: 'core-module' };
             });
+            // An ES module over the CommonJS one, so a default import reads the module's `default` and not the whole module
+            esbuild.onLoad({ filter: /.*/, namespace: 'core-module' }, (args) => ({
+                contents: `export * from ${JSON.stringify(`core-cjs:${args.path}`)};\nexport { default } from ${JSON.stringify(`core-cjs:${args.path}`)};\n`,
+                loader: 'js'
+            }));
+            esbuild.onResolve({ filter: /^core-cjs:/ }, (args) => ({ path: args.path.slice('core-cjs:'.length), namespace: 'core-cjs' }));
+            esbuild.onLoad({ filter: /.*/, namespace: 'core-cjs' }, (args) => ({
+                contents: `module.exports = globalThis.${MODULES_GLOBAL}[${JSON.stringify(args.path)}];\n`,
+                loader: 'js'
+            }));
         }
     };
 }
 
-/** The names of the components in the library's `catalog.json`, the one the bundle imports */
-function catalogComponents(): string[] {
-    const require = createRequire(import.meta.url);
-    const catalog = require('@punyts/stateui-components/catalog.json') as { components: { name: string }[] };
-    return catalog.components.map((component) => component.name).sort();
+interface Bundled {
+    hash: string;
+    contents: Uint8Array;
+    modules: Set<string>;
 }
 
-/**
- * Bundles `entry` (StateUI, the component system and the component library with their dependencies) into one
- * classic script, and `pageEntry` when given into another beside it. Each file is named after a hash of its content,
- * so a changed source gives a new name and the API can serve it as immutable. A classic script, not a module: a frame
- * sandboxed without `allow-same-origin` has an opaque origin, and a module script would need a CORS response
- */
-export async function buildRuntimeBundle(options: RuntimeBundleOptions): Promise<RuntimeBundleManifest> {
-    const runtime = await bundle(options.entry);
-    const page = options.pageEntry === undefined ? undefined : await bundle(options.pageEntry);
-    const manifest: RuntimeBundleManifest = {
-        hash: runtime.hash,
-        script: `${runtime.hash}.js`,
-        ...(page !== undefined && { page: `${page.hash}.js` }),
-        components: catalogComponents()
-    };
-
-    await mkdir(options.outDir, { recursive: true });
-    for (const name of await readdir(options.outDir)) {
-        if (name === MANIFEST_FILE || name.endsWith('.js')) await rm(join(options.outDir, name), { force: true });
-    }
-    await writeFile(join(options.outDir, manifest.script), runtime.contents);
-    if (page !== undefined && manifest.page !== undefined) await writeFile(join(options.outDir, manifest.page), page.contents);
-    await writeFile(join(options.outDir, MANIFEST_FILE), `${JSON.stringify(manifest)}\n`);
-    return manifest;
-}
-
-/** One entry bundled into one minified classic script, with the hash of its content */
-async function bundle(entry: string): Promise<{ hash: string; contents: Uint8Array }> {
+/** One entry bundled into one minified classic script, with the hash of its content and the modules it holds */
+async function bundle(entry: { file: string } | { source: string }, plugin: Plugin): Promise<Bundled> {
     const result = await build({
-        entryPoints: [entry],
+        ...('file' in entry ? { entryPoints: [entry.file] } : { stdin: { contents: entry.source, resolveDir: ROOT, loader: 'js', sourcefile: 'package-entry.js' } }),
+        absWorkingDir: ROOT,
         bundle: true,
-        plugins: [componentOverlaysPlugin()],
+        plugins: [plugin],
         write: false,
+        metafile: true,
         format: 'iife',
         platform: 'browser',
         target: 'es2022',
@@ -116,19 +270,146 @@ async function bundle(entry: string): Promise<{ hash: string; contents: Uint8Arr
         logLevel: 'silent'
     });
     const [output] = result.outputFiles;
-    if (result.outputFiles.length !== 1 || !output) {
-        throw new Error(`A bundle must be one file, esbuild produced ${result.outputFiles.length}`);
+    if (result.outputFiles.length !== 1 || !output) throw new Error(`A bundle must be one file, esbuild produced ${result.outputFiles.length}`);
+    return {
+        hash: createHash('sha256').update(output.contents).digest('hex').slice(0, HASH_LENGTH),
+        contents: output.contents,
+        modules: inputKeys(result.metafile, ROOT)
+    };
+}
+
+/** Refuses a module bundled into two packages: every module has one copy, in one package */
+function checkNoDuplicates(packages: Readonly<Record<string, Set<string>>>): void {
+    const owners = new Map<string, string>();
+    const twice: string[] = [];
+    for (const [name, modules] of Object.entries(packages)) {
+        for (const module of modules) {
+            const owner = owners.get(module);
+            if (owner === undefined) owners.set(module, name);
+            else twice.push(`${module} (${owner} and ${name})`);
+        }
     }
-    return { hash: createHash('sha256').update(output.contents).digest('hex').slice(0, HASH_LENGTH), contents: output.contents };
+    if (twice.length > 0) throw new Error(`Modules bundled into two runtime packages:\n${twice.join('\n')}`);
+}
+
+/** The size of one script, raw and gzipped */
+export interface ScriptSize {
+    file: string;
+    bytes: number;
+    gzip: number;
+}
+
+function sizeOf(file: string, contents: Uint8Array): ScriptSize {
+    return { file, bytes: contents.length, gzip: gzipSync(contents, { level: 9 }).length };
+}
+
+/**
+ * Builds the runtime packages. Each is one classic script named after a hash of its content, so a changed source gives
+ * a new name and a server can serve it as immutable; a classic script, not a module, because a frame sandboxed without
+ * `allow-same-origin` has an opaque origin and a module script would need a CORS response.
+ *
+ * 1. The modules `core` holds: those its two entries (`entry`, the frame's, and `pageEntry`, the page's) reach, and
+ *    those both `extended` and `graphics` reach, which `core` holds once for both.
+ * 2. `extended` and `graphics`, each with every module `core` holds read from `globalThis.__stateuiModules`.
+ * 3. The frame's and the page's `core`, each publishing the modules the others read, with the manifest of the others.
+ *
+ * The build refuses a module bundled into two packages, and a frame `core` over `coreGzipLimit`
+ */
+export async function buildRuntimeBundle(options: RuntimeBundleOptions): Promise<{ manifest: RuntimeBundleManifest; sizes: Record<string, ScriptSize> }> {
+    const catalog = readCatalog();
+    const byPackage = new Map<PackageName, CatalogComponent[]>(PACKAGE_NAMES.map((name) => [name, []]));
+    for (const component of catalog.components) {
+        const list = byPackage.get(component.package as PackageName);
+        if (list === undefined) throw new Error(`The component ${component.name} names no runtime package`);
+        list.push(component);
+    }
+    const sources: Sources = { folder: catalog.folder, byPackage };
+    const packageOf = new Map(catalog.components.map((component) => [component.name, component.package as PackageName]));
+    const others = PACKAGE_NAMES.filter((name) => name !== 'core');
+
+    // 1. What each package reaches on its own
+    const emptyCore = coreSource([], {});
+    const reached = {
+        core: new Set([
+            ...(await bundle({ file: options.entry }, virtualModules(sources, emptyCore))).modules,
+            ...(await bundle({ file: options.pageEntry }, virtualModules(sources, emptyCore))).modules
+        ]),
+        ...Object.fromEntries(await Promise.all(others.map(async (name) => [name, (await bundle({ source: packageEntry(name) }, virtualModules(sources, emptyCore))).modules] as const)))
+    } as Record<PackageName, Set<string>>;
+    const coreKeys = new Set(reached.core);
+    for (const [index, name] of others.entries()) {
+        for (const other of others.slice(index + 1)) for (const key of reached[name]) if (reached[other].has(key)) coreKeys.add(key);
+    }
+
+    // 2. The other packages, over core's modules
+    const used = new Set<string>();
+    const built = new Map<PackageName, Bundled>();
+    for (const name of others) built.set(name, await bundle({ source: packageEntry(name) }, virtualModules(sources, emptyCore, { keys: coreKeys, used })));
+    const manifest: Record<string, ManifestPackage> = {};
+    for (const name of others) {
+        const components = (byPackage.get(name) ?? []).map((component) => component.name);
+        const needs = new Set<string>();
+        for (const component of byPackage.get(name) ?? []) {
+            if (component.tier !== 'composed') continue;
+            for (const usedName of treeComponents(component.tree)) {
+                const owner = packageOf.get(usedName);
+                if (owner !== undefined && owner !== 'core' && owner !== name) needs.add(owner);
+            }
+        }
+        manifest[name] = { script: `${(built.get(name) as Bundled).hash}.js`, components, needs: [...needs].sort() };
+    }
+
+    // 3. The two cores, publishing what the others read
+    const core = coreSource([...used].sort(), manifest);
+    const frame = await bundle({ file: options.entry }, virtualModules(sources, core));
+    const page = await bundle({ file: options.pageEntry }, virtualModules(sources, core));
+    built.set('core', frame);
+
+    checkNoDuplicates(Object.fromEntries([...built].map(([name, result]) => [name, result.modules])));
+    checkNoDuplicates({ page: page.modules, ...Object.fromEntries(others.map((name) => [name, (built.get(name) as Bundled).modules])) });
+
+    const sizes: Record<string, ScriptSize> = {
+        core: sizeOf(`${frame.hash}.js`, frame.contents),
+        page: sizeOf(`${page.hash}.js`, page.contents),
+        ...Object.fromEntries(others.map((name) => [name, sizeOf(manifest[name]?.script as string, (built.get(name) as Bundled).contents)]))
+    };
+    const limit = options.coreGzipLimit;
+    if (limit !== undefined && (sizes['core'] as ScriptSize).gzip > limit) {
+        throw new Error(`The core runtime package is ${(sizes['core'] as ScriptSize).gzip} bytes gzipped, over its gate of ${limit}: move components out of core`);
+    }
+
+    const result: RuntimeBundleManifest = {
+        hash: frame.hash,
+        script: `${frame.hash}.js`,
+        page: `${page.hash}.js`,
+        packages: {
+            core: { script: `${frame.hash}.js`, components: (byPackage.get('core') ?? []).map((component) => component.name), needs: [] },
+            ...(manifest as Record<Exclude<PackageName, 'core'>, ManifestPackage>)
+        },
+        components: catalog.components.map((component) => component.name).sort()
+    };
+
+    await mkdir(options.outDir, { recursive: true });
+    for (const name of await readdir(options.outDir)) {
+        if (name === MANIFEST_FILE || name.endsWith('.js')) await rm(join(options.outDir, name), { force: true });
+    }
+    await writeFile(join(options.outDir, result.script), frame.contents);
+    await writeFile(join(options.outDir, result.page), page.contents);
+    for (const name of others) await writeFile(join(options.outDir, manifest[name]?.script as string), (built.get(name) as Bundled).contents);
+    await writeFile(join(options.outDir, MANIFEST_FILE), `${JSON.stringify(result)}\n`);
+    return { manifest: result, sizes };
 }
 
 const here = dirname(fileURLToPath(import.meta.url));
 
 if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-    const manifest = await buildRuntimeBundle({
+    const { sizes } = await buildRuntimeBundle({
         entry: join(here, 'entry.ts'),
         pageEntry: join(here, 'page-entry.ts'),
-        outDir: join(here, '..', 'dist', 'runtime-bundle')
+        outDir: join(here, '..', 'dist', 'runtime-bundle'),
+        coreGzipLimit: CORE_GZIP_LIMIT
     });
-    process.stdout.write(`Built runtime bundle ${manifest.script} and page bundle ${manifest.page ?? ''}\n`);
+    for (const [name, size] of Object.entries(sizes)) {
+        process.stdout.write(`${name.padEnd(9)} ${size.file}  ${(size.bytes / 1024).toFixed(1)} KB, ${(size.gzip / 1024).toFixed(1)} KB gzipped\n`);
+    }
 }

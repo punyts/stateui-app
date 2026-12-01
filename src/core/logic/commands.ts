@@ -1,5 +1,5 @@
 import { isObject } from '../resolve/merge.js';
-import { ROUTE_PATH, isRouteRefusal, routeTo } from '../route/index.js';
+import { ROUTE_PATH, isPageTarget, isRouteRefusal, pageHref, pagePathProblem, routeTo } from '../route/index.js';
 import type { RouteState } from '../route/index.js';
 import type { JsonObject, JsonValue } from '../types.js';
 import { queryRecords } from './query.js';
@@ -213,15 +213,36 @@ const RUNNERS: Record<LogicCommand['command'], Runner> = {
         throw new LogicError('"reject" runs only in a guard rule');
     },
     navigate: (command, context) => {
-        const screen = resolveValue(required(command, 'target'), context.scope, context.host);
-        if (typeof screen !== 'string') throw new LogicError('"navigate" needs a screen name as its target');
+        const target = required(command, 'target');
         const params = command.value === undefined ? undefined : value(command, context);
+        // A page of the origin: the app is left for it once the transition committed
+        if (isPageTarget(target)) {
+            const href = pageHref(target, params);
+            if (typeof href !== 'string') throw new LogicError(href.reason);
+            leaveFor(href, context);
+            return;
+        }
+        const screen = resolveValue(target, context.scope, context.host);
+        if (typeof screen !== 'string') throw new LogicError('"navigate" needs a screen name as its target');
+        if (isPageTarget(screen)) {
+            const problem = pagePathProblem(screen);
+            if (problem !== undefined) throw new LogicError(problem);
+            leaveFor(screen, context);
+            return;
+        }
         const current = context.copy.get(ROUTE_PATH);
         const route = routeTo(context.host.screens?.(), screen, params, isObject(current) ? (current as unknown as RouteState) : undefined);
         if (isRouteRefusal(route)) throw new LogicError(route.reason);
         context.copy.set(ROUTE_PATH, route as unknown as JsonValue);
     }
 };
+
+/** Leaves the app for a page of its origin after the transition commits; throws when the host cannot leave its page */
+function leaveFor(href: string, context: CommandContext): void {
+    const leave = context.host.leave;
+    if (leave === undefined) throw new LogicError(`the app cannot leave its page for ${href}: its host gives no way to`);
+    context.after.push(() => leave(href));
+}
 
 /** Runs one command against the working copy; throws `LogicError` when it fails */
 export function runCommand(command: LogicCommand, context: CommandContext): void {

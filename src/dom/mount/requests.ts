@@ -1,5 +1,6 @@
 import type { JsonValue } from '../../core/types.js';
 import type { LogicEdgeAnswer, LogicRequestAdapter } from '../../core/logic/index.js';
+import type { LeaveAdapter } from '../../core/route/index.js';
 
 /** The most bytes of a response body a request effect reads; a longer body is answered without a value */
 export const MAX_ANSWER_BYTES = 4 * 1024 * 1024;
@@ -90,4 +91,17 @@ export const EMBEDDED_REQUESTS = noRequests('an app inside another calls no rout
 export function pageRequests(host: Element): LogicRequestAdapter {
     const href = host.ownerDocument.defaultView?.location.href;
     return href === undefined ? noRequests('the app is not in a window, so no route can be called') : fetchRequests(href);
+}
+
+/**
+ * A leave adapter (`MountOptions.leave`) that loads a page of the window `host` is in, only on that window's origin; none
+ * outside a window
+ */
+export function pageLeave(host: Element): LeaveAdapter | undefined {
+    const view = host.ownerDocument.defaultView;
+    if (view === null) return undefined;
+    return (path) => {
+        const url = new URL(path, view.location.href);
+        if (url.origin === view.location.origin) view.location.assign(url.href);
+    };
 }

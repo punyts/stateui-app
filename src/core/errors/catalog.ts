@@ -176,6 +176,7 @@ export const ERROR_CATALOG = {
     },
     'SUI-BUILD-SUMMARY': { template: 'Shape {file} needs a one-line "summary" of at most {limit} characters' },
     'SUI-BUILD-CATEGORY': { template: 'Component file {file} needs a "category" from this list: {name}' },
+    'SUI-BUILD-PACKAGE': { template: 'Component file {file} has a "package" that is not one of: {name}' },
     'SUI-BUILD-PURPOSES': { template: '"purposes" in {file} {name}: three to eight one-line phrases of at most {limit} characters' },
     'SUI-BUILD-PURPOSE-DUPLICATE': { template: 'Purpose "{key}" of {component} in {file} repeats a purpose of {other}' },
     'SUI-BUILD-FILE': { template: 'File {file} is not inside a component folder' },
@@ -284,6 +285,7 @@ export const ERROR_CATALOG = {
         template: 'The {component} at {path} has {actual} records, more than the {limit} the {name} renderer draws; only the first {limit} are drawn'
     },
     'SUI-RUN-FILE': { template: 'The {component} at {path} cannot use its file: {reason}' },
+    'SUI-PACKAGE-LOAD': { template: 'The {component} at {path} is in the runtime package {name}, which did not load' },
     'SUI-RUN-3D': { template: 'The {component} at {path} cannot draw in 3D: {reason}' },
     'SUI-RUN-CLIPPED': {
         template: 'Rows of "{component}" at {path} are {limit}px tall but a row needs {actual}px, so its content is cut off; set rowHeight, or the recordlist.row token in the node theme',

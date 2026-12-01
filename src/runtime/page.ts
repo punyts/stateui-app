@@ -8,18 +8,27 @@ import type { RuntimeCore, RuntimeCoreOptions } from './createRuntime.js';
 export const PAGE_GLOBAL = 'stateuiPage';
 
 /**
- * What the page bundle (`dist/runtime-bundle/<page>.js`) gives a page that mounts apps in its own elements: the
- * component library it registered, its function catalogs and locale overlays, `mountApp` with them at hand, and the
- * runtime for an app whose host drives it with messages (a live app synced by its host), mounted `inPage`
+ * What the page bundle (`dist/runtime-bundle/<page>.js`, the `core` runtime package with its loader) gives a page that
+ * mounts apps in its own elements: the component library of the packages loaded so far, their function catalogs and
+ * locale overlays, the loads of the other packages, `mountApp` with them at hand, and the runtime for an app whose host
+ * drives it with messages (a live app synced by its host), mounted `inPage`
  */
 export interface StateuiPage {
+    /** The library of the packages loaded so far; the same object as packages add to it */
     readonly library: ComponentLibrary;
-    readonly functions: readonly FunctionCatalog[];
+    /** The function catalogs of the packages loaded so far */
+    functions(): readonly FunctionCatalog[];
     readonly componentOverlays: ComponentOverlays;
+    /**
+     * Loads the runtime packages the components of `document` (an app document, or any value holding nodes) are in,
+     * beside the page bundle's script. Call it before `mountApp`; it never rejects, and a package that failed leaves
+     * its components out of `library`
+     */
+    loadPackages(document: unknown): Promise<void>;
     readonly mountApp: typeof mountApp;
     /**
      * `createRuntime` in the page: on `host`, with the library, its functions and overlays, `inPage`, no route, and the
-     * 3D chunk looked for beside the page bundle's script; `apps` is the page's app host for its `embeddedApp` nodes
+     * packages and the 3D chunk looked for beside the page bundle's script; `apps` is the page's app host for its `embeddedApp` nodes
      */
-    createRuntime(options: Pick<RuntimeCoreOptions, 'host' | 'nonce' | 'post' | 'apps' | 'request'>): RuntimeCore;
+    createRuntime(options: Pick<RuntimeCoreOptions, 'host' | 'nonce' | 'post' | 'apps' | 'request' | 'leave'>): RuntimeCore;
 }

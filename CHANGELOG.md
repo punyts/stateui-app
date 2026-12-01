@@ -1,6 +1,38 @@
 # Changelog
 
 ## Unreleased
+- **The runtime bundle is runtime packages: `core`, `extended` and `graphics`.** Breaking. `build.ts` builds the
+  frame's and the page's `core` (the runtime, StateUI, the `core` components and every module two packages share,
+  published on `globalThis.__stateuiModules`) and an `extended` and a `graphics` script that set
+  `globalThis.__stateuiPackages[<name>]` (`RuntimePackage`: library entries, `register`, functions, overlays) and read
+  core's modules from that table. `manifest.json` is `{ hash, script, page, packages, components }`; `page` is always
+  there. The full `catalog.json` is no longer in the browser. The build fails on a module bundled into two packages and
+  on a frame `core` over `CORE_GZIP_LIMIT` (365,000 bytes gzipped; 361,461 built). One bundle of 2,880,088 bytes
+  (563,539 gzipped) became core 1,671,849 (361,461), page core 1,672,100 (355,581), extended 958,705 (185,697) and
+  graphics 242,857 (53,347). `runtime-bundle/build.test.ts` is removed; the checks are in the build (owner, 2026-11-30).
+- **The runtime loads the packages a document uses before it validates and mounts it.** `createPackageSet`,
+  `PackageSet`, `componentNames`, `PACKAGES_GLOBAL` and `MODULES_GLOBAL` are in `/runtime`; `RuntimeOptions.packages`
+  makes a `load` or `write` wait for the packages its values name, loaded in parallel and once per page, with later
+  messages queued behind it (`ping` is not). A package that fails stays failed, and each node of its components mounts
+  as a placeholder with `SUI-PACKAGE-LOAD` at its path while the rest mounts. `StateuiPage.functions` is a function, and
+  `StateuiPage.loadPackages(document)` loads a document's packages before `mountApp`. Tests: none (owner, 2026-11-30);
+  the browser suites at the end.
+- **Components name their runtime package.** `package` in a component or composed file is one of `RUNTIME_PACKAGES`
+  (`/core`); another value is `SUI-BUILD-PACKAGE`. `Shape.package`, `ParsedComposed.package` and `SearchKeys.package`
+  carry it into the catalog.
+- **`load3d.ts` is `chunkLoader.ts`, a loader for any chunk.** Breaking. `createChunkLoader` has `load({ file, chunk, read })`
+  kept by file, and `load3d` on top of it; `Load3dError` is `ChunkLoadError` and `Load3dErrorCode` `ChunkLoadErrorCode`;
+  its reports name `file` and `chunk` in place of `hash`. `load3d.test.ts` and `load3d.browser.test.ts` take the new
+  names but were not run, and may assert the old messages.
+- **`navigate` leaves the app for a page of its origin.** A target that starts with `/` (a route such as `/auth/{id}`
+  with its `{name}` steps filled from the value and the other fields as the query, or a state path holding a page path)
+  loads that page through the host's `leave` adapter (`MountOptions.leave`, `RuntimeOptions.leave`, `LogicHost.leave`;
+  `pageLeave` for a page's own window). A page path with `//`, a scheme, a backslash or a control character is refused,
+  and without an adapter the transition fails with a reason. `pageHref`, `pagePathProblem` and `isPageTarget` are in
+  `/core`. Tests: `src/core/route/navigate.test.ts` ("navigate to a page of the origin").
+- **A host's write may run the app's logic.** `WriteMessage.logic: true` makes the writes the app's own changes, so rules
+  and machines run on them, only for an app in the page (`inPage`), whose host is its only writer; a synced app's writes
+  still skip the logic. Tests: `src/runtime/validate.test.ts`.
 - **Stored media are streams, addressed by the state path of their record.** Breaking. A stored file is a stream
   record `{ type, size, source: 'sha256:<64 hex>', name?, duration?, width?, height? }` (`isStreamRecord`), and an
   imported text file a text record `{ type, size, name?, content }` (`isImportedTextRecord`), both from

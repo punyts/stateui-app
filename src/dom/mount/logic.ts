@@ -6,6 +6,7 @@ import type { ResolvedTree } from '../../core/on/index.js';
 import { cloneJson, resolveNode } from '../../core/resolve/index.js';
 import type { ComponentLibrary } from '../../core/resolve/index.js';
 import { ROUTE_PATH } from '../../core/route/index.js';
+import type { LeaveAdapter } from '../../core/route/index.js';
 import { isRoutePath, writeRoute } from './screens.js';
 import type { AppDocument, JsonValue, Node } from '../../core/types.js';
 
@@ -29,6 +30,8 @@ export interface BrowserLogicOptions {
     side?: LogicSide;
     /** Makes the calls of request effects; without it each fails */
     request?: LogicRequestAdapter;
+    /** Loads another page of the app's origin (`navigate` with a `/…` target); without it such a `navigate` fails */
+    leave?: LeaveAdapter;
 }
 
 /** A plain copy of what the store holds, which may be a proxy */
@@ -87,6 +90,7 @@ export function startBrowserLogic(options: BrowserLogicOptions): (() => void) | 
     const host: LogicHost = {
         ...(options.functions ? { functions: options.functions } : {}),
         ...(options.request ? { request: options.request } : {}),
+        ...(options.leave ? { leave: options.leave } : {}),
         get: (path) => (beforeChange?.has(path) ? beforeChange.get(path) : plain(store.get(path))),
         commit(writes: readonly LogicWrite[]) {
             const before = writes.map((write) => plain(store.get(write.path)));

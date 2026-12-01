@@ -7,7 +7,7 @@ import type { AppDocument } from '../core/types.js';
 import { LOAD_3D_EVENT } from '../dom/index.js';
 import type { Load3dRequest } from '../dom/index.js';
 import { PROTOCOL_VERSION } from './protocol.js';
-import { Load3dError, startRuntime } from './index.js';
+import { ChunkLoadError, startRuntime } from './index.js';
 import type { RuntimeHandle, Scene3dChunk } from './index.js';
 
 const NONCE = 'nonce-3d';
@@ -145,7 +145,7 @@ describe('load3d in Chromium', () => {
         const error = await raiseLoad()?.catch((thrown: unknown) => thrown);
 
         // Assert
-        expect(error).toBeInstanceOf(Load3dError);
+        expect(error).toBeInstanceOf(ChunkLoadError);
         expect(error).toMatchObject({ code: 'load_failed' });
     });
 

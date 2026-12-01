@@ -281,7 +281,8 @@ const FIELD_CHECKS: Record<MessageType, (message: Record<string, unknown>) => bo
         (m['open'] === undefined || isOpen(m['open'])) &&
         (m['streams'] === undefined || isStreamsSource(m['streams'])),
     write: (m) =>
-        hasOnlyKeys(m, ['writes', 'icons']) &&
+        hasOnlyKeys(m, ['writes', 'icons', 'logic']) &&
+        (m['logic'] === undefined || typeof m['logic'] === 'boolean') &&
         Array.isArray(m['writes']) &&
         m['writes'].length <= MAX_WRITES &&
         m['writes'].every(isPathWrite) &&

@@ -10,6 +10,18 @@ export function isComponentCategory(value: unknown): value is ComponentCategory 
     return typeof value === 'string' && (COMPONENT_CATEGORIES as readonly string[]).includes(value);
 }
 
+/**
+ * The runtime packages a component may be in (docs/design/stateui-runtime-packages.md), in the order they load: `core`
+ * always loads first, the others when a document uses one of their components
+ */
+export const RUNTIME_PACKAGES = Object.freeze(['core', 'extended', 'graphics'] as const);
+
+export type RuntimePackageName = (typeof RUNTIME_PACKAGES)[number];
+
+export function isRuntimePackageName(value: unknown): value is RuntimePackageName {
+    return typeof value === 'string' && (RUNTIME_PACKAGES as readonly string[]).includes(value);
+}
+
 /** Fewest purpose phrases a component lists */
 export const MIN_PURPOSES = 3;
 

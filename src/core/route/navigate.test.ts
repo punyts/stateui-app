@@ -9,7 +9,7 @@ import { parseShape } from '../shape/index.js';
 import type { Shape } from '../shape/index.js';
 import type { AppDocument, JsonObject, JsonValue, Node } from '../types.js';
 import { validateDocument } from '../validate/index.js';
-import { checkNavigate, keptRoutes, routeTo } from './index.js';
+import { checkNavigate, keptRoutes, pageHref, pagePathProblem, routeTo } from './index.js';
 import type { RouteScreens, RouteState } from './index.js';
 
 function shapeOf(properties: Record<string, unknown>, events: string[]): Shape {
@@ -314,5 +314,73 @@ describe('routeTo: kept views', () => {
         // Assert
         expect(kept).toEqual({ board: { app: 'shop', zoom: 2 } });
         expect(misfit).toBeUndefined();
+    });
+});
+
+describe('navigate to a page of the origin', () => {
+    it('should fill a page target from the params and send the rest as the query', () => {
+        // Arrange
+        const params = { id: 'a b', next: '/x' };
+
+        // Act
+        const href = pageHref('/auth/{id}', params);
+
+        // Assert
+        expect(href).toBe('/auth/a%20b?next=%2Fx');
+        expect(pageHref('/apps/{id}', {})).toEqual({ reason: 'the params has no text or number field "id" for the page' });
+        expect(pageHref('/apps/../x', {})).toEqual({ reason: 'a page target has an empty, "." or ".." step' });
+    });
+
+    it('should refuse a page path that leaves the origin or carries a backslash', () => {
+        // Act
+        const problems = ['//evil.example/x', 'https://evil.example', '/a\b', '/ok?next=/x'].map(pagePathProblem);
+
+        // Assert
+        expect(problems.slice(0, 3).every((problem) => problem !== undefined)).toBe(true);
+        expect(problems[3]).toBeUndefined();
+    });
+
+    it('should check a page target as a route and leave its params unchecked', () => {
+        // Assert
+        expect(checkNavigate(SCREENS, '/apps/{id}', { id: '$row.id' })).toBeUndefined();
+        expect(checkNavigate(SCREENS, '$.data.next', undefined)).toBeUndefined();
+        expect(checkNavigate(SCREENS, '/apps/./x', {})?.code).toBe('SUI-ROUTE-SCREEN');
+        expect(checkNavigate(SCREENS, '/apps', 'p2')?.code).toBe('SUI-ROUTE-PARAMS');
+    });
+
+    it('should leave for the page after the transition commits, from a literal target or a path in state', () => {
+        // Arrange
+        const left: string[] = [];
+        const logic = {
+            rules: {
+                open: { when: { path: '$.data.pick' }, do: [{ command: 'navigate', target: '/apps/{id}', value: { id: '{{ $trigger }}' } }] },
+                next: { when: { path: '$.data.next' }, do: [{ command: 'navigate', target: '$.data.next' }] }
+            }
+        } as unknown as JsonObject;
+        const { host, values } = memoryHost(SCREENS);
+        const engine = createLogicEngine(readLogic(logic).logic, { ...host, leave: (path) => left.push(path) });
+
+        // Act
+        values.set('$.data.pick', 'p2');
+        engine.changes([{ path: '$.data.pick', value: 'p2' }]);
+        values.set('$.data.next', '/edit/p3?tab=a');
+        engine.changes([{ path: '$.data.next', value: '/edit/p3?tab=a' }]);
+
+        // Assert
+        expect(left).toEqual(['/apps/p2', '/edit/p3?tab=a']);
+        expect(values.get('$.route')).toBeUndefined();
+    });
+
+    it('should fail the transition when the host gives no way to leave the page', () => {
+        // Arrange
+        const logic = { rules: { open: { when: { path: '$.data.pick' }, do: [{ command: 'navigate', target: '/apps/{id}', value: { id: '{{ $trigger }}' } }] } } } as unknown as JsonObject;
+        const { host, values, failures } = memoryHost(SCREENS);
+
+        // Act
+        values.set('$.data.pick', 'p2');
+        createLogicEngine(readLogic(logic).logic, host).changes([{ path: '$.data.pick', value: 'p2' }]);
+
+        // Assert
+        expect(failures.map((failure) => failure.reason)).toEqual(['the app cannot leave its page for /apps/p2: its host gives no way to']);
     });
 });

@@ -4,7 +4,7 @@ export { createNodeLocale, registerLocaleStep, switchLocale } from './locale/ind
 export type { LocaleStepHandle, LocaleStore, NodeLocale, NodeLocaleOptions, NodeLocaleStore } from './locale/index.js';
 export { generateSharedSheet } from './articulation/index.js';
 export { generateLayoutBase, generateLayoutSheet, generateLayoutSheets } from './layout/index.js';
-export { EMBEDDED_REQUESTS, MAX_ANSWER_BYTES, fetchRequests, mountApp, mountSteps, noRequests, pageRequests, registerMountStep } from './mount/index.js';
+export { EMBEDDED_REQUESTS, MAX_ANSWER_BYTES, fetchRequests, mountApp, mountSteps, noRequests, pageLeave, pageRequests, registerMountStep } from './mount/index.js';
 export { APP_OPEN_EVENT, answerAppRequests } from './embed/index.js';
 export type { AppAsk, AppHost, AppOpenRequest, AttachedApp, EmbeddedApp, EmbeddedState, OpenedApp } from './embed/index.js';
 export { NAVIGATE_EVENT, ROUTE_STEP } from './route/index.js';

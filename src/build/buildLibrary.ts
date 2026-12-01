@@ -10,7 +10,7 @@ import { validateComponentOverlay, validateLocaleOverlay } from '../core/locale/
 import { resolveNode } from '../core/resolve/index.js';
 import type { ComponentLibrary } from '../core/resolve/index.js';
 import { MAX_SUMMARY_LENGTH, buildDefaults, categoryError, collectComponentTokens, normalizePurpose, parseShape, purposesError } from '../core/shape/index.js';
-import type { ComponentCategory } from '../core/shape/index.js';
+import type { ComponentCategory, RuntimePackageName } from '../core/shape/index.js';
 import type { Shape, ShapePartials } from '../core/shape/index.js';
 import type { ComponentToken } from '../core/theme/index.js';
 import { generateSharedSheet } from '../dom/articulation/index.js';
@@ -231,7 +231,7 @@ interface PendingComposed {
     component: ScannedComponent;
     tree: Node;
     exposes: ExposedPath[];
-    search: { summary?: string; category?: ComponentCategory; purposes?: string[] };
+    search: { summary?: string; category?: ComponentCategory; package?: RuntimePackageName; purposes?: string[] };
     size: CatalogSize;
     overlays: ReadOverlay[];
 }
@@ -354,6 +354,7 @@ export async function buildLibrary(sourceDir: string, outDir: string, options: B
             const search = {
                 ...(parsed.summary === undefined ? {} : { summary: parsed.summary }),
                 ...(parsed.category === undefined ? {} : { category: parsed.category }),
+                ...(parsed.package === undefined ? {} : { package: parsed.package }),
                 ...(parsed.purposes === undefined ? {} : { purposes: parsed.purposes })
             };
             pending.push({ component, tree: parsed.tree, exposes: parsed.exposes, search, size, overlays });

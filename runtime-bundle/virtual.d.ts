@@ -1,7 +1,8 @@
-declare module 'virtual:component-overlays' {
-    import type { ComponentOverlays } from '@punyts/stateui-app/core';
+declare module 'virtual:runtime-core' {
+    import type { PackageManifest, RuntimePackage } from '@punyts/stateui-app/runtime';
 
-    /** The `<name>.locale.<code>.json` overlays of the component library, by component name and language code */
-    const overlays: ComponentOverlays;
-    export default overlays;
+    /** The `core` runtime package: its components' library entries, `register`, functions and overlays */
+    export const core: RuntimePackage;
+    /** The other packages: script, components and the packages each needs */
+    export const manifest: PackageManifest;
 }
