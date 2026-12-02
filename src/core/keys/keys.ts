@@ -35,7 +35,8 @@ export const CHARACTER_KEYS: Readonly<Record<string, string>> = Object.freeze({
     backquote: '`',
     bracketleft: '[',
     bracketright: ']',
-    question: '?'
+    question: '?',
+    underscore: '_'
 });
 
 /** The named keys that are not characters, by the `KeyboardEvent.key` value that means each */

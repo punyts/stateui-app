@@ -82,6 +82,23 @@ describe('createLogicEngine: node-command', () => {
         expect(errors).toEqual([]);
         expect(ran).toEqual([[VIEWPORT, 'zoomIn', 3]]);
     });
+
+    it('should run a node command of an onLoad rule at start, as its data stands', () => {
+        // Arrange
+        const state: Record<string, JsonValue> = { '$.data.loaded': true };
+        const ran: [string, string, JsonValue | undefined][] = [];
+        const host: LogicHost = { get: (path) => state[path], commit: () => undefined, resolve: OPTIONS.resolve, command: (path, name, value) => ran.push([path, name, value]) };
+        const source = fitRule({ target: '#viewport', name: 'fit', value: 24 });
+        const { logic, errors } = readLogic({ rules: { fit: { ...source.rules.fit, onLoad: true } } }, OPTIONS);
+        const engine = createLogicEngine(logic, host);
+
+        // Act
+        engine.start();
+
+        // Assert
+        expect(errors).toEqual([]);
+        expect(ran).toEqual([[VIEWPORT, 'fit', 24]]);
+    });
 });
 
 describe('LOGIC_FUNCTION_NAMES: fill', () => {

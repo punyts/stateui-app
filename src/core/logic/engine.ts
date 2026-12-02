@@ -128,7 +128,7 @@ export interface LogicEngine {
     start(options?: { derive?: boolean }): void;
     /**
      * Runs each table (for every record), each compute and each rule marked `onLoad` that only derives values (path
-     * triggers without `was`; only `set`, `merge`, `copy` and `query`) once, in chain order, as if the data at its
+     * triggers without `was`; only `set`, `merge`, `copy`, `query` and `node-command`) once, in chain order, as if the data at its
      * trigger paths had just arrived, so those values are right before the first change. Other rules fire on change
      * only, so a counter or a value kept by a running difference does not overwrite the records it starts with. Rules
      * that act (`notify`, `navigate`, data commands, `toggle`...) and machines wait
@@ -370,15 +370,18 @@ function isGuard(commands: readonly LogicCommand[]): boolean {
 }
 
 /** The value at `at` before a change: taken from the change's previous value, laid into the current value when the change was below */
-/** The commands that only compute state from state, and so may run at start without acting on anything */
-const DERIVE_COMMANDS: ReadonlySet<string> = new Set(['set', 'merge', 'copy', 'query']);
+/**
+ * The commands that may run at start: those that only compute state from state, and a node command, which brings the
+ * view in line with the data (fits a viewport to its content) and changes no state
+ */
+const DERIVE_COMMANDS: ReadonlySet<string> = new Set(['set', 'merge', 'copy', 'query', 'node-command']);
 
 /** An expression that answers a change rather than the state: the value before it, or the time it happened */
 const READS_CHANGE = /\$previous\b|\b(?:now|today)\s*\(/;
 
 /**
  * True for a table, and for a rule that only derives values: every trigger is a `path` with no `was` (which needs a
- * change), every command is `set`, `merge`, `copy` or `query`, and no condition or value reads `$previous`,
+ * change), every command is `set`, `merge`, `copy`, `query` or `node-command`, and no condition or value reads `$previous`,
  * `now()` or `today()` (a stamp records a change, so running it at start would stamp every record). A machine never
  * is, and neither is a rule whose trigger is a node reference: a node's state is what somebody did (a press, a typed
  * value), and its default at start is not a press

@@ -69,6 +69,19 @@ describe('key chords', () => {
         expect(letterChords[0]).toBe('mod+shift+z');
     });
 
+    it('should read Ctrl+Shift+- as mod+underscore, apart from Ctrl+-', () => {
+        // Arrange
+        const shifted = press('_', { ctrl: true, shift: true });
+        const plain = press('-', { ctrl: true });
+
+        // Act
+        const chords = [chordsOf(shifted, false)[0], chordsOf(plain, false)[0]];
+
+        // Assert
+        expect(chords).toEqual(['mod+underscore', 'mod+minus']);
+        expect(chordProblem('mod+shift+underscore')).toBeDefined();
+    });
+
     it('should read the letter from the code when Alt changed the character', () => {
         // Arrange
         const altN = press('˜', { alt: true, code: 'KeyN' });

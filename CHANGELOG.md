@@ -1,6 +1,13 @@
 # Changelog
 
 ## Unreleased
+- **Key `underscore`.** `_` joins the character keys, so `mod+underscore` (Ctrl+Shift+- on most layouts) binds
+  zooming out beside `mod+plus`. Test: `src/core/keys/keys.test.ts`.
+- **Fix: an `onLoad` rule that runs a `node-command` runs at start.** `node-command` is one of the commands that
+  may run at start (`DERIVE_COMMANDS`): it changes no state and brings a node's view in line with the data, so a
+  rule that centres a viewport on the selected card runs as the page opens. Before, such a rule never ran at start.
+  Test: `src/core/logic/nodeCommand.test.ts` ("should run a node command of an onLoad rule at start, as its data
+  stands").
 - **Key bindings: `on` entries named `key.<chord>`.** A node, a screen root or the app node binds a chord of
   modifiers (`mod`, `ctrl`, `meta`, `alt`, `shift`, in that order; `mod` is Ctrl or Cmd) and one key from a closed
   list (`src/core/keys`). A press runs the binding of the focused node, then its ancestors, the screen root and the
