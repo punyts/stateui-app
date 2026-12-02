@@ -585,7 +585,7 @@ see Functions below) for the rest. A cell sets a value in state; listeners (rule
   `$result.reason`; a rule's answer reaches the rules whose `when.result` names it), `navigate` (moves `$.route` to the screen `target`, with `value` as the params; see the route
   below), `node-command` (runs the command `name` that the component of the node `target` declares, with `value`, through
   the dispatcher after the transition commits; its unit says `runs: 'browser'`, and `SUI-LOGIC-NODE-COMMAND` names a
-  command the component lacks) and `reject`. A rule whose only command is `reject` is a **guard**:
+  command the component lacks; an `onLoad` rule may run one at start, since it changes no state) and `reject`. A rule whose only command is `reject` is a **guard**:
   it refuses the change. Trigger and command paths may be under `$.app`, `$.data`, `$.server`, `$.screens` and `$.route`.
   `LOGIC_COMMAND_SHAPES` says what each command needs and every key it takes; `readLogic` refuses a command that lacks
   one it needs or carries one it does not take (`"set" does not take "sort"`), and an editor reads the same table.
