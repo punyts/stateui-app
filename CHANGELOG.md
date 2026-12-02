@@ -1,6 +1,22 @@
 # Changelog
 
 ## Unreleased
+- **The logic engine leaves `core` for a `logic` runtime package.** Breaking. The build makes a sixth package,
+  `logic` (85,686 bytes, 29,275 gzipped), with the logic engine and the browser logic; `core` loads it before it
+  validates and mounts a document with `logic` (`LOGIC_PACKAGE`; `StateuiPage.loadPackages` does too), so the logic
+  and its `onLoad` rules start with the mount. Loaded, it registers the `logic` document validator
+  (`core/logic/validator.ts`; `validate/registry.ts` keeps its place with an empty one) and installs the browser
+  logic (`installBrowserLogic`, `dom/mount/browserLogic.ts`) that `mountApp` now runs; the package barrels do both
+  when imported. A document whose `logic` package failed mounts without its logic, with `SUI-PACKAGE-LOAD` at
+  `$.logic`. The build reads `src/runtimeIndex.ts` and `src/core/runtimeIndex.ts` for the barrels (no logic,
+  models, versions, blueprints, patterns, assembly or conversion) and refuses a `core` holding logic, model or
+  version code. `routeProblem`, `edgeCall`, `EdgeFailure` and `routeFields` moved to `core/route/edge.ts` and
+  `LOGIC_ORIGIN` to `core/types.ts` (same exports). Frame `core` went from 288,500 to 239,406 bytes gzipped;
+  `CORE_GZIP_LIMIT` is 242,000. Tests: none of their own; `vitest.setup.ts` loads the logic for the existing
+  suites, which pass.
+- **A translated placeholder for a package that did not load.** `runtime-bundle/placeholder.ts` adds the composed
+  `packagePlaceholder` (a muted `text`) to `core`'s components with `de`, `es` and `fr` overlays, so the line
+  follows the app's language. Tests: none (the browser suites have not run on it).
 - **Key `underscore`.** `_` joins the character keys, so `mod+underscore` (Ctrl+Shift+- on most layouts) binds
   zooming out beside `mod+plus`. Test: `src/core/keys/keys.test.ts`.
 - **Fix: an `onLoad` rule that runs a `node-command` runs at start.** `node-command` is one of the commands that

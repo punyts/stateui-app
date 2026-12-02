@@ -16,6 +16,12 @@ export const PACKAGES_GLOBAL = '__stateuiPackages';
 export const MODULES_GLOBAL = '__stateuiModules';
 
 /**
+ * The package that holds the logic engine and runs a document's `logic` (docs/design/stateui-runtime-packages.md). It has
+ * no components: it loads for a document with `logic`, and installs the logic validator and the browser logic
+ */
+export const LOGIC_PACKAGE = 'logic';
+
+/**
  * What a runtime package script puts in `globalThis.__stateuiPackages[<name>]` (docs/design/stateui-runtime-packages.md):
  * its components' library entries (all that validation and mounting read), `register` for their elements, the
  * functions of its components and their locale overlays
@@ -33,7 +39,7 @@ export interface PackageManifestEntry {
     /** `<hash>.js` */
     readonly script: string;
     readonly components: readonly string[];
-    /** The packages its composed components use, which load with it; never `core` */
+    /** The packages it reads modules of, or whose components its composed components use, which load first; never `core` */
     readonly needs: readonly string[];
 }
 
@@ -60,14 +66,14 @@ export interface PackageSet {
     /** The function catalogs of the packages loaded so far */
     functions(): readonly FunctionCatalog[];
     /**
-     * Starts the loads of the packages the components named in `values` are in (and the packages those need), in
-     * parallel. Undefined when nothing is left to wait for: every such package has loaded or failed. The promise
-     * never rejects
+     * Starts the loads of the packages the components named in `values` are in, and of the `logic` package for a value
+     * with `logic` (an app document), with the packages those need, in parallel. Undefined when nothing is left to wait
+     * for: every such package has loaded or failed. The promise never rejects
      */
     prepare(values: readonly unknown[]): Promise<void> | undefined;
     /**
-     * `values` with every node whose package failed replaced by the placeholder, and a `SUI-PACKAGE-LOAD` for each at
-     * `path` (one path for each value)
+     * `value` with every node whose package failed replaced by the placeholder, and a `SUI-PACKAGE-LOAD` for each, under
+     * `path`. When the `logic` package failed, a document at `$` loses its `logic`, with a `SUI-PACKAGE-LOAD` at `$.logic`
      */
     substitute<T>(value: T, path: string): { value: T; errors: BuildError[] };
     /** True for an error event of a package script still loading */
@@ -107,6 +113,11 @@ export function setsVectorImage(value: unknown, library: ComponentLibrary): bool
         }
     }
     return Object.values(value).some((item) => setsVectorImage(item, library));
+}
+
+/** True for an app document with `logic`, which runs only once the `logic` package has loaded */
+function hasLogic(value: unknown): boolean {
+    return isRecord(value) && value['logic'] !== undefined;
 }
 
 function isPackage(value: unknown): value is RuntimePackage {
@@ -179,8 +190,10 @@ export function createPackageSet(window: Window, options: PackageSetOptions): Pa
             const names = new Set<string>();
             for (const value of values) componentNames(value, names);
             if (values.some((value) => setsVectorImage(value, library))) names.add(VECTOR_COMPONENT);
+            const packages = new Set([...names].flatMap((component) => owner.get(component) ?? []));
+            if (options.manifest[LOGIC_PACKAGE] !== undefined && values.some(hasLogic)) packages.add(LOGIC_PACKAGE);
             const waits: Promise<void>[] = [];
-            for (const name of new Set([...names].flatMap((component) => owner.get(component) ?? []))) {
+            for (const name of packages) {
                 if (!settled.has(name)) waits.push(load(name));
             }
             return waits.length === 0 ? undefined : Promise.all(waits).then(() => undefined);
@@ -205,7 +218,13 @@ export function createPackageSet(window: Window, options: PackageSetOptions): Pa
                 return out;
             };
             if (settled.size === 0 || [...settled.values()].every(Boolean)) return { value, errors };
-            const replaced = walk(value as JsonValue, path) as typeof value;
+            let replaced = walk(value as JsonValue, path) as typeof value;
+            // A document whose logic cannot run mounts without it; nothing else in the browser reads `logic`
+            if (path === '$' && settled.get(LOGIC_PACKAGE) === false && hasLogic(replaced)) {
+                const { logic: _logic, ...rest } = replaced as Record<string, unknown>;
+                replaced = rest as typeof value;
+                errors.push(buildError('SUI-PACKAGE-LOAD', { component: 'logic', path: '$.logic', name: LOGIC_PACKAGE, statePath: '$.logic' }));
+            }
             return errors.length === 0 ? { value, errors } : { value: replaced, errors };
         },
         owns: (event) => loader.owns(event)

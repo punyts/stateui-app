@@ -1,6 +1,6 @@
 import { report } from '@punyts/core';
 import { SYNC_ORIGIN, captureChanges } from '@punyts/state-sync';
-import { LOGIC_ORIGIN } from '../core/logic/index.js';
+import { LOGIC_ORIGIN } from '../core/types.js';
 import type { Capture, Change } from '@punyts/state-sync';
 import { buildError } from '../core/errors/index.js';
 import { pathsOfId } from '../core/on/resolveTarget.js';
@@ -55,7 +55,7 @@ import { runCommandMessage } from './runCommandMessage.js';
 import { isRuntimeProperty } from './runtimeProperties.js';
 import { validateMessage } from './validate.js';
 import { noRequests, pageRequests } from '../dom/mount/requests.js';
-import type { LogicRequestAdapter } from '../core/logic/index.js';
+import type { LogicRequestAdapter } from '../core/logic/types.js';
 import type { LeaveAdapter } from '../core/route/index.js';
 
 const STEP_NAME = 'runtime-load';
@@ -265,10 +265,12 @@ export interface RuntimeCore {
  * never requested.
  *
  * Runtime packages (docs/design/stateui-runtime-packages.md): with `packages`, a `load` or `write` that names components
- * of a package not yet loaded waits while `prepare` loads those packages in parallel; the messages after it queue in
- * order behind it (a `ping` does not). Once settled, the document, instance and write values are passed through
- * `substitute`, so a node of a package that failed mounts as the placeholder with a `SUI-PACKAGE-LOAD`, posted with the
- * app's other errors, and the rest of the document mounts. An error event of a package script still loading is the
+ * of a package not yet loaded, or a `load` of a document with `logic` before the `logic` package loaded, waits while
+ * `prepare` loads those packages in parallel; the messages after it queue in order behind it (a `ping` does not), so
+ * the logic, its `onLoad` rules included, starts with the mount. Once settled, the document, instance and write values
+ * are passed through `substitute`, so a node of a package that failed mounts as the placeholder with a
+ * `SUI-PACKAGE-LOAD`, posted with the app's other errors, and the rest of the document mounts (without its `logic`
+ * when that package failed). An error event of a package script still loading is the
  * package's, not a `SUI-RUN-BINDING`.
  */
 export function createRuntime(options: RuntimeCoreOptions): RuntimeCore {

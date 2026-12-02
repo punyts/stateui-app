@@ -5,7 +5,7 @@ import type { JsonObject, JsonValue } from '../types.js';
 import { captureNames, compilePattern, fillCaptures, isStatePath, mayTouch } from '@punyts/state';
 import { expressionPaths, writeSteps } from './writtenPaths.js';
 import { MAX_TABLE_CELLS, compileTable } from './table.js';
-import { routeProblem } from './request.js';
+import { routeProblem } from '../route/edge.js';
 import { LOGIC_COMMAND_KEYS, LOGIC_COMMAND_SHAPES, LOGIC_COMMANDS, LOGIC_SIDES, MAX_DELAY, MAX_EFFECT_CACHE, REQUEST_METHODS } from './types.js';
 import { isFunctionPath } from '../functions/table.js';
 import type { FunctionLookup, LogicSide, LogicCommand, LogicCompute, LogicDocument, LogicEffect, LogicMachine, LogicRule, LogicTable, LogicTableInput, LogicTableRow, LogicTransition, LogicTrigger } from './types.js';

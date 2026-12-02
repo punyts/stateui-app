@@ -1,3 +1,4 @@
+import './validator.js';
 export { runCommand } from './commands.js';
 export type { CommandContext } from './commands.js';
 export { createLogicIndex } from './documentIndex.js';
@@ -28,7 +29,8 @@ export {
     NOTIFY_PREFIX,
     REQUEST_METHODS
 } from './types.js';
-export { EdgeFailure, MAX_ROUTE_LENGTH, edgeAnswer, edgeCall, routeFields, routeProblem } from './request.js';
+export { edgeAnswer } from './request.js';
+export { EdgeFailure, MAX_ROUTE_LENGTH, edgeCall, routeFields, routeProblem } from '../route/edge.js';
 export type {
     LogicAnswer,
     LogicChange,

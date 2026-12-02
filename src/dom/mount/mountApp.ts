@@ -27,7 +27,7 @@ import type { SystemHooks } from '../theme/system.js';
 import { ensureAppRoot } from '../app/index.js';
 import { nodeThemeMapper } from '../theme/index.js';
 import type { ComponentToken } from '../../core/theme/index.js';
-import { startBrowserLogic } from './logic.js';
+import { browserLogic } from './browserLogic.js';
 import { EMBEDDED_REQUESTS, pageRequests } from './requests.js';
 import { startScreens, writeRoute } from './screens.js';
 import type { ScreenView } from './screens.js';
@@ -484,7 +484,14 @@ export function mountApp(
     };
     let stopLogic: (() => void) | undefined;
     const startLogic = (): void => {
-        if (disposed) return;
+        if (disposed || document.logic === undefined) return;
+        const startBrowserLogic = browserLogic();
+        if (startBrowserLogic === undefined) {
+            // The runtime loads the `logic` package before it mounts a document with logic; a host that mounts one
+            // without loading it gets the app without its logic
+            report.error('mountApp has no logic code loaded: the logic of the document does not run');
+            return;
+        }
         try {
             // A Full-mode app runs its server units on the authority and its browser units (`runs: "browser"`) here
             stopLogic = startBrowserLogic({

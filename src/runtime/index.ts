@@ -11,5 +11,5 @@ export { createRuntime } from './createRuntime.js';
 export type { DroppedCounts, RuntimeCore, RuntimeCoreOptions, RuntimeOptions, RuntimeStats } from './createRuntime.js';
 export { PAGE_GLOBAL } from './page.js';
 export type { StateuiPage } from './page.js';
-export { MODULES_GLOBAL, PACKAGES_GLOBAL, componentNames, createPackageSet } from './packages.js';
+export { LOGIC_PACKAGE, MODULES_GLOBAL, PACKAGES_GLOBAL, componentNames, createPackageSet } from './packages.js';
 export type { PackageManifest, PackageManifestEntry, PackageSet, PackageSetOptions, RuntimePackage } from './packages.js';

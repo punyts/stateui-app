@@ -88,6 +88,9 @@ export const APP_EVENTS = ['sync.rejected', 'sync.requested', 'logic.failed'] as
  */
 export type AppEventName = (typeof APP_EVENTS)[number] | `notify.${string}` | `message.${string}`;
 
+/** The origin a browser store write of the logic carries, so the logic capture skips it and sync sends it */
+export const LOGIC_ORIGIN = 'logic';
+
 /**
  * The messages an app's toasts (`$.app.toasts`, a `toastRegion`) show by themselves when the root node has no entry
  * for the app event: for `sync.rejected`, `unsaved` for a change refused while the server holds too many unsaved

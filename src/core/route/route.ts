@@ -1,5 +1,5 @@
 import { nearestNames } from '../assemble/nearest.js';
-import { routeProblem } from '../logic/request.js';
+import { routeProblem } from './edge.js';
 import { isPageTarget } from './page.js';
 import { cloneJson, isObject } from '../resolve/merge.js';
 import { fitsType } from '../shape/fit.js';

@@ -7,6 +7,7 @@ import { cloneJson, resolveNode } from '../../core/resolve/index.js';
 import type { ComponentLibrary } from '../../core/resolve/index.js';
 import { ROUTE_PATH } from '../../core/route/index.js';
 import type { LeaveAdapter } from '../../core/route/index.js';
+import { installBrowserLogic } from './browserLogic.js';
 import { isRoutePath, writeRoute } from './screens.js';
 import type { AppDocument, JsonValue, Node } from '../../core/types.js';
 
@@ -179,3 +180,4 @@ export function startBrowserLogic(options: BrowserLogicOptions): (() => void) | 
     };
 }
 
+installBrowserLogic(startBrowserLogic);

@@ -2,8 +2,7 @@ import type { RouteScreens } from '../route/index.js';
 import type { FunctionEntry } from '../functions/types.js';
 import type { JsonValue } from '../types.js';
 
-/** The origin a browser store write of the logic carries, so the logic capture skips it and sync sends it */
-export const LOGIC_ORIGIN = 'logic';
+export { LOGIC_ORIGIN } from '../types.js';
 
 /** The longest delay of an `after` or `debounce` trigger: 24 hours */
 export const MAX_DELAY = 24 * 60 * 60 * 1000;

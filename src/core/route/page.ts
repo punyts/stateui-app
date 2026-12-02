@@ -1,4 +1,4 @@
-import { EdgeFailure, edgeCall, routeProblem } from '../logic/request.js';
+import { EdgeFailure, edgeCall, routeProblem } from './edge.js';
 import type { JsonValue } from '../types.js';
 
 /** The most characters a page path `navigate` leaves for may have */

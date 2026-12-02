@@ -10,10 +10,11 @@ import type { Metafile, Plugin } from 'esbuild';
 
 /**
  * The runtime packages (docs/design/stateui-runtime-packages.md), in load order. `core` is the runtime with the
- * everyday components and loads first; the others load when a document uses one of their components. The 3D chunk of
- * `@punyts/stateui-3d` is built on its own
+ * everyday components and loads first; the component packages load when a document uses one of their components, and
+ * `logic` (the logic engine, no components) when a document has `logic`. The 3D chunk of `@punyts/stateui-3d` is built
+ * on its own
  */
-export const PACKAGE_NAMES = ['core', 'standard', 'extended', 'graphics'] as const;
+export const PACKAGE_NAMES = ['core', 'standard', 'extended', 'graphics', 'logic'] as const;
 export type PackageName = (typeof PACKAGE_NAMES)[number];
 
 /** One package in the manifest: its script, its components and the packages it needs besides `core` */
@@ -54,10 +55,11 @@ const HASH_LENGTH = 16;
 /**
  * The gzip size gate of the frame's `core` script, a little above what it measured once `core` held only what the
  * sign-in and link pages use (2026-12-01: 283,608 bytes), raised by the key bindings, logic node commands and templated
- * texts every app runs (docs/design/stateui-page-gaps.md; 288,500 bytes). Those pages load `core` alone, so `core` stays
- * small: a component that pushes it past the gate belongs in another package
+ * texts every app runs (docs/design/stateui-page-gaps.md; 288,500 bytes), then lowered when the logic engine left
+ * `core` for the `logic` package (239,406 bytes). Those pages load `core` alone, so `core` stays small: a component
+ * that pushes it past the gate belongs in another package
  */
-export const CORE_GZIP_LIMIT = 291_000;
+export const CORE_GZIP_LIMIT = 242_000;
 
 const PACKAGES_GLOBAL = '__stateuiPackages';
 const MODULES_GLOBAL = '__stateuiModules';
@@ -65,6 +67,25 @@ const CORE_MODULE = 'virtual:runtime-core';
 const OVERLAY_FILE = /^(.+)\.locale\.([a-z]+(?:-[a-z0-9]+)*)\.json$/;
 
 const require = createRequire(import.meta.url);
+
+const here = dirname(fileURLToPath(import.meta.url));
+/** This library's built modules */
+const DIST = join(here, '..', 'dist');
+
+/**
+ * The barrels of this library the runtime packages read: the full ones hold the logic engine, models and versions, which
+ * `core` must not (`src/runtimeIndex.ts`, `src/core/runtimeIndex.ts`)
+ */
+const ALIASES: Readonly<Record<string, string>> = {
+    '@punyts/stateui-app': join(DIST, 'runtimeIndex.js'),
+    '@punyts/stateui-app/core': join(DIST, 'core', 'runtimeIndex.js')
+};
+
+/** What the `logic` package runs: the browser logic, which installs itself and the logic validator when it loads */
+const LOGIC_ENTRY = join(DIST, 'dom', 'mount', 'logic.js');
+
+/** The modules of the logic engine, models and versions, and the browser logic: never in `core` */
+const LOGIC_MODULE = /^stateui-app\/dist\/(core\/(logic|models|versions)\/|dom\/mount\/logic\.js$)/;
 
 /** The folder every module key is relative to: the workspace, the parent of this library */
 const ROOT = realpathSync(resolve(dirname(fileURLToPath(import.meta.url)), '..', '..'));
@@ -130,7 +151,7 @@ function inputKeys(metafile: Metafile, workingDir: string): Set<string> {
 function packageSource(name: PackageName, components: readonly CatalogComponent[], folder: string): string {
     const functionsFolder = join(folder, '..', 'functions');
     const overlayFiles = readdirSync(folder).filter((file) => OVERLAY_FILE.test(file)).sort();
-    const lines: string[] = [];
+    const lines: string[] = name === 'logic' ? [`import ${JSON.stringify(LOGIC_ENTRY)};`] : [];
     const elements: string[] = [];
     const functions: string[] = [];
     const overlays: string[] = [];
@@ -222,7 +243,7 @@ interface Sources {
 /**
  * The virtual modules of a build: `pkg:<name>` (a package's module), `virtual:runtime-core`, and, for a package other
  * than `core`, every module `core` or an earlier package holds, read from `__stateuiModules` by its short id
- * (`external`). `used` collects the keys of those
+ * (`external`). `used` collects the keys of those. This library's barrels resolve to their runtime ones (`ALIASES`)
  */
 function virtualModules(sources: Sources, core: string, external?: { keys: ReadonlySet<string>; ids: ReadonlyMap<string, string>; used: Set<string> }): Plugin {
     return {
@@ -236,11 +257,14 @@ function virtualModules(sources: Sources, core: string, external?: { keys: Reado
             }));
             esbuild.onResolve({ filter: /^virtual:runtime-core$/ }, () => ({ path: 'core', namespace: 'runtime-core' }));
             esbuild.onLoad({ filter: /.*/, namespace: 'runtime-core' }, () => ({ contents: core, loader: 'js', resolveDir: ROOT }));
-            if (external === undefined) return;
+            if (external === undefined) {
+                esbuild.onResolve({ filter: /^@punyts\/stateui-app(\/core)?$/ }, (args) => ({ path: ALIASES[args.path] as string }));
+                return;
+            }
             esbuild.onResolve({ filter: /.*/ }, async (args) => {
                 if (args.kind === 'entry-point' || args.pluginData === 'resolving' || args.namespace === 'core-module' || args.namespace === 'core-cjs') return undefined;
                 if (args.path.startsWith('pkg:') || args.path.startsWith('core-cjs:')) return undefined;
-                const resolved = await esbuild.resolve(args.path, { kind: args.kind, resolveDir: args.resolveDir, importer: args.importer, pluginData: 'resolving', ...(args.with === undefined ? {} : { with: args.with }) });
+                const resolved = await esbuild.resolve(Object.hasOwn(ALIASES, args.path) ? (ALIASES[args.path] as string) : args.path, { kind: args.kind, resolveDir: args.resolveDir, importer: args.importer, pluginData: 'resolving', ...(args.with === undefined ? {} : { with: args.with }) });
                 if (resolved.errors.length > 0 || resolved.external || resolved.namespace !== 'file') return undefined;
                 const key = keyOf(resolved.path);
                 if (!external.keys.has(key)) return { path: resolved.path, sideEffects: resolved.sideEffects };
@@ -331,7 +355,8 @@ function sizeOf(file: string, contents: Uint8Array): ScriptSize {
  * 3. The frame's and the page's `core`, each publishing the modules of core's the others read, with the manifest of the
  *    others.
  *
- * The build refuses a module bundled into two packages, and a frame `core` over `coreGzipLimit`
+ * The build refuses a module bundled into two packages, a `core` holding logic, model or version code, and a frame
+ * `core` over `coreGzipLimit`
  */
 export async function buildRuntimeBundle(options: RuntimeBundleOptions): Promise<{ manifest: RuntimeBundleManifest; sizes: Record<string, ScriptSize> }> {
     const catalog = readCatalog();
@@ -397,6 +422,8 @@ export async function buildRuntimeBundle(options: RuntimeBundleOptions): Promise
 
     checkNoDuplicates(Object.fromEntries([...built].map(([name, result]) => [name, result.modules])));
     checkNoDuplicates({ page: page.modules, ...Object.fromEntries(others.map((name) => [name, (built.get(name) as Bundled).modules])) });
+    const logicInCore = [...new Set([...frame.modules, ...page.modules])].filter((key) => LOGIC_MODULE.test(key)).sort();
+    if (logicInCore.length > 0) throw new Error(`The core runtime package holds logic, model or version code, which belongs in the logic package:\n${logicInCore.join('\n')}`);
 
     const sizes: Record<string, ScriptSize> = {
         core: sizeOf(`${frame.hash}.js`, frame.contents),
@@ -429,8 +456,6 @@ export async function buildRuntimeBundle(options: RuntimeBundleOptions): Promise
     await writeFile(join(options.outDir, MANIFEST_FILE), `${JSON.stringify(result)}\n`);
     return { manifest: result, sizes };
 }
-
-const here = dirname(fileURLToPath(import.meta.url));
 
 if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
     const { sizes } = await buildRuntimeBundle({

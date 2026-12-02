@@ -1,5 +1,4 @@
 import { validateLayouts, validatePlacements } from '../layout/index.js';
-import { createLogicIndex, readLogic } from '../logic/index.js';
 import { validateOn } from '../on/index.js';
 import { validateAppRoot, validateRoutes } from './route.js';
 import { validatePaints, validateShapeLabels } from './paint.js';
@@ -40,11 +39,9 @@ registerDocumentValidator('paint', validatePaints);
 registerDocumentValidator('label', validateShapeLabels);
 registerDocumentValidator('scenes', validateSceneCount);
 registerDocumentValidator('vector', validateVectorImages);
-registerDocumentValidator('logic', (context) => {
-    if (context.document.logic === undefined) return [];
-    const index = createLogicIndex(context.tree, context.library, undefined, { trees: context.screens ?? {} });
-    return readLogic(context.document.logic, { resolve: index.resolve, explain: index.explain, linked: index.linked, commands: index.commands, ...(context.functions !== undefined && { functions: context.functions }) }).errors;
-});
+// Keeps the logic validator's place in the order: the logic code registers it (core/logic/validator.ts), which the
+// `@punyts/stateui-app/core` barrel and the `logic` runtime package import; the browser runtime's `core` does not hold it
+registerDocumentValidator('logic', () => []);
 registerDocumentValidator('functions', validateFunctions);
 registerDocumentValidator('route', validateRoutes);
 registerDocumentValidator('app', validateAppRoot);

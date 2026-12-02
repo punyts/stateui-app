@@ -4,7 +4,7 @@ import { REPORT, elapsed, reportClock } from '../report.js';
 import type { BuildError } from '../errors/index.js';
 import { appIconNames } from '../icons/appIcons.js';
 import { checkLimits } from '../limits.js';
-import { checkExposes, EXPOSES_KEY } from '../convention/index.js';
+import { checkExposes, EXPOSES_KEY } from '../convention/composed.js';
 import { resolveNode } from '../resolve/index.js';
 import type { ComponentLibrary, LibraryEntry } from '../resolve/index.js';
 import { isObject } from '../resolve/merge.js';

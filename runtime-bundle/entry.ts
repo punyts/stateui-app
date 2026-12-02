@@ -1,6 +1,6 @@
 import { startRuntime, createPackageSet } from '@punyts/stateui-app/runtime';
 import { core, manifest } from 'virtual:runtime-core';
-import { PLACEHOLDER } from './placeholder.ts';
+import { PLACEHOLDER, withPlaceholder } from './placeholder.ts';
 
 /**
  * Entry of the frame's `core` runtime package: the one script the runtime page loads (E7.2), which loads the other
@@ -15,6 +15,6 @@ const NONCE_PATTERN = /^[A-Za-z0-9_-]{16,128}$/;
 const nonce = window.location.hash.slice(1);
 
 if (NONCE_PATTERN.test(nonce)) {
-    const packages = createPackageSet(window, { core, manifest, placeholder: PLACEHOLDER });
+    const packages = createPackageSet(window, { core: withPlaceholder(core), manifest, placeholder: PLACEHOLDER });
     startRuntime(window, window.parent, nonce, packages.library, { componentOverlays: packages.componentOverlays, packages });
 }

@@ -21,8 +21,8 @@ export interface StateuiPage {
     readonly componentOverlays: ComponentOverlays;
     /**
      * Loads the runtime packages the components of `document` (an app document, or any value holding nodes) are in,
-     * beside the page bundle's script. Call it before `mountApp`; it never rejects, and a package that failed leaves
-     * its components out of `library`
+     * and the `logic` package when it has `logic`, beside the page bundle's script. Call it before `mountApp`, which runs
+     * no logic without it; it never rejects, and a package that failed leaves its components out of `library`
      */
     loadPackages(document: unknown): Promise<void>;
     readonly mountApp: typeof mountApp;

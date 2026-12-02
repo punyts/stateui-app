@@ -5,6 +5,7 @@ export default defineConfig({
     test: {
         globals: true,
         include: ['src/**/*.browser.test.ts'],
+        setupFiles: ['./vitest.setup.ts'],
         passWithNoTests: false,
         browser: {
             enabled: true,

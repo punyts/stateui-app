@@ -4,7 +4,8 @@ import { cloneJson, isObject } from '../resolve/merge.js';
 import type { JsonObject, JsonValue } from '../types.js';
 import { pathSteps } from '@punyts/state';
 import { covers } from './working.js';
-import { EdgeFailure, edgeAnswer, edgeCall } from './request.js';
+import { EdgeFailure, edgeCall } from '../route/edge.js';
+import { edgeAnswer } from './request.js';
 import { MAX_EFFECT_CACHE } from './types.js';
 import type { LogicChange, LogicEffect, LogicEffectAnswer, LogicEffectError, LogicEffectInfo, LogicEffectStatus, LogicFailure, LogicHost, LogicWrite } from './types.js';
 
