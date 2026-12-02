@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { JsonObject, JsonValue } from '../types.js';
-import { MAX_ANCESTORS, MAX_MATCHES_INPUT, ancestors, at, checkDigits, countWhere, matches } from './hostFunctions.js';
+import { MAX_ANCESTORS, MAX_MATCHES_INPUT, addDays, ancestors, at, checkDigits, countWhere, dateOf, daysBetween, matches, sumWhere } from './hostFunctions.js';
 import { LOGIC_FUNCTION_NAMES, LogicError, evaluate } from './values.js';
 
 const STATE: JsonObject = {
@@ -12,7 +12,14 @@ const STATE: JsonObject = {
         },
         places: { earth: { label: 'Earth' }, europe: { parent: 'earth' }, france: { parent: 'europe' }, paris: { parent: 'france' } },
         flow: { open: ['review', 'closed'], review: ['closed'] },
-        doi: '10.1000/xyz123'
+        doi: '10.1000/xyz123',
+        lines: {
+            l1: { order: 'o1', amount: 10.5, open: true },
+            l2: { order: 'o1', amount: 4, open: false },
+            l3: { order: 'o2', amount: 7, open: true },
+            l4: { order: 'o1', amount: 'n/a', open: true }
+        },
+        prices: { mug: { cost: 4 } }
     }
 };
 
@@ -115,6 +122,51 @@ describe('host functions of logic expressions', () => {
         expect(lead).toBe(3);
         expect(countWhere([{ a: 1 }, 'x', { a: 1, b: 2 }], { a: 1 })).toBe(2);
         expect(() => countWhere(STATE, {})).toThrow(/one or more field values/);
+    });
+
+    it('should sum a field over the records that hold every field of where', () => {
+        // Arrange
+        const scope = { read, captures: {} };
+
+        // Act
+        const order = evaluate(`sumWhere($.data.lines, 'amount', { order: 'o1' })`, scope);
+        const openOrder = evaluate(`sumWhere($.data.lines, 'amount', { order: 'o1', open: true })`, scope);
+
+        // Assert
+        expect(order).toBe(14.5);
+        expect(openOrder).toBe(10.5);
+        expect(() => sumWhere(STATE, 'amount', {})).toThrow(/one or more field values/);
+        expect(() => sumWhere(STATE, 1, { a: 1 })).toThrow(/field as a string/);
+    });
+
+    it('should add days to a date, count the days between two and take the date of a date-time as written', () => {
+        // Arrange
+        const scope = { read, captures: {} };
+
+        // Act
+        const results = [
+            evaluate(`addDays('2026-12-30', 3)`, scope),
+            evaluate(`addDays('2026-03-01T08:00:00+01:00', -1)`, scope),
+            evaluate(`daysBetween('2026-11-30', '2027-01-01')`, scope),
+            evaluate(`daysBetween('2026-12-01T23:30:00-05:00', '2026-12-01')`, scope),
+            evaluate(`dateOf('2026-12-01T23:30:00-05:00')`, scope),
+            evaluate(`daysBetween('2026-11-30', '2026-12-01') > 0`, scope)
+        ];
+
+        // Assert
+        expect(results).toEqual(['2027-01-02', '2026-02-28', 32, 0, '2026-12-01', true]);
+        expect([addDays('2026-02-30', 1), addDays('2026-02-01', 1.5), daysBetween('soon', '2026-01-01'), dateOf(5)]).toEqual([null, null, null, null]);
+    });
+
+    it('should read a field of what a function returns', () => {
+        // Arrange
+        const scope = { read, captures: {} };
+
+        // Act
+        const cost = evaluate(`at($.data.prices, 'mug').cost * 3`, scope);
+
+        // Assert
+        expect(cost).toBe(12);
     });
 
     it('should read a value at a key, so an object param can be indexed by a value', () => {

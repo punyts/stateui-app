@@ -36,11 +36,73 @@ export function matches(text: unknown, pattern: unknown): boolean {
  * `countWhere($.data.roles, { player: $trigger.player, role: 'lead', open: true })`
  */
 export function countWhere(value: unknown, where: unknown): number {
+    return matching(value, where, 'countWhere(map, where)').length;
+}
+
+/** The records of a map or array that hold every field of `where` with an equal value; throws when `where` is no object of fields */
+function matching(value: unknown, where: unknown, call: string): JsonObject[] {
     if (!isObject(where as JsonValue) || Object.keys(where as JsonObject).length === 0) {
-        throw new Error('countWhere(map, where) needs where as an object of one or more field values');
+        throw new Error(`${call} needs where as an object of one or more field values`);
     }
     const fields = Object.entries(where as JsonObject);
-    return entries(value).filter((item) => isObject(item as JsonValue) && fields.every(([field, expected]) => Object.hasOwn(item as JsonObject, field) && (item as JsonObject)[field] === expected)).length;
+    return entries(value).filter(
+        (item): item is JsonObject => isObject(item as JsonValue) && fields.every(([field, expected]) => Object.hasOwn(item as JsonObject, field) && (item as JsonObject)[field] === expected)
+    );
+}
+
+/**
+ * The sum of the number `field` over the records of a map or array that hold every field of `where` with an equal
+ * value (as `countWhere`); values that are not finite numbers count as nothing:
+ * `sumWhere($.data.lines, 'amount', { order: $trigger.order })`
+ */
+export function sumWhere(value: unknown, field: unknown, where: unknown): number {
+    if (typeof field !== 'string') throw new Error('sumWhere(map, field, where) needs the field as a string');
+    return matching(value, where, 'sumWhere(map, field, where)')
+        .map((record) => record[field])
+        .filter((item): item is number => typeof item === 'number' && Number.isFinite(item))
+        .reduce((total, item) => total + item, 0);
+}
+
+const DAY_MS = 86_400_000;
+const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(Z|[+-]\d{2}:\d{2})?)?$/;
+
+/** The calendar date an ISO date or date-time was written on (its own offset kept), as days since 1970-01-01; undefined when it is no ISO date */
+function dayNumber(value: unknown): number | undefined {
+    if (typeof value !== 'string') return undefined;
+    const found = ISO_DATE.exec(value);
+    if (!found) return undefined;
+    const [year, month, day] = [Number(found[1]), Number(found[2]), Number(found[3])];
+    const time = Date.UTC(year, month - 1, day);
+    const back = new Date(time);
+    if (back.getUTCFullYear() !== year || back.getUTCMonth() !== month - 1 || back.getUTCDate() !== day) return undefined;
+    return time / DAY_MS;
+}
+
+function dateText(days: number): string {
+    return new Date(days * DAY_MS).toISOString().slice(0, 10);
+}
+
+/**
+ * The date (`YYYY-MM-DD`) of an ISO date or date-time, on the calendar it was written in (`2026-12-01T23:30:00-05:00`
+ * is `2026-12-01`); null for anything else
+ */
+export function dateOf(value: unknown): string | null {
+    const days = dayNumber(value);
+    return days === undefined ? null : dateText(days);
+}
+
+/** The date `n` whole days after the date of `value` (before it for a negative `n`), as `YYYY-MM-DD`; null when either is not one */
+export function addDays(value: unknown, n: unknown): string | null {
+    const days = dayNumber(value);
+    if (days === undefined || typeof n !== 'number' || !Number.isInteger(n)) return null;
+    return dateText(days + n);
+}
+
+/** The whole days from the date of `from` to the date of `to` (negative when `to` is earlier); null when either is no ISO date */
+export function daysBetween(from: unknown, to: unknown): number | null {
+    const start = dayNumber(from);
+    const end = dayNumber(to);
+    return start === undefined || end === undefined ? null : end - start;
 }
 
 /** The value at `key` of an object (an own key) or at an index of an array; null when there is none */
@@ -140,6 +202,10 @@ export function checkDigits(code: unknown, scheme: unknown): boolean {
 export const HOST_FUNCTIONS: Readonly<Record<string, (...args: unknown[]) => unknown>> = {
     matches,
     countWhere,
+    sumWhere,
+    dateOf,
+    addDays,
+    daysBetween,
     at,
     ancestors,
     checkDigits

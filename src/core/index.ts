@@ -545,6 +545,7 @@ export type {
     ModelClassifies,
     ModelField,
     ModelFieldType,
+    ModelFits,
     ModelPart,
     ModelRelates,
     ModelSubtype,

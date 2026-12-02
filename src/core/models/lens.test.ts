@@ -121,6 +121,28 @@ describe('applyLens', () => {
         expect(record.amount).toBe(100);
     });
 
+    it('should call the pure logic functions in a compute, not the timed ones, and read a field named like a function', () => {
+        // Arrange
+        const lens: LensPart = {
+            from: 'observation',
+            to: 'vital',
+            operations: {
+                day: { op: 'compute', field: 'date', expression: 'dateOf($.takenAt)' },
+                size: { op: 'compute', field: 'size', expression: 'abs(coalesce($.delta, 0))' },
+                time: { op: 'compute', field: 'time', expression: "$.at + 'T00:00:00Z'" }
+            }
+        };
+        const timed: LensPart = { from: 'a', to: 'b', operations: { stamp: { op: 'compute', field: 'at', expression: 'now()' } } };
+
+        // Act
+        const result = applyLens(lens, { takenAt: '2026-12-01T23:30:00-05:00', delta: -3, at: '2026-12-01' });
+        const refused = applyLens(timed, {});
+
+        // Assert
+        expect(result.record).toEqual({ takenAt: '2026-12-01T23:30:00-05:00', delta: -3, at: '2026-12-01', date: '2026-12-01', size: 3, time: '2026-12-01T00:00:00Z' });
+        expect(refused.record).toBeUndefined();
+    });
+
     it('should lift an object\'s keys into its place and skip steps whose field is absent', () => {
         // Arrange
         const lens: LensPart = { from: 'a', to: 'b', operations: { unwrapAddress: { op: 'unwrap', field: 'address' }, renameMissing: { op: 'rename', field: 'missing', to: 'other' } } };

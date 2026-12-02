@@ -228,8 +228,8 @@ export const PROPERTY_KEYS: readonly KeyRule<PropertyDraft>[] = [
         type: 'any',
         required: false,
         rule(value, draft, context) {
-            if (value === 'string') {
-                draft.items = 'string';
+            if (value === 'string' || value === 'scalar') {
+                draft.items = value;
                 return;
             }
             if (kindOf(value) !== 'object' || Object.keys(asObject(value)).length === 0) {

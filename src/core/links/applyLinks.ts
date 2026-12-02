@@ -32,10 +32,15 @@ function prepareExposed(store: LinkStore, exposed: string): void {
 /**
  * Creates a store link for each entry (`store.link(statePath.key, target)`). A refused link is
  * `SUI-LINK-CYCLE` when the target is the property, inside it, above it or loops back through other links,
- * and `SUI-LINK-MISSING` when the target does not exist; both carry the node path. Idempotent: a link already
+ * and `SUI-LINK-MISSING` when the target does not exist; both carry the node path. A field of a `$.data` record the
+ * record does not hold (an optional field left out of a sample record) is linked while the record exists: the
+ * property reads empty until a write makes the field. Idempotent: a link already
  * applied to the store with the same target is skipped, and one with a new target is re-pointed. Every link is
  * tried; the errors of the refused ones are returned
  */
+/** A target below a record of `$.data` (`$.data.<binding>.<key>.<field>`), linked while its record exists */
+const DATA_FIELD = /^\$\.data\.[^.]+\.[^.]+\./;
+
 export function applyLinks(store: LinkStore, links: readonly Link[]): BuildError[] {
     const errors: BuildError[] = [];
     const done = applied.get(store) ?? new Map<string, string>();
@@ -46,7 +51,7 @@ export function applyLinks(store: LinkStore, links: readonly Link[]): BuildError
         if (done.get(from) === link.target) continue;
 
         if (link.exposed !== undefined) prepareExposed(store, link.exposed);
-        const options = link.allowMissing ? { allowMissing: true } : undefined;
+        const options = link.allowMissing || DATA_FIELD.test(link.target) ? { allowMissing: true } : undefined;
         if (store.link(from, link.target, options)) {
             done.set(from, link.target);
             continue;

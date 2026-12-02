@@ -1,5 +1,22 @@
 import { isObject, setOwn } from '../resolve/merge.js';
-import type { JsonValue } from '../types.js';
+import { LOGIC_FUNCTIONS } from '../logic/values.js';
+import type { JsonObject, JsonValue } from '../types.js';
+
+/** Functions of logic expressions a model or lens compute may not call: their value depends on when they run */
+const TIMED_FUNCTIONS = new Set(['now', 'today']);
+
+/**
+ * The pure functions of logic expressions (`abs`, `coalesce`, `slice`, `dateOf`, `sumWhere` and the rest, without
+ * `now` and `today`), which a lens's and a composed model's computes call by name
+ */
+export const COMPUTE_FUNCTIONS: Readonly<Record<string, (...args: unknown[]) => unknown>> = Object.freeze(
+    Object.fromEntries(Object.entries(LOGIC_FUNCTIONS).filter(([name]) => !TIMED_FUNCTIONS.has(name)))
+);
+
+/** What a compute expression runs over: the compute functions and a copy of the record's fields (`$.field`); a field hides a function of the same name, so `$.at` reads a field named at */
+export function computeScope(record: Readonly<JsonObject>): Record<string, unknown> {
+    return { ...COMPUTE_FUNCTIONS, ...structuredClone(record) };
+}
 
 /** The significant digits a computed number keeps, so float noise (0.1 + 0.2) does not reach a record */
 export const SIGNIFICANT_DIGITS = 15;

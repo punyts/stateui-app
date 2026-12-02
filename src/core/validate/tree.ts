@@ -14,7 +14,7 @@ import type { ValidateDocumentOptions } from './types.js';
 const DATA_TARGET = /^\$\.data(\.|$)/;
 
 /** The properties that are a component's own state rather than data: whether it shows, whether it is open */
-const OWN_STATE = new Set(['hidden', 'open']);
+const OWN_STATE = new Set(['open']);
 
 /**
  * The branches a component with a fixed shape declares: its properties that hold a node (a form's `body`, a dialog's
@@ -33,8 +33,9 @@ function holdsChildren(shape: Shape): boolean {
 }
 
 /**
- * True when a property of a shape is the component's own state or look: `hidden`, `open` or a shared look (`tone`,
- * `size`). A `$.data` value linked only from such properties is warned of (`SUI-LINK-OWN`)
+ * True when a property of a shape is the component's own state or look: `open` or a shared look (`tone`, `size`). A
+ * `$.data` value linked only from such properties is warned of (`SUI-LINK-OWN`). `hidden` is not one: a node shown
+ * while the data says so (an error the server writes) reads data, and no component writes its own `hidden`
  */
 export function ownState(shape: Pick<Shape, 'shared'>, name: string): boolean {
     return OWN_STATE.has(name) || shape.shared.includes(name);
@@ -155,7 +156,7 @@ class TreeChecker {
     }
 
     /**
-     * Warns of a `$.data` value that only a component's own state reads (`hidden`, `open` or a look): that is the
+     * Warns of a `$.data` value that only a component's own state reads (`open` or a look): that is the
      * component's state, which its instance keeps, not a field of the data (SUI-LINK-OWN). A value read by anything else
      * too is data
      */

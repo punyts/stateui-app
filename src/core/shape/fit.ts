@@ -41,12 +41,18 @@ export function fitsType(type: Exclude<PropertyType, 'map'>, value: JsonValue): 
     }
 }
 
+/** A string, a finite number or a boolean */
+export function isScalar(value: JsonValue): boolean {
+    return typeof value === 'string' || typeof value === 'boolean' || (typeof value === 'number' && Number.isFinite(value));
+}
+
 /** True when the value is a map that fits `items`: every value is a string, or an object whose fields all fit */
 function fitsMap(property: PropertyShape, value: JsonValue): boolean {
     const items = property.items;
     if (!isObject(value) || items === undefined) return false;
     return Object.values(value).every((entry) => {
         if (items === 'string') return typeof entry === 'string';
+        if (items === 'scalar') return isScalar(entry);
         if (!isObject(entry)) return false;
         return Object.entries(entry).every(
             ([name, field]) => Object.hasOwn(items, name) && fitsProperty(items[name] as PropertyShape, field)

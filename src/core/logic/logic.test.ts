@@ -821,7 +821,7 @@ describe('readLogic', () => {
         // Assert
         const error = result.errors.find((found) => found.statePath === '$.logic.rules.r.zz');
         expect(error?.code).toBe('SUI-LOGIC-SHAPE');
-        expect(error?.message).toBe('Logic at $.logic.rules.r.zz is not valid: unknown key "zz" (the keys here are "when", "do", "runs")');
+        expect(error?.message).toBe('Logic at $.logic.rules.r.zz is not valid: unknown key "zz" (the keys here are "when", "do", "runs", "onLoad")');
     });
 });
 
@@ -877,12 +877,12 @@ function fakeClock() {
 describe('createLogicEngine: deriving rules at start', () => {
     const DATA: JsonObject = Object.freeze({ app: BASE['app'] as JsonValue, data: { bag: { a: { qty: 2 }, b: { qty: 3 } }, count: 0, flag: false } }) as JsonObject;
 
-    it('should run each rule that only derives values once at start, in chain order, from the data already there', () => {
+    it('should run each rule marked onLoad that only derives values once at start, in chain order, from the data already there', () => {
         // Arrange
         const logic = {
             rules: {
-                label: { when: { path: '$.data.count' }, do: [{ command: 'set', target: '$.data.label', value: 'Items: {{ $.data.count }}' }] },
-                count: { when: { path: '$.data.bag.*.qty' }, do: [{ command: 'set', target: '$.data.count', value: '{{ size($.data.bag) }}' }] }
+                label: { when: { path: '$.data.count' }, onLoad: true, do: [{ command: 'set', target: '$.data.label', value: 'Items: {{ $.data.count }}' }] },
+                count: { when: { path: '$.data.bag.*.qty' }, onLoad: true, do: [{ command: 'set', target: '$.data.count', value: '{{ size($.data.bag) }}' }] }
             }
         } as unknown as LogicDocument;
         const memory = memoryHost(DATA);
@@ -901,7 +901,7 @@ describe('createLogicEngine: deriving rules at start', () => {
     it('should derive every record a rule with a capture matches, not only the first', () => {
         // Arrange
         const logic = {
-            rules: { line: { when: { path: '$.data.bag.{id}.qty' }, do: [{ command: 'set', target: '$.data.bag.{id}.double', value: '{{ $trigger * 2 }}' }] } }
+            rules: { line: { when: { path: '$.data.bag.{id}.qty' }, onLoad: true, do: [{ command: 'set', target: '$.data.bag.{id}.double', value: '{{ $trigger * 2 }}' }] } }
         } as unknown as LogicDocument;
         const memory = memoryHost(DATA);
         const engine = createLogicEngine(logic, memory.host);
@@ -915,9 +915,24 @@ describe('createLogicEngine: deriving rules at start', () => {
         expect(memory.failures).toEqual([]);
     });
 
-    it('should leave the deriving pass to derive() when start is told not to run it', () => {
+    it('should not run a deriving rule at start unless it is marked onLoad, and refuse onLoad on a rule that acts', () => {
         // Arrange
         const logic = { rules: { count: { when: { path: '$.data.bag' }, do: [{ command: 'set', target: '$.data.count', value: '{{ size($.data.bag) }}' }] } } } as unknown as LogicDocument;
+        const acting = { rules: { r: { when: { path: '$.data.x' }, onLoad: true, do: [{ command: 'increment', target: '$.data.count' }] } } };
+        const memory = memoryHost(DATA);
+
+        // Act
+        createLogicEngine(logic, memory.host).start();
+        const refused = readLogic(acting).errors.map((error) => error.statePath);
+
+        // Assert
+        expect(memory.get('$.data.count')).toBe(0);
+        expect(refused).toEqual(['$.logic.rules.r.onLoad']);
+    });
+
+    it('should leave the deriving pass to derive() when start is told not to run it', () => {
+        // Arrange
+        const logic = { rules: { count: { when: { path: '$.data.bag' }, onLoad: true, do: [{ command: 'set', target: '$.data.count', value: '{{ size($.data.bag) }}' }] } } } as unknown as LogicDocument;
         const memory = memoryHost(DATA);
         const engine = createLogicEngine(logic, memory.host);
 
@@ -1855,6 +1870,28 @@ describe('createLogicEngine: call', () => {
         expect(memory.get('$.app.lookup.phase')).toBe('idle');
     });
 
+    it('should give the answer of a call in a rule to the rules whose trigger names its result', async () => {
+        // Arrange
+        const logic = {
+            rules: {
+                charge: { when: { path: '$.app.pay.amount' }, do: [{ command: 'call', target: 'charge', value: { amount: '$trigger' }, as: 'charged' }] },
+                paid: { when: { result: 'charged', is: 'accepted' }, do: [{ command: 'set', target: '$.app.pay.receipt', value: '$result.value' }] }
+            }
+        } as unknown as LogicDocument;
+        const memory = memoryHost({ app: { pay: {} } }, { call: async () => ({ status: 'accepted', value: 'r1' }) });
+        const engine = createLogicEngine(logic, memory.host);
+        engine.start();
+
+        // Act
+        userChange(memory, engine, '$.app.pay.amount', 12);
+        await new Promise((resolve) => setTimeout(resolve, 0));
+
+        // Assert
+        expect(readLogic(logic).errors).toEqual([]);
+        expect(memory.get('$.app.pay.receipt')).toBe('r1');
+        expect(memory.failures).toEqual([]);
+    });
+
     it('should reject a call when nothing answers calls, and when the answer fails', async () => {
         // Arrange
         const plain = memoryHost({ app: { lookup: {} } });
@@ -1874,10 +1911,10 @@ describe('createLogicEngine: call', () => {
         expect(failing.get('$.app.lookup.answer')).toBe('offline');
     });
 
-    it('should refuse call outside a machine, without as, and outside Full mode', () => {
+    it('should refuse call without as and outside Full mode, and take it in a rule', () => {
         // Arrange
         const logic = {
-            rules: { r: { when: { path: '$.data.x' }, do: [{ command: 'call', target: 'p', as: 'x' }] } },
+            rules: { r: { when: { path: '$.data.x' }, do: [{ command: 'call', target: 'p' }] } },
             machines: { m: { state: '$.app.m', initial: 'a', transitions: [{ when: { path: '$.data.y' }, do: [{ command: 'call', target: 'p' }] }] } }
         };
         const document = { app: APP, logic: LOOKUP as unknown as JsonValue };

@@ -14,7 +14,7 @@ export function isComponentCategory(value: unknown): value is ComponentCategory 
  * The runtime packages a component may be in (docs/design/stateui-runtime-packages.md), in the order they load: `core`
  * always loads first, the others when a document uses one of their components
  */
-export const RUNTIME_PACKAGES = Object.freeze(['core', 'extended', 'graphics'] as const);
+export const RUNTIME_PACKAGES = Object.freeze(['core', 'standard', 'extended', 'graphics'] as const);
 
 export type RuntimePackageName = (typeof RUNTIME_PACKAGES)[number];
 

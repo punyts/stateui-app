@@ -147,14 +147,14 @@ export function sizeError(component: string, file: string): BuildError {
 }
 
 function fields(items: PropertyShape['items']): [string, PropertyShape][] {
-    return items === undefined || items === 'string' ? [] : Object.entries(items);
+    return items === undefined || typeof items === 'string' ? [] : Object.entries(items);
 }
 
 function contentNames(properties: Record<string, PropertyShape>, prefix = ''): string[] {
     const names: string[] = [];
     for (const [name, property] of Object.entries(properties)) {
         if (property.kind === 'content') names.push(`${prefix}${name}`);
-        if (property.items !== undefined && property.items !== 'string') {
+        if (property.items !== undefined && typeof property.items !== 'string') {
             names.push(...contentNames(property.items, `${prefix}${name}.`));
         }
     }

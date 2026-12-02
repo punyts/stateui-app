@@ -228,6 +228,8 @@ export interface ComposedSource {
 export interface ModelPart {
     summary?: string;
     purposes?: string[];
+    /** Where the model is meant to be used: codes of organisation forms, fields and jurisdictions (`any` for every one) */
+    fits?: ModelFits;
     roleOf?: string;
     relates?: ModelRelates;
     classifies?: ModelClassifies;
@@ -245,6 +247,13 @@ export interface ModelPart {
      */
     composes?: Record<string, ComposedSource>;
     '@version'?: PartVersion;
+}
+
+/** A model's `fits`: codes per dimension */
+export interface ModelFits {
+    form?: string[];
+    field?: string[];
+    jurisdiction?: string[];
 }
 
 /** One value of a reference set, keyed by its code */

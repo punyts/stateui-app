@@ -9,6 +9,7 @@ import type { Shape } from '../shape/index.js';
 import { RESERVED_KEYS } from '../types.js';
 import type { JsonObject, JsonValue, Node } from '../types.js';
 import { exposedPathResolves } from './composed.js';
+import { validateOn } from '../on/validateOn.js';
 import { VERSION_KEY, versionProblems } from '../versions/hash.js';
 
 /** The keys of a `*.pattern.json`; `kind` may be left out, the folder names it */
@@ -202,7 +203,8 @@ function shapeOf(library: ComponentLibrary, component: string): Shape | undefine
 /**
  * Checks a read pattern against a component library: every node's component is in the library and every node of a
  * root component passes `validateNode` (a composed node is not opened: the resolver checks its own tree), every slot
- * and param path resolves in the tree as an `exposes` path does, and a screen holds no `app` node. Data links are not checked here: a `$.data` path is checked when the pattern is copied into an
+ * and param path resolves in the tree as an `exposes` path does, every `on` target resolves in the tree
+ * (`SUI-ON-TARGET` of `validateOn`), and a screen holds no `app` node. Data links are not checked here: a `$.data` path is checked when the pattern is copied into an
  * app and the app is validated. Each problem is a `SUI-PATTERN-SHAPE` naming its path below `$.tree`, `$.slots` or `$.params`
  */
 export function checkPattern(pattern: PatternPart, library: ComponentLibrary, file: string): BuildError[] {
@@ -232,7 +234,14 @@ export function checkPattern(pattern: PatternPart, library: ComponentLibrary, fi
 
     if (apps > 0) problem('$.tree', `a screen holds no "${APP}" node; only $.app is one`);
 
-    const resolved = resolveNode(pattern.tree, library, {}, { path: '$.tree' }).node;
+    const tree = resolveNode(pattern.tree, library, {}, { path: '$.tree' });
+    const resolved = tree.node;
+    // an `on` target that cannot resolve inside the pattern (`$parent` outside a form) fails every app it is copied into
+    if (tree.errors.length === 0) {
+        for (const error of validateOn(tree, library, { path: '$.tree' })) {
+            if (error.code === 'SUI-ON-TARGET') problem(error.statePath ?? '$.tree', `${error.code}: ${error.message}`);
+        }
+    }
     for (const [name, slot] of Object.entries(pattern.slots)) {
         if (!exposedPathResolves(resolved, slot.path, library)) problem(`$.slots.${name}.path`, `"${slot.path}" does not resolve in the tree`);
     }

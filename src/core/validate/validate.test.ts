@@ -38,7 +38,7 @@ const LIBRARY: ComponentLibrary = {
     modal: {
         tier: 'root',
         tag: 'ui-modal',
-        shape: shapeOf({ body: { type: 'node' }, footer: { type: 'node' } }, ['close'], ['open', 'close'])
+        shape: shapeOf({ body: { type: 'node' }, footer: { type: 'node' }, open: { type: 'boolean', default: false } }, ['close'], ['open', 'close'])
     },
     records: {
         tier: 'root',
@@ -1112,18 +1112,18 @@ describe('validateDocument: declared branches and own state', () => {
     it('should warn of a data value bound only to a component own state, and not of one read as data too', () => {
         // Arrange
         const ownOnly = doc(
-            { component: 'panel', children: { note: { component: 'text', '<-hidden': '$.data.ui.noteHidden' } } },
-            { data: { ui: { noteHidden: false } } }
+            { component: 'panel', children: { editor: { component: 'modal', '<-open': '$.data.ui.editorOpen' } } },
+            { data: { ui: { editorOpen: false } } }
         );
         const readToo = doc(
             {
                 component: 'panel',
                 children: {
-                    note: { component: 'text', '<-hidden': '$.data.ui.noteHidden' },
-                    flag: { component: 'text', '<-label': '$.data.ui.noteHidden' }
+                    editor: { component: 'modal', '<-open': '$.data.ui.editorOpen' },
+                    flag: { component: 'text', '<-label': '$.data.ui.editorOpen' }
                 }
             },
-            { data: { ui: { noteHidden: false } } }
+            { data: { ui: { editorOpen: false } } }
         );
 
         // Act
@@ -1131,13 +1131,27 @@ describe('validateDocument: declared branches and own state', () => {
         const quiet = codes(readToo);
 
         // Assert
-        expect(warned.map((error) => [error.code, error.severity, error.statePath])).toEqual([['SUI-LINK-OWN', 'warning', '$.app.children.note']]);
+        expect(warned.map((error) => [error.code, error.severity, error.statePath])).toEqual([['SUI-LINK-OWN', 'warning', '$.app.children.editor']]);
         expect(quiet).toEqual([]);
+    });
+
+    it('should not warn of hidden linked only to a data value, which shows the node while the data says so', () => {
+        // Arrange
+        const shownByData = doc(
+            { component: 'panel', children: { note: { component: 'text', '<-hidden': '$.data.signIn.noError' } } },
+            { data: { signIn: { noError: true } } }
+        );
+
+        // Act
+        const found = codes(shownByData);
+
+        // Assert
+        expect(found).toEqual([]);
     });
 });
 
 describe('ownState', () => {
-    it('should name hidden, open and the shared looks of a shape, and no other property', () => {
+    it('should name open and the shared looks of a shape, and no other property', () => {
         // Arrange
         const shape = { shared: ['tone', 'size'] };
 
@@ -1145,6 +1159,6 @@ describe('ownState', () => {
         const own = ['hidden', 'open', 'tone', 'size', 'value', '_text'].map((name) => ownState(shape, name));
 
         // Assert
-        expect(own).toEqual([true, true, true, true, false, false]);
+        expect(own).toEqual([false, true, true, true, false, false]);
     });
 });

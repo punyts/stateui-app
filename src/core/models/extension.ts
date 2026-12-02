@@ -19,7 +19,7 @@ function mergedFields(base: Readonly<Record<string, ModelField>>, own: Readonly<
  * The model an extension stands for: its base's definition (form, fields, subtypes) with the extension's fields and
  * subtypes added, and a field of the same name as a base field overriding it in its place (any key: label, default,
  * validation, type). A subtype of the same name as a base subtype keeps the base's fields with the extension's merged
- * over them. `summary` and `purposes` are the extension's when it has them. The result has no `extends` and no
+ * over them. `summary`, `purposes` and `fits` are the extension's when it has them. The result has no `extends` and no
  * `@version`: it is the extension's own model, whose records are not the base's. `base` is the resolved base (see
  * `resolveModel`); neither argument is changed
  */
@@ -29,6 +29,8 @@ export function extendedModel(base: ModelPart, extension: ModelPart): ModelPart 
     const purposes = extension.purposes ?? base.purposes;
     if (summary !== undefined) model.summary = summary;
     if (purposes !== undefined) model.purposes = [...purposes];
+    const fits = extension.fits ?? base.fits;
+    if (fits !== undefined) model.fits = structuredClone(fits);
     if (base.roleOf !== undefined) model.roleOf = base.roleOf;
     if (base.relates !== undefined) model.relates = { ...base.relates };
     if (base.classifies !== undefined) model.classifies = { ...base.classifies };

@@ -23,7 +23,9 @@ const READ_ONLY_ROOT = '$.external';
 
 const MACHINE_KEYS = ['state', 'initial', 'transitions', 'runs'];
 const TRANSITION_KEYS = ['from', 'when', 'do', 'to'];
-const RULE_KEYS = ['when', 'do', 'runs'];
+/** The commands of a rule that may run on load (`onLoad`): they only derive values */
+const ON_LOAD_COMMANDS: ReadonlySet<string> = new Set(['set', 'merge', 'copy', 'query']);
+const RULE_KEYS = ['when', 'do', 'runs', 'onLoad'];
 const TABLE_KEYS = ['inputs', 'outputs', 'rows', 'runs'];
 const INPUT_KEYS = ['path', 'value', 'values', 'breaks'];
 const COMPUTE_KEYS = ['inputs', 'run', 'outputs', 'runs'];
@@ -359,7 +361,6 @@ class Reader {
         }
         const command = name as LogicCommand['command'];
         if (command === 'reject' && !guard) this.shape(path, '"reject" must be the only command of a rule');
-        if (command === 'call' && !machine) this.shape(path, '"call" runs only in a machine, which waits for its result');
         if (Object.hasOwn(value, 'await')) {
             if (value['await'] !== 'durable' && value['await'] !== 'applied') this.shape(`${path}.await`, '"await" must be "durable" or "applied"');
             else if (command !== 'save-data' && command !== 'delete-data') this.shape(`${path}.await`, '"await" is for save-data and delete-data, whose result waits until the write is durable');
@@ -465,7 +466,13 @@ class Reader {
         const commands = this.commands(list, `${path}.do`, captures, { required: true, guard });
         if (guard && trigger !== undefined && trigger.path === undefined) this.shape(`${path}.when`, 'a guard answers a proposed change and needs "path"');
         if (guard && trigger?.debounce !== undefined) this.shape(`${path}.when.debounce`, 'a guard answers at once and cannot debounce');
-        return this.errors.length === before && trigger && commands ? { when: trigger, do: commands } : undefined;
+        if (Object.hasOwn(value, 'onLoad')) {
+            const derives = !guard && trigger?.path !== undefined && trigger.was === undefined && trigger.after === undefined && Array.isArray(list)
+                && list.every((command) => isObject(command) && ON_LOAD_COMMANDS.has(String(command['command'])));
+            if (typeof value['onLoad'] !== 'boolean') this.shape(`${path}.onLoad`, '"onLoad" must be true or false');
+            else if (value['onLoad'] && !derives) this.shape(`${path}.onLoad`, 'only a rule that derives values (a path trigger without was or after; only set, merge, copy and query) runs on load');
+        }
+        return this.errors.length === before && trigger && commands ? { when: trigger, do: commands, ...(value['onLoad'] === true && { onLoad: true }) } : undefined;
     }
 
     /** A path a table reads or writes: a state path (with the table's captures) or a node reference */

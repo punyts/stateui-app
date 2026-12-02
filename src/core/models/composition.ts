@@ -5,7 +5,7 @@ import type { BuildError } from '../errors/index.js';
 import { isObject, ownValue, setOwn } from '../resolve/merge.js';
 import type { JsonObject, JsonValue } from '../types.js';
 import { localPartName } from '../versions/address.js';
-import { computedJson } from './computed.js';
+import { computeScope, computedJson } from './computed.js';
 import { modelFields } from './model.js';
 
 export interface ComposeResult {
@@ -55,7 +55,7 @@ export function composeRecords(model: ModelPart, records: Readonly<Record<string
             if (field.from !== undefined) value = valueAt(scope, field.from.split('.'));
             else if (field.expression !== undefined) {
                 try {
-                    value = Expression(field.expression).execute(structuredClone(scope), { quiet: true });
+                    value = Expression(field.expression).execute(computeScope(scope), { quiet: true });
                 } catch {
                     result.errors.push(buildError('SUI-MODEL-COMPOSE', { key, name, reason: 'the expression failed' }));
                     continue;

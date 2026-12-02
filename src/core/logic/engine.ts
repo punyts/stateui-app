@@ -89,6 +89,8 @@ interface Unit {
      * compiled from the state path the host resolves each to, and again when the screen shown changes
      */
     references: Map<number, string>;
+    /** A rule marked `onLoad`: it derives at start as well as on change */
+    onLoad?: boolean;
 }
 
 interface Hit {
@@ -125,10 +127,11 @@ export interface LogicEngine {
      */
     start(options?: { derive?: boolean }): void;
     /**
-     * Runs each table (for every record) and each rule that only derives values (path triggers without `was`; only
-     * `set`, `merge`, `copy` and `query`) once, in chain order, as if the data at its trigger paths had just arrived,
-     * so derived values are right before the first change. Rules that act (`notify`, `navigate`, data commands,
-     * `toggle`...) and machines wait
+     * Runs each table (for every record), each compute and each rule marked `onLoad` that only derives values (path
+     * triggers without `was`; only `set`, `merge`, `copy` and `query`) once, in chain order, as if the data at its
+     * trigger paths had just arrived, so those values are right before the first change. Other rules fire on change
+     * only, so a counter or a value kept by a running difference does not overwrite the records it starts with. Rules
+     * that act (`notify`, `navigate`, data commands, `toggle`...) and machines wait
      */
     derive(): void;
     /** Looks up changes the host has applied and runs the transitions they trigger, their chains and results */
@@ -310,7 +313,7 @@ function buildUnits(logic: LogicDocument, resolve?: (reference: string) => strin
             continue;
         }
         const transitions = [{ when: rule.when, do: rule.do }];
-        units.push({ id: `rule:${name}`, kind: 'rule', name, transitions, patterns: [compiled], references: references(transitions) });
+        units.push({ id: `rule:${name}`, kind: 'rule', name, transitions, patterns: [compiled], references: references(transitions), ...(rule.onLoad === true && { onLoad: true }) });
     }
     for (const [name, table] of Object.entries(logic.tables ?? {})) {
         const { plan, patterns } = declaredPlan({ table }, resolve);
@@ -382,7 +385,7 @@ const READS_CHANGE = /\$previous\b|\b(?:now|today)\s*\(/;
  */
 function derivesOnly(unit: Unit): boolean {
     if (unit.declared) return true;
-    if (unit.machine || unit.references.size > 0) return false;
+    if (unit.machine || unit.references.size > 0 || unit.onLoad !== true) return false;
     if (unit.transitions.some((transition) => transition.when.path === undefined || transition.when.was !== undefined || transition.when.after !== undefined)) return false;
     if (READS_CHANGE.test(JSON.stringify(unit.transitions))) return false;
     return unitCommands(unit).every((command) => DERIVE_COMMANDS.has(command.command));
@@ -1017,7 +1020,7 @@ export function createLogicEngine(logic: LogicDocument, host: LogicHost): LogicE
             if (host.durable === undefined) results.push({ unit, name, result });
             else host.durable().then(() => later(unit, name, result), (error: unknown) => later(unit, name, { ...result, status: 'rejected', reason: error instanceof Error ? error.message : String(error) }));
         }
-        if (unit.machine) for (const call of context.calls) ask(unit, call.name, call.payload, call.as);
+        for (const call of context.calls) ask(unit, call.name, call.payload, call.as);
         return copy.writes.map((write, index) => (before[index] === undefined ? write : { ...write, previous: before[index] }));
     };
 
@@ -1168,10 +1171,17 @@ export function createLogicEngine(logic: LogicDocument, host: LogicHost): LogicE
         settle();
     };
 
-    /** Sends a `call` to the host and gives its machine the answer as the named result */
+    /**
+     * Sends a `call` to the host and gives the answer as the named result: to its machine, or for a rule to the rules
+     * whose trigger names that result (`when: { result, is: 'accepted' }`), as a rule's `save-data` result is
+     */
     const ask = (unit: Unit, name: string, payload: JsonValue, as: string): void => {
         const answer = (result: LogicResult): void => {
             if (stopped) return;
+            if (!unit.machine) {
+                later(unit, as, result);
+                return;
+            }
             const hit = resultHit(unit, as, result);
             if (!hit) return;
             run(unit, hit, 'answer', [`${name} → ${as}`]);

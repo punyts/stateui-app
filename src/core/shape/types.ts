@@ -110,8 +110,11 @@ export interface PropertyShape {
     /** The allowed values; absent means any value of the type */
     values?: JsonValue[];
     validators: ValidatorOptions;
-    /** Set when a type is `map`: `"string"` for string values, or the properties each map value (an object) may hold */
-    items?: 'string' | Record<string, PropertyShape>;
+    /**
+     * Set when a type is `map`: `"string"` for string values, `"scalar"` for a string, number or boolean each (a filter
+     * such as a table's `where`), or the properties each map value (an object) may hold
+     */
+    items?: 'string' | 'scalar' | Record<string, PropertyShape>;
     /** The property is required only while a sibling property holds (or does not hold) a value */
     requiredWhen?: RequiredWhen;
     /** True when only controllers write the property: it has a default and a node may not set it */

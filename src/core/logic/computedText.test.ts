@@ -32,7 +32,7 @@ const SCREENS: Record<string, Node> = Object.freeze({
 const TEXT = '$.screens.home.children.text._text';
 
 function rule(value: string): LogicDocument {
-    return { rules: { countText: { when: { path: '$.data.books' }, do: [{ command: 'set', target: '#count._text', value }] } } } as unknown as LogicDocument;
+    return { rules: { countText: { when: { path: '$.data.books' }, onLoad: true, do: [{ command: 'set', target: '#count._text', value }] } } } as unknown as LogicDocument;
 }
 
 function walk(state: JsonValue, path: string): JsonValue | undefined {

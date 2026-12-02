@@ -8,7 +8,7 @@ import { isObject, setOwn } from '../resolve/merge.js';
 import type { JsonObject, JsonValue } from '../types.js';
 import { localPartName, parsePartReference } from '../versions/address.js';
 import { VERSION_KEY, versionProblems } from '../versions/hash.js';
-import { computedJson } from './computed.js';
+import { computeScope, computedJson } from './computed.js';
 import { describedProblems, isQuantity } from './model.js';
 import { convertUnit } from './reference.js';
 
@@ -297,7 +297,7 @@ function apply(record: JsonObject, operation: LensOperation, context: LensContex
         case 'compute': {
             let result: unknown;
             try {
-                result = Expression(operation.expression).execute(structuredClone(record), { quiet: true });
+                result = Expression(operation.expression).execute(computeScope(record), { quiet: true });
             } catch {
                 throw new StepError('the expression failed');
             }

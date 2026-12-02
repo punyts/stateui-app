@@ -26,7 +26,8 @@ export const ERROR_PREFIXES = [
     'SUI-BUILD',
     'SUI-RUN',
     'SUI-SYNC',
-    'SUI-IMAGE'
+    'SUI-IMAGE',
+    'SUI-PACKAGE'
 ] as const;
 
 export interface CatalogEntry {
@@ -223,6 +224,10 @@ export const ERROR_CATALOG = {
     'SUI-REFERENCE-UNIT': { template: 'Unit "{name}" at {path} is not a unit of the unit set {target}' },
     'SUI-LENS-SHAPE': { template: 'Lens at {path} is not valid: {reason}' },
     'SUI-LENS-APPLY': { template: 'Lens step {path} could not be applied to record "{key}": {reason}' },
+    'SUI-LENS-SAMPLE': {
+        template: 'Lens {name} turns record "{key}" of the dataset {target} into a record its target model refuses: {reason}',
+        severity: 'warning'
+    },
     'SUI-LENS-REFERENCE': { template: 'Lens at {path} names {target}, which the owner has no {other} of', severity: 'warning' },
     'SUI-VERSION-SHAPE': { template: 'Version at {path} is not valid: {reason}' },
     'SUI-VERSION-MERGE': { template: 'The edit and the upstream both changed {path}; the edit is kept', severity: 'warning' },

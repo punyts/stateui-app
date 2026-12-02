@@ -19,6 +19,20 @@ const PRODUCT = Object.freeze({
 const reasons = (errors: BuildError[]): string[] => errors.map((error) => `${error.code} ${error.message}`);
 
 describe('readModel', () => {
+    it('should read fits as codes per form, field and jurisdiction, and refuse another key or an empty list', () => {
+        // Arrange
+        const fits = { form: ['enterprise', 'government'], jurisdiction: ['any'] };
+
+        // Act
+        const read = readModel({ fits, fields: { name: { type: 'string' } } });
+        const refused = readModel({ fits: { form: [], region: ['eu'], field: ['a', 'a'] }, fields: {} });
+
+        // Assert
+        expect(read.errors).toEqual([]);
+        expect(read.model?.fits).toEqual(fits);
+        expect(refused.errors.map((error) => error.statePath ?? error.message)).toHaveLength(3);
+    });
+
     it('should read a model whose fields are typed declarations', () => {
         // Act
         const result = readModel(JSON.parse(JSON.stringify(PRODUCT)) as JsonValue);

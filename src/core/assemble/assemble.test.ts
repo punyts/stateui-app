@@ -193,6 +193,20 @@ describe('assembleApp', () => {
         ]);
     });
 
+    it('should accept a binding of a model that extends the model a module needs', () => {
+        // Arrange
+        const blueprint = copy(STORE_APP);
+        blueprint.uses = { ...blueprint.uses, data: { ...blueprint.uses?.data, bag: { model: 'gift-line', scope: 'person' } } };
+        const parts = copy(STORE_PARTS);
+        (parts.models as Record<string, unknown>)['gift-line'] = { extends: 'bag-line', fields: { wrap: { type: 'boolean' } } };
+
+        // Act
+        const { errors } = assembleApp(blueprint, parts);
+
+        // Assert
+        expect(errors.filter((error) => error.code === 'SUI-USES-MODEL')).toEqual([]);
+    });
+
     it('should report a param that fails its declaration with the module and param in its path', () => {
         const blueprint = copy(STORE_APP);
         blueprint.uses = { ...blueprint.uses, logic: { cart: { params: { taxRate: 2, currency: 'euro', tip: 1 } } } };

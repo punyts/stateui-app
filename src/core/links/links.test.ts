@@ -147,6 +147,21 @@ describe('applyLinks', () => {
         expect(errors[0]).toMatchObject({ code: 'SUI-LINK-MISSING', statePath: '$.app' });
     });
 
+    it('should link a field a data record does not hold while the record exists, and report one of a missing record', () => {
+        // Arrange
+        const store = createStore<Record<string, unknown>>({ data: { requisitions: { rq3: { title: 'Pens' } } }, app: {} });
+
+        // Act
+        const held = applyLinks(store, [{ statePath: '$.app', key: 'value', target: '$.data.requisitions.rq3.neededBy' }]);
+        const gone = applyLinks(store, [{ statePath: '$.app', key: 'other', target: '$.data.requisitions.rq9.neededBy' }]);
+        store.set('$.app.value', '2026-12-04');
+
+        // Assert
+        expect(held).toEqual([]);
+        expect(store.get('$.data.requisitions.rq3.neededBy')).toBe('2026-12-04');
+        expect(gone.map((error) => error.code)).toEqual(['SUI-LINK-MISSING']);
+    });
+
     it('reports an unresolved node reference as missing', () => {
         const errors = applyLinks(makeStore(), [{ statePath: '$.app', key: 'value', target: '#orders.current.x' }]);
 

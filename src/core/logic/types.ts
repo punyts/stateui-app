@@ -156,6 +156,12 @@ export interface LogicMachine {
 export interface LogicRule {
     when: LogicTrigger;
     do: LogicCommand[];
+    /**
+     * True to derive at start too (`derive`), as if the data at its trigger had just arrived; a rule fires on change
+     * only otherwise. Only a rule that derives values (path trigger without `was`, only `set`, `merge`, `copy` and
+     * `query`) may take it
+     */
+    onLoad?: boolean;
     /** Where it runs in a Full-mode app; absent is `server` */
     runs?: LogicSide;
 }

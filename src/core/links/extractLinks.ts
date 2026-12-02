@@ -64,7 +64,7 @@ class Extractor {
         for (const [key, item] of Object.entries(value)) {
             if (key.startsWith(PREFIXES.link)) {
                 this.record(path, key.slice(PREFIXES.link.length), item);
-            } else if (key === RESERVED_KEYS.on) {
+            } else if (key === RESERVED_KEYS.on && isNode) {
                 copy[key] = item;
             } else {
                 copy[key] = this.walk(item, `${path}.${key}`);

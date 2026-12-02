@@ -4,7 +4,7 @@ import { buildError } from '../errors/index.js';
 import type { BuildError } from '../errors/index.js';
 import { META_KEYS, META_KEY_NAMES, PREFIXES, RESERVED_KEYS } from '../types.js';
 import type { JsonObject, JsonValue, Node } from '../types.js';
-import { fitsAnyType, fitsProperty, fitsType, typesOf } from './fit.js';
+import { fitsAnyType, fitsProperty, fitsType, isScalar, typesOf } from './fit.js';
 import { MAX_PATTERN_INPUT } from './types.js';
 import type { PropertyShape, Shape } from './types.js';
 
@@ -209,6 +209,8 @@ function checkMap(property: PropertyShape, value: JsonObject, base: string, walk
         const path = `${base}.${key}`;
         if (items === 'string') {
             if (typeof entry !== 'string') report(walk, 'SUI-STATE-INVALID', key, path);
+        } else if (items === 'scalar') {
+            if (!isScalar(entry)) report(walk, 'SUI-STATE-INVALID', key, path);
         } else if (items !== undefined) {
             if (isObject(entry)) checkItem(items, entry, path, walk);
             else report(walk, 'SUI-STATE-INVALID', key, path);

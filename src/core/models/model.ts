@@ -13,7 +13,7 @@ import type { JsonObject, JsonValue } from '../types.js';
 import { localPartName, parsePartReference } from '../versions/address.js';
 import { VERSION_KEY, versionProblems } from '../versions/hash.js';
 
-const MODEL_KEYS = ['summary', 'purposes', 'roleOf', 'relates', 'classifies', 'extends', 'composes', 'fields', 'subtypes', VERSION_KEY];
+const MODEL_KEYS = ['summary', 'purposes', 'fits', 'roleOf', 'relates', 'classifies', 'extends', 'composes', 'fields', 'subtypes', VERSION_KEY];
 /** The keys a model field may have beyond the typed declaration's */
 const MODEL_FIELD_KEYS = ['label', 'description', 'model', 'reference', 'units', 'sensitive', 'from', 'expression'];
 /** Which of the extra keys each model type needs: the one it must have */
@@ -215,6 +215,28 @@ export function describedProblems(json: JsonObject, shape: (path: string, reason
     return errors;
 }
 
+/** The dimensions of a model's `fits`, each a list of codes */
+export const FIT_DIMENSIONS = ['form', 'field', 'jurisdiction'] as const;
+
+/**
+ * `fits`: where a model is meant to be used, as codes per dimension (`{ form: ['enterprise'], jurisdiction: ['any'] }`):
+ * an object with at least one of `form`, `field` and `jurisdiction`, each a non-empty list of distinct key names
+ */
+function readFits(json: JsonObject, errors: BuildError[]): void {
+    const fits = json['fits'];
+    if (fits === undefined) return;
+    if (!isObject(fits) || Object.keys(fits).length === 0) {
+        errors.push(shapeError('$.fits', 'must be an object of form, field and jurisdiction codes'));
+        return;
+    }
+    for (const [key, codes] of Object.entries(fits)) {
+        if (!(FIT_DIMENSIONS as readonly string[]).includes(key)) errors.push(shapeError(`$.fits.${key}`, `unknown key "${key}" (the keys are ${FIT_DIMENSIONS.join(', ')})`));
+        else if (!Array.isArray(codes) || codes.length === 0 || !codes.every((code) => isKeyName(code)) || new Set(codes).size !== codes.length) {
+            errors.push(shapeError(`$.fits.${key}`, 'must be a non-empty list of distinct codes (key names)'));
+        }
+    }
+}
+
 /** `extends`: a part reference to the base; an extension takes its base's form */
 function readExtends(json: JsonObject, errors: BuildError[]): void {
     if (json['extends'] === undefined) return;
@@ -340,6 +362,7 @@ export function readModel(json: JsonValue): ReadModelResult {
             }
         }
     }
+    readFits(json, errors);
     readExtends(json, errors);
     readComposes(json, errors);
     errors.push(...versionProblems(json, 'models'));

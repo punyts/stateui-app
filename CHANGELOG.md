@@ -1,6 +1,46 @@
 # Changelog
 
 ## Unreleased
+- **A `standard` runtime package, and `core` holds what the sign-in and link pages use.** Breaking.
+  `RUNTIME_PACKAGES` is `core`, `standard`, `extended`, `graphics`. A module belongs to `core` when `core`'s entries
+  reach it, else to the first package in load order that reaches it; each package publishes the modules a later one
+  reads on `__stateuiModules` under short ids (base-36 indexes of the sorted module paths). A package's `needs` are the
+  packages whose modules it reads and those of its composed trees and default nodes; the runtime loads and installs
+  a package's needs before its script, and a package whose need failed fails. A node that sets or links a
+  `vectorImage` property loads the package of `drawing` (`VECTOR_COMPONENT`, `setsVectorImage`). Frame `core` went
+  from 1,671,849 bytes (361,461 gzipped) to 1,219,033 (283,608); `standard` 592,500 (87,319), `extended` 708,295
+  (141,766), `graphics` 363,620 (89,593). `CORE_GZIP_LIMIT` is 286,000. Tests: none (the build's checks).
+- **Rules run on change; `onLoad: true` also runs a deriving rule at start.** Breaking. A rule no longer fires on the
+  initial load, so derived values do not overwrite sample records. `"onLoad": true` on a rule of path triggers and
+  `set`, `merge`, `copy` or `query` runs it at start for each record, in chain order; it is refused on a rule that
+  acts. Tables and computes still derive at start. Tests: `src/core/logic/logic.test.ts` ("should run each rule marked
+  onLoad...", "should not run a deriving rule at start unless it is marked onLoad...").
+- **A rule may `call`.** Its answer reaches the rules whose `when.result` names the call's `as`, as a machine's does.
+  Tests: `src/core/logic/logic.test.ts` ("should give the answer of a call in a rule...", "should refuse call without
+  as...").
+- **Logic functions `sumWhere`, `dateOf`, `addDays`, `daysBetween`.** `sumWhere(map, field, where)` sums a field over
+  the records that hold every field of `where`; the date functions work on the calendar date as written (the offset
+  is ignored). Tests: `src/core/logic/hostFunctions.test.ts`.
+- **Lens computes call the pure logic functions.** Lens `compute` and composed fields call the logic functions that
+  are not timed (`now` and `today` are not given); a record field hides a function of the same name. Tests:
+  `src/core/models/lens.test.ts`.
+- **A module binds a model that extends the model it needs.** Fix: `bindModules` follows the `extends` chain instead
+  of refusing with SUI-USES-MODEL. Tests: `src/core/assemble/assemble.test.ts`.
+- **A model's `fits`.** A header key `{ form?, field?, jurisdiction? }` of code-name lists; an extension copies it.
+  Tests: `src/core/models/model.test.ts`.
+- **`checkPattern` checks `on` targets.** Fix: an `on` target outside its scope (`$parent` outside a form) is
+  SUI-PATTERN-SHAPE. Tests: `src/core/convention/patterns.test.ts`.
+- **A link to a field an existing data record lacks links with `allowMissing`.** Fix: the field reads empty and a
+  write creates it, so a screen no longer stays at "Loading"; a missing record is still SUI-LINK-MISSING. Tests:
+  `src/core/links/links.test.ts`.
+- **`hidden` is not own state.** Fix: a `$.data` value linked only from `hidden` is no longer warned of as
+  SUI-LINK-OWN; `open` and the shared looks still are. Tests: `src/core/validate/validate.test.ts`.
+- **Map items `scalar`.** A shape `map` with `items: "scalar"` takes a string, finite number or boolean each (a
+  table's `where`). Tests: `src/core/shape/extensions.test.ts`.
+- **A column keyed `on`.** Fix: link extraction reads `on` as the event map only on a node, so a table column keyed
+  `on` renders. Tests: none.
+- **Error code `SUI-LENS-SAMPLE`, and `SUI-PACKAGE` as a prefix.** A warning for a lens that turns a sample record
+  into one its target refuses (raised by stateui-mcp). Tests: stateui-mcp `test/libraryTools.test.ts`.
 - **The runtime bundle is runtime packages: `core`, `extended` and `graphics`.** Breaking. `build.ts` builds the
   frame's and the page's `core` (the runtime, StateUI, the `core` components and every module two packages share,
   published on `globalThis.__stateuiModules`) and an `extended` and a `graphics` script that set

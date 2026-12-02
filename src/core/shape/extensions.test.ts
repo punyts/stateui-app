@@ -61,6 +61,19 @@ describe('map properties', () => {
         expect(parseCodes({ _a: { type: 'map', items: 'string' } })).toEqual(['SUI-BUILD-KIND']);
     });
 
+    it('should take a map of scalars, a string, number or boolean each, and refuse an object or null in it', () => {
+        // Arrange
+        const shape = shapeOf({ where: { type: 'map', items: 'scalar', default: {} } });
+
+        // Act
+        const fits = paths(shape, { where: { status: 'open', done: true, level: 2 } });
+        const refused = paths(shape, { where: { a: { b: 1 }, c: null } });
+
+        // Assert
+        expect(fits).toEqual([]);
+        expect(refused).toEqual([`${BASE}.where.a`, `${BASE}.where.c`]);
+    });
+
     it('should report a map default that does not fit', () => {
         expect(parseCodes({ a: { type: 'map', items: 'string', default: { x: 1 } } })).toEqual(['SUI-BUILD-DEFAULT']);
         expect(parseCodes({ a: { type: 'map', items: 'string', default: { x: 'y' } } })).toEqual([]);

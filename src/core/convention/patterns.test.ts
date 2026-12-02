@@ -164,6 +164,20 @@ describe('checkPattern', () => {
         expect(check(plainJson())).toEqual([]);
     });
 
+    it('should refuse an on target that does not resolve in the tree, such as submit to $parent outside a form', () => {
+        // Arrange
+        const json = plainJson();
+        ((json.tree as JsonObject).children as JsonObject).save = { component: 'button', on: { press: { command: 'submit', target: '$parent' } } };
+
+        // Act
+        const messages = check(json);
+
+        // Assert
+        expect(messages).toHaveLength(1);
+        expect(messages[0]).toContain('$.tree.children.save');
+        expect(messages[0]).toContain('SUI-ON-TARGET');
+    });
+
     it('should refuse a node whose component is not in the library', () => {
         // Arrange
         const json = screenJson();

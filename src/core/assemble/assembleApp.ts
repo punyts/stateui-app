@@ -153,6 +153,23 @@ function composedData(name: string, at: string, parts: PartSource, assembler: As
     return withoutSensitive(model, composeRecords(model, sources).records);
 }
 
+/**
+ * True when the owner's model `name` reaches `base` along its `extends` chain: its records are records of the base
+ * (with more fields), so a logic module that needs the base runs over them
+ */
+export function extendsModel(parts: PartSource, name: string, base: string): boolean {
+    const models = parts.models ?? {};
+    const seen = new Set<string>();
+    let current = localPartName(name);
+    while (current !== undefined && !seen.has(current) && Object.hasOwn(models, current)) {
+        seen.add(current);
+        const next = localPartName((models[current] as ModelPart).extends);
+        if (next !== undefined && next === (localPartName(base) ?? base)) return true;
+        current = next;
+    }
+    return false;
+}
+
 /** How a binding's records are described in a `SUI-USES-MODEL` error */
 function modelWords(model: string | null): string {
     return model === null ? 'holds records of no model' : `holds records of the model "${model}"`;
@@ -194,7 +211,7 @@ function bindModules(blueprint: AppBlueprint, parts: PartSource, assembler: Asse
                 continue;
             }
             const actual = bound.get(need);
-            if (actual === undefined || actual === model) continue;
+            if (actual === undefined || actual === model || (actual !== null && extendsModel(parts, actual, model))) continue;
             const reason = `${modelWords(actual)}, and the logic module "${name}" needs the model "${model}"`;
             assembler.errors.push({ ...buildError('SUI-USES-MODEL', { name: need, path, reason, statePath: path }), part });
         }

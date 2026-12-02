@@ -13,7 +13,7 @@ import type { Metafile, Plugin } from 'esbuild';
  * everyday components and loads first; the others load when a document uses one of their components. The 3D chunk of
  * `@punyts/stateui-3d` is built on its own
  */
-export const PACKAGE_NAMES = ['core', 'extended', 'graphics'] as const;
+export const PACKAGE_NAMES = ['core', 'standard', 'extended', 'graphics'] as const;
 export type PackageName = (typeof PACKAGE_NAMES)[number];
 
 /** One package in the manifest: its script, its components and the packages it needs besides `core` */
@@ -52,11 +52,11 @@ export const MANIFEST_FILE = 'manifest.json';
 const HASH_LENGTH = 16;
 
 /**
- * The gzip size gate of the frame's `core` script, a little above what it measured when the packages were split
- * (2026-11-30: 361,461 bytes). The sign-in page loads `core` alone, so `core` stays small: a component that pushes it
- * past the gate belongs in another package
+ * The gzip size gate of the frame's `core` script, a little above what it measured once `core` held only what the
+ * sign-in and link pages use (2026-12-01: 283,608 bytes). Those pages load `core` alone, so `core` stays small: a
+ * component that pushes it past the gate belongs in another package
  */
-export const CORE_GZIP_LIMIT = 365_000;
+export const CORE_GZIP_LIMIT = 286_000;
 
 const PACKAGES_GLOBAL = '__stateuiPackages';
 const MODULES_GLOBAL = '__stateuiModules';
@@ -172,9 +172,27 @@ function packageSource(name: PackageName, components: readonly CatalogComponent[
 }
 
 /** The entry of a package other than `core`: it sets the package's entry of `__stateuiPackages` */
-function packageEntry(name: PackageName): string {
+/**
+ * The lines that publish modules on `__stateuiModules` for the packages that load later, each under its short id and
+ * marked as an ES module so a default import reads its `default`
+ */
+function publishLines(published: readonly string[], ids: ReadonlyMap<string, string>): string[] {
+    if (published.length === 0) return [];
+    return [
+        ...published.map((key, index) => `import * as module${index} from ${JSON.stringify(join(ROOT, key))};`),
+        `const modules = (globalThis.${MODULES_GLOBAL} ??= {});`,
+        `for (const [id, module] of [${published.map((key, index) => `[${JSON.stringify(ids.get(key))}, module${index}]`).join(', ')}]) {`,
+        `    Object.defineProperty(module, '__esModule', { value: true });`,
+        '    modules[id] = module;',
+        '}'
+    ];
+}
+
+/** The entry of a package other than `core`: it publishes the modules later packages read and sets its entry of `__stateuiPackages` */
+function packageEntry(name: PackageName, published: readonly string[] = [], ids: ReadonlyMap<string, string> = new Map()): string {
     return [
         `import { runtimePackage } from 'pkg:${name}';`,
+        ...publishLines(published, ids),
         `(globalThis.${PACKAGES_GLOBAL} ??= {})[${JSON.stringify(name)}] = runtimePackage;`,
         ''
     ].join('\n');
@@ -182,17 +200,12 @@ function packageEntry(name: PackageName): string {
 
 /**
  * The module `virtual:runtime-core`: the `core` package, the manifest of the others, and the publishing of the modules
- * the others import (`__stateuiModules`, each marked as an ES module so a default import reads its `default`)
+ * of core's the others import
  */
-function coreSource(published: readonly string[], manifest: Record<string, ManifestPackage>): string {
+function coreSource(published: readonly string[], ids: ReadonlyMap<string, string>, manifest: Record<string, ManifestPackage>): string {
     return [
         `import { runtimePackage } from 'pkg:core';`,
-        ...published.map((key, index) => `import * as module${index} from ${JSON.stringify(join(ROOT, key))};`),
-        `const modules = (globalThis.${MODULES_GLOBAL} ??= {});`,
-        `for (const [key, module] of [${published.map((key, index) => `[${JSON.stringify(key)}, module${index}]`).join(', ')}]) {`,
-        `    Object.defineProperty(module, '__esModule', { value: true });`,
-        '    modules[key] = module;',
-        '}',
+        ...publishLines(published, ids),
         `(globalThis.${PACKAGES_GLOBAL} ??= {}).core = runtimePackage;`,
         'export const core = runtimePackage;',
         `export const manifest = ${JSON.stringify(manifest)};`,
@@ -207,9 +220,10 @@ interface Sources {
 
 /**
  * The virtual modules of a build: `pkg:<name>` (a package's module), `virtual:runtime-core`, and, for a package other
- * than `core`, every module `core` holds, read from `__stateuiModules` (`external`). `used` collects the keys of those
+ * than `core`, every module `core` or an earlier package holds, read from `__stateuiModules` by its short id
+ * (`external`). `used` collects the keys of those
  */
-function virtualModules(sources: Sources, core: string, external?: { keys: ReadonlySet<string>; used: Set<string> }): Plugin {
+function virtualModules(sources: Sources, core: string, external?: { keys: ReadonlySet<string>; ids: ReadonlyMap<string, string>; used: Set<string> }): Plugin {
     return {
         name: 'runtime-packages',
         setup(esbuild) {
@@ -239,7 +253,7 @@ function virtualModules(sources: Sources, core: string, external?: { keys: Reado
             }));
             esbuild.onResolve({ filter: /^core-cjs:/ }, (args) => ({ path: args.path.slice('core-cjs:'.length), namespace: 'core-cjs' }));
             esbuild.onLoad({ filter: /.*/, namespace: 'core-cjs' }, (args) => ({
-                contents: `module.exports = globalThis.${MODULES_GLOBAL}[${JSON.stringify(args.path)}];\n`,
+                contents: `module.exports = globalThis.${MODULES_GLOBAL}[${JSON.stringify(external.ids.get(args.path))}];\n`,
                 loader: 'js'
             }));
         }
@@ -308,10 +322,13 @@ function sizeOf(file: string, contents: Uint8Array): ScriptSize {
  * a new name and a server can serve it as immutable; a classic script, not a module, because a frame sandboxed without
  * `allow-same-origin` has an opaque origin and a module script would need a CORS response.
  *
- * 1. The modules `core` holds: those its two entries (`entry`, the frame's, and `pageEntry`, the page's) reach, and
- *    those both `extended` and `graphics` reach, which `core` holds once for both.
- * 2. `extended` and `graphics`, each with every module `core` holds read from `globalThis.__stateuiModules`.
- * 3. The frame's and the page's `core`, each publishing the modules the others read, with the manifest of the others.
+ * 1. The package that holds each module: `core` holds those its two entries (`entry`, the frame's, and `pageEntry`,
+ *    the page's) reach; any other module is held by the first package in load order that reaches it.
+ * 2. The other packages in load order, each reading the modules `core` and earlier packages hold from
+ *    `globalThis.__stateuiModules` by a short id, and publishing there its own modules that a later package reaches. A
+ *    package that reads a module of another names that package in its `needs`, which loads first.
+ * 3. The frame's and the page's `core`, each publishing the modules of core's the others read, with the manifest of the
+ *    others.
  *
  * The build refuses a module bundled into two packages, and a frame `core` over `coreGzipLimit`
  */
@@ -327,8 +344,9 @@ export async function buildRuntimeBundle(options: RuntimeBundleOptions): Promise
     const packageOf = new Map(catalog.components.map((component) => [component.name, component.package as PackageName]));
     const others = PACKAGE_NAMES.filter((name) => name !== 'core');
 
-    // 1. What each package reaches on its own
-    const emptyCore = coreSource([], {});
+    // 1. What each package reaches on its own, and the package that holds each module: core for what its entries reach,
+    // else the first package in load order that reaches it
+    const emptyCore = coreSource([], new Map(), {});
     const reached = {
         core: new Set([
             ...(await bundle({ file: options.entry }, virtualModules(sources, emptyCore))).modules,
@@ -336,31 +354,42 @@ export async function buildRuntimeBundle(options: RuntimeBundleOptions): Promise
         ]),
         ...Object.fromEntries(await Promise.all(others.map(async (name) => [name, (await bundle({ source: packageEntry(name) }, virtualModules(sources, emptyCore))).modules] as const)))
     } as Record<PackageName, Set<string>>;
-    const coreKeys = new Set(reached.core);
-    for (const [index, name] of others.entries()) {
-        for (const other of others.slice(index + 1)) for (const key of reached[name]) if (reached[other].has(key)) coreKeys.add(key);
-    }
+    const holder = new Map<string, PackageName>();
+    for (const name of PACKAGE_NAMES) for (const key of reached[name]) if (!holder.has(key)) holder.set(key, name);
+    // Every module's short id in `__stateuiModules`, from the sorted keys, so the same sources give the same ids
+    const ids = new Map([...holder.keys()].sort().map((key, index) => [key, index.toString(36)]));
+    const heldBy = (names: readonly PackageName[]): Set<string> => new Set([...holder].filter(([, name]) => names.includes(name)).map(([key]) => key));
 
-    // 2. The other packages, over core's modules
-    const used = new Set<string>();
+    // 2. The other packages in load order, each over the modules core and the packages before it hold, publishing its
+    // own modules that a later package reaches
+    const used = new Map<PackageName, Set<string>>();
     const built = new Map<PackageName, Bundled>();
-    for (const name of others) built.set(name, await bundle({ source: packageEntry(name) }, virtualModules(sources, emptyCore, { keys: coreKeys, used })));
     const manifest: Record<string, ManifestPackage> = {};
-    for (const name of others) {
-        const components = (byPackage.get(name) ?? []).map((component) => component.name);
+    for (const [index, name] of others.entries()) {
+        const before: PackageName[] = ['core', ...others.slice(0, index)];
+        const later = others.slice(index + 1);
+        const published = [...heldBy([name])].filter((key) => later.some((other) => reached[other].has(key))).sort();
+        const reads = new Set<string>();
+        built.set(name, await bundle({ source: packageEntry(name, published, ids) }, virtualModules(sources, emptyCore, { keys: heldBy(before), ids, used: reads })));
         const needs = new Set<string>();
+        for (const key of reads) {
+            const owner = holder.get(key) as PackageName;
+            (used.get(owner) ?? used.set(owner, new Set()).get(owner))?.add(key);
+            if (owner !== 'core') needs.add(owner);
+        }
+        // A composed tree and a component's default nodes name components the runtime does not see in the document
         for (const component of byPackage.get(name) ?? []) {
-            if (component.tier !== 'composed') continue;
-            for (const usedName of treeComponents(component.tree)) {
+            for (const usedName of treeComponents(component.tier === 'composed' ? component.tree : component.shape?.['properties'])) {
                 const owner = packageOf.get(usedName);
                 if (owner !== undefined && owner !== 'core' && owner !== name) needs.add(owner);
             }
         }
+        const components = (byPackage.get(name) ?? []).map((component) => component.name);
         manifest[name] = { script: `${(built.get(name) as Bundled).hash}.js`, components, needs: [...needs].sort() };
     }
 
     // 3. The two cores, publishing what the others read
-    const core = coreSource([...used].sort(), manifest);
+    const core = coreSource([...(used.get('core') ?? [])].sort(), ids, manifest);
     const frame = await bundle({ file: options.entry }, virtualModules(sources, core));
     const page = await bundle({ file: options.pageEntry }, virtualModules(sources, core));
     built.set('core', frame);

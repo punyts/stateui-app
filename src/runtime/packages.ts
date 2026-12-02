@@ -3,6 +3,7 @@ import { buildError } from '../core/errors/index.js';
 import type { BuildError } from '../core/errors/index.js';
 import type { FunctionCatalog } from '../core/functions/index.js';
 import type { ComponentOverlays } from '../core/locale/index.js';
+import { entryShape } from '../core/resolve/index.js';
 import type { ComponentLibrary, LibraryEntry } from '../core/resolve/index.js';
 import type { JsonObject, JsonValue, Node } from '../core/types.js';
 import { createChunkLoader } from './chunkLoader.js';
@@ -88,6 +89,26 @@ export function componentNames(value: unknown, found: Set<string> = new Set()): 
     return found;
 }
 
+/**
+ * The component whose package draws vector images. A node that sets or links a property with the `vectorImage`
+ * validator (an `image` or `avatar` drawn from shapes) needs that package, though its own component is in another
+ */
+export const VECTOR_COMPONENT = 'drawing';
+
+/** True when `value` holds a node that sets or links a vector image property of its component, at any depth */
+export function setsVectorImage(value: unknown, library: ComponentLibrary): boolean {
+    if (Array.isArray(value)) return value.some((item) => setsVectorImage(item, library));
+    if (!isRecord(value)) return false;
+    const shape = typeof value['component'] === 'string' ? entryShape(library[value['component']]) : undefined;
+    if (shape !== undefined) {
+        for (const key of Object.keys(value)) {
+            const name = key.startsWith('<-') ? key.slice(2) : key;
+            if (shape.properties[name]?.validators.vectorImage === true) return true;
+        }
+    }
+    return Object.values(value).some((item) => setsVectorImage(item, library));
+}
+
 function isPackage(value: unknown): value is RuntimePackage {
     return isRecord(value) && isRecord(value['components']) && typeof value['register'] === 'function';
 }
@@ -121,27 +142,31 @@ export function createPackageSet(window: Window, options: PackageSetOptions): Pa
         let started = loading.get(name);
         if (started !== undefined) return started;
         const entry = options.manifest[name] as PackageManifestEntry;
-        started = Promise.all([
-            ...entry.needs.map((need) => (options.manifest[need] === undefined ? Promise.resolve() : load(need))),
-            loader.load({
-                file: entry.script,
-                chunk: name,
-                read: (view) => {
-                    const table: unknown = (view as unknown as Record<string, unknown> | null)?.[PACKAGES_GLOBAL];
-                    const found = isRecord(table) ? table[name] : undefined;
-                    return isPackage(found) ? found : undefined;
-                }
+        // A package reads modules its needs publish when its script runs, so its needs load and install first
+        started = Promise.all(entry.needs.map((need) => (options.manifest[need] === undefined ? Promise.resolve() : load(need))))
+            .then(() => {
+                const failed = entry.needs.find((need) => settled.get(need) === false);
+                if (failed !== undefined) throw new Error(`the package it needs, ${failed}, did not load`);
+                return loader.load({
+                    file: entry.script,
+                    chunk: name,
+                    read: (view) => {
+                        const table: unknown = (view as unknown as Record<string, unknown> | null)?.[PACKAGES_GLOBAL];
+                        const found = isRecord(table) ? table[name] : undefined;
+                        return isPackage(found) ? found : undefined;
+                    }
+                });
             })
-        ]).then(
-            (results) => {
-                install(results[results.length - 1] as RuntimePackage);
-                settled.set(name, true);
-            },
-            (error: unknown) => {
-                report.warning('A runtime package did not load', { package: name, reason: error instanceof Error ? error.message : String(error) });
-                settled.set(name, false);
-            }
-        );
+            .then(
+                (result) => {
+                    install(result as RuntimePackage);
+                    settled.set(name, true);
+                },
+                (error: unknown) => {
+                    report.warning('A runtime package did not load', { package: name, reason: error instanceof Error ? error.message : String(error) });
+                    settled.set(name, false);
+                }
+            );
         loading.set(name, started);
         return started;
     }
@@ -153,6 +178,7 @@ export function createPackageSet(window: Window, options: PackageSetOptions): Pa
         prepare(values) {
             const names = new Set<string>();
             for (const value of values) componentNames(value, names);
+            if (values.some((value) => setsVectorImage(value, library))) names.add(VECTOR_COMPONENT);
             const waits: Promise<void>[] = [];
             for (const name of new Set([...names].flatMap((component) => owner.get(component) ?? []))) {
                 if (!settled.has(name)) waits.push(load(name));
