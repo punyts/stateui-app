@@ -12,7 +12,7 @@ import { META_KEYS, RESERVED_KEYS, SYNC_NOTICES } from '../../core/types.js';
 import type { JsonValue } from '../../core/types.js';
 import { CommandFailure, runCommand } from './commands.js';
 import { listenForKeys } from './keys.js';
-import { KEY_EVENT_PREFIX } from '../../core/keys/index.js';
+import { chordOfEvent } from '../../core/keys/index.js';
 import { ROUTE_PATH, screenPath } from '../../core/route/index.js';
 import { createRaisedRecorder } from './raised.js';
 import type { CommandContext } from './commands.js';
@@ -408,9 +408,10 @@ function jsonOf(value: unknown): JsonValue | undefined {
     }
 
     /**
-     * Runs the binding of a key press: from the node the press was made in up through its root, then the app node; with
-     * nothing of the app focused, the current screen's root, then the app node. A press no entry takes and that logic
-     * listens for is written at the app node's raised path. True when either happened
+     * Runs the binding of a key press or release (`events` are `key.<chord>` or `keyup.<chord>`): from the node the press
+     * was made in up through its root, then the app node; with nothing of the app focused, the current screen's root,
+     * then the app node. A press or release no entry takes and that logic listens for is written at the app node's raised
+     * path. True when either happened
      */
     function runKey(events: readonly string[], event: KeyboardEvent): boolean {
         const raised = raisedBy(event, tags, store);
@@ -435,7 +436,7 @@ function jsonOf(value: unknown): JsonValue | undefined {
             const self = one.chain[one.chain.length - 1] as Frame;
             const type = keyEntry(self, events);
             if (type === undefined) continue;
-            const payload = { key: type.slice(KEY_EVENT_PREFIX.length) };
+            const payload = { key: chordOfEvent(type) as string };
             recorder.record(type, payload, self.path);
             tell(type, payload, one.chain, one.found?.rowPath);
             run(type, payload, one.chain, one.found);
@@ -443,7 +444,7 @@ function jsonOf(value: unknown): JsonValue | undefined {
         }
         const heard = events.find((type) => keyEvents.has(type));
         if (heard === undefined) return false;
-        recorder.record(heard, { key: heard.slice(KEY_EVENT_PREFIX.length) }, rootPath);
+        recorder.record(heard, { key: chordOfEvent(heard) as string }, rootPath);
         return true;
     }
 

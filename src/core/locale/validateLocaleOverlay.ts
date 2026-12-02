@@ -6,7 +6,8 @@ import type { PropertyShape } from '../shape/index.js';
 import type { JsonObject, JsonValue } from '../types.js';
 import { isContentKey } from './extractBaseOverlay.js';
 import { linkedProperty, missingPath, notContent, placeholderMismatch } from './errors.js';
-import { placeholderProblem, textPlaceholders } from '../text/fill.js';
+import { isPluralForms, placeholderProblem, pluralFormsProblem, pluralLanguageProblem, textPlaceholders } from '../text/fill.js';
+import type { PluralForms, TemplatedText } from '../text/fill.js';
 import type { LocaleOverlayOptions } from './types.js';
 
 const ROOT_PATH = '$.app';
@@ -18,6 +19,7 @@ class Checker {
     readonly errors: BuildError[] = [];
     private readonly linked: ReadonlySet<string>;
     private readonly library: ComponentLibrary | undefined;
+    private readonly baseLocale: string | undefined;
 
     constructor(
         private readonly locale: string,
@@ -25,6 +27,7 @@ class Checker {
     ) {
         this.linked = new Set(options.linkedPaths ?? []);
         this.library = options.library;
+        this.baseLocale = options.baseLocale;
     }
 
     scopeOf(app: JsonObject): Scope {
@@ -66,8 +69,11 @@ class Checker {
     private content(key: string, value: JsonValue, app: JsonValue | undefined, path: string, scope: Scope): void {
         const properties = scope !== undefined && 'properties' in scope ? scope.properties : undefined;
         const property = properties !== undefined && Object.hasOwn(properties, key) ? properties[key] : undefined;
+        const forms = property === undefined ? isPluralForms(app) : property.validators.pluralForms === true && isObject(app);
         if (properties !== undefined && property?.kind !== 'content') {
             this.errors.push(notContent(this.locale, key, path));
+        } else if (forms) {
+            this.forms(value, app as JsonObject, path);
         } else if (typeof value === 'string') {
             this.placeholders(value, app, path);
         } else if (isObject(value) && isObject(app)) {
@@ -79,15 +85,31 @@ class Checker {
         }
     }
 
-    /** A translated text must hold the same placeholders as the base text, by name (templated texts, `fillText`) */
-    private placeholders(text: string, base: JsonValue | undefined, path: string): void {
+    /**
+     * A translation of plural forms is plural forms too, with the forms of its own language (`pluralLanguageProblem`),
+     * which may differ from the base text's, and the same placeholders across its forms. With `baseLocale` the base
+     * text must give the forms of its language as well
+     */
+    private forms(value: JsonValue, base: JsonObject, path: string): void {
+        const problem = isObject(value) ? (pluralFormsProblem(value) ?? pluralLanguageProblem(value as PluralForms, this.locale)) : 'is one text where the base text has plural forms; give the forms of the language';
+        if (problem !== undefined) {
+            this.errors.push(placeholderMismatch(this.locale, path, problem));
+            return;
+        }
+        const baseProblem = this.baseLocale !== undefined && isPluralForms(base) ? pluralLanguageProblem(base, this.baseLocale) : undefined;
+        if (baseProblem !== undefined) this.errors.push(placeholderMismatch(this.locale, path, `translates a base text that ${baseProblem}`));
+        this.placeholders(value as TemplatedText, base, path);
+    }
+
+    /** A translated text must hold the same placeholders as the base text, by name (templated texts, `fillText`); plural forms count every form */
+    private placeholders(text: TemplatedText, base: JsonValue | undefined, path: string): void {
         const problem = placeholderProblem(text);
         if (problem !== undefined) {
             this.errors.push(placeholderMismatch(this.locale, path, problem));
             return;
         }
-        if (typeof base !== 'string') return;
-        const names = (value: string): string => textPlaceholders(value).map((placeholder) => placeholder.name).sort().join(', ');
+        if (typeof base !== 'string' && !isPluralForms(base)) return;
+        const names = (value: TemplatedText): string => textPlaceholders(value).map((placeholder) => placeholder.name).sort().join(', ');
         const mine = names(text);
         const theirs = names(base);
         if (mine !== theirs) this.errors.push(placeholderMismatch(this.locale, path, `holds the placeholders [${mine}], the base text [${theirs}]`));

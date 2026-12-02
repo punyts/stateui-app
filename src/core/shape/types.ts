@@ -94,6 +94,12 @@ export interface ValidatorOptions {
      * The option is `true`; the `vector` document validator checks the shapes against the catalog
      */
     vectorImage?: true;
+    /**
+     * The value, when it is an object, is plural forms (`isPluralForms`): keys from `PLURAL_FORMS`, `other` among them,
+     * each a text whose placeholders are allowed. The option is `true`; a property with it is a `map` of strings beside
+     * `string` (the `text` component's `_text`), and a language overlay gives the forms its own language uses
+     */
+    pluralForms?: true;
 }
 
 /** A property that is required only while a sibling property holds (or does not hold) a value */

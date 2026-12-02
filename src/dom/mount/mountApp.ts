@@ -113,10 +113,10 @@ function initialState(document: AppDocument, app: Node, mode: AppMode, screens: 
     };
 }
 
-/** The key bindings of the app node and the screens, as `$.runtime.keys` lists them */
+/** The key bindings of the app node and the screens, as `$.runtime.keys` lists them; a `keyup.` binding has `release: true` */
 function keyList(app: Node, screens: Record<string, Node> | undefined, apple: boolean): JsonValue[] {
     const bindings = [keyBindings(app, APP_PATH), ...Object.entries(screens ?? {}).map(([name, root]) => keyBindings(root, screenPath(name)))].flat();
-    return bindings.map(({ path, key }) => ({ key, label: chordLabel(key, apple), aria: ariaShortcut(key, apple), path }));
+    return bindings.map(({ path, key, release }) => ({ key, label: chordLabel(key, apple), aria: ariaShortcut(key, apple), path, ...(release ? { release } : {}) }));
 }
 
 /**

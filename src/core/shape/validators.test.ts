@@ -364,6 +364,29 @@ describe('graphics validators', () => {
         });
     });
 
+    describe('pluralForms', () => {
+        it('should accept one text or plural forms and refuse forms outside the list with SUI-STATE-FORMS', () => {
+            // Arrange
+            const result = parseShape({ summary: 'A test shape', properties: { _value: { type: ['string', 'map'], items: 'string', kind: 'content', validators: { pluralForms: true } } } }, FILE);
+            const shape = result.shape as Shape;
+            const check = (value: JsonValue) => validateNode(shape, { component: 'testShape', _value: value } as Node, '$.app');
+
+            // Act
+            const text = check('{count} parts');
+            const forms = check({ one: '{count} part', other: '{count} parts' });
+            const unknown = check({ one: 'a', several: 'b', other: 'c' });
+            const noOther = check({ one: 'a' });
+
+            // Assert
+            expect(result.errors).toEqual([]);
+            expect(text).toEqual([]);
+            expect(forms).toEqual([]);
+            expect(unknown.map((error) => [error.code, error.statePath])).toEqual([['SUI-STATE-FORMS', '$.app._value']]);
+            expect(unknown[0]?.message).toContain('"several"');
+            expect(noOther[0]?.message).toContain('"other"');
+        });
+    });
+
     it('should pass a value of a type a graphics check does not apply to, for a property of several types', () => {
         const shape = shapeWith(['string', 'array'], { color: true, vector: 2 });
 

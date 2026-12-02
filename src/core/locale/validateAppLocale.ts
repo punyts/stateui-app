@@ -1,5 +1,6 @@
 import type { BuildError } from '../errors/index.js';
 import { isObject } from '../resolve/merge.js';
+import { isPluralForms } from '../text/fill.js';
 import type { JsonObject, JsonValue } from '../types.js';
 import { buildAppOverlay } from './buildAppOverlay.js';
 import type { AppOverlayOptions, ComponentOverlays } from './buildAppOverlay.js';
@@ -20,9 +21,11 @@ function textPaths(value: JsonValue, path: string, found: string[] = []): string
     return found;
 }
 
+/** True when the overlay has text at the path; a form of plural forms the overlay's language does not use counts as given */
 function has(overlay: JsonValue | undefined, segments: readonly string[]): boolean {
     let current = overlay;
-    for (const segment of segments) {
+    for (const [index, segment] of segments.entries()) {
+        if (index === segments.length - 1 && isPluralForms(current)) return true;
         if (!isObject(current) || !Object.hasOwn(current, segment)) return false;
         current = current[segment];
     }

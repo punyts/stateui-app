@@ -465,6 +465,13 @@ written to `$.raised.app.key.<chord>` when the document names that path (`raised
 `$.runtime.keys` (`{ key, label, aria, path }` per binding) and sets `aria-keyshortcuts` on the nodes that hold
 bindings (`markKeyShortcuts`).
 
+An `on` entry named `keyup.<chord>` runs when the chord's key is released (`"keyup.space"` ends a pan that
+`"key.space"` started). It takes the same chords, scope, typing rules and `SUI-ON-KEY` check; the chord is read from
+the modifiers still held at the release, so Z released after Ctrl is `keyup.z`. A release no node binds is
+written to `$.raised.app.keyup.<chord>` when the document names that path. `$.runtime.keys` lists a release binding
+with `release: true`, and a node bound on both press and release names the chord once in `aria-keyshortcuts`.
+`keyEventPrefix` gives `key.` or `keyup.` of an event name, and `chordOfEvent` reads the chord of either.
+
 ## Logic
 
 The `logic` root of a document holds **machines** and **rules** that act on state changes with built-in commands, lookup
@@ -873,6 +880,22 @@ fills them with `Intl`, writing each value as text; a missing value is empty and
 component fills its `_text` from `values`, and logic calls `fill(text, values, locale)`. `validateLocaleOverlay`
 reports a translation whose placeholder names differ from the base text's, or that names another format, as
 `SUI-LOCALE-FIELDS`.
+
+**Plural forms.** A text may be an object of one text per plural form:
+`"_text": { "one": "{count} part", "other": "{count} parts" }`. Forms are `PLURAL_FORMS` (zero, one, two, few,
+many, other), `other` required. The value named `count` among the values (`PLURAL_COUNT`) chooses the form by the
+language's rules (`Intl.PluralRules`, `pluralForm`); a form the text lacks, or a count that is not a number, gives
+`other`. Only the forms a language has are chosen: English never picks `zero` (0 is `other`), so "No parts" is
+another node shown by `if`. `fillText`, `fill` and `textPlaceholders` take either shape. A property declares that
+it takes forms with the validator `pluralForms: true` (type `["string", "map"]`, `items: "string"`); a forms map
+with another key, no `other`, a form that is not text or a bad placeholder is `SUI-STATE-FORMS`
+(`pluralFormsProblem`). A translation of forms gives exactly the forms its own language uses
+(`pluralCategories`, `pluralLanguageProblem`): German `one`, `other`; French and Spanish `one`, `many`,
+`other`; Polish `one`, `few`, `many`, `other`. Its placeholders, across all forms, match the base text's.
+With `baseLocale` (the document's language, which the `locale` validator passes) the base text of a translated
+forms map must give the forms of its own language too. Both rules keep a language switch, which merges overlays,
+from leaving a form of another language behind. `validateAppLocale` does not count a form the translation's language
+does not use as missing.
 
 **Component overlays and the application overlay.** A component ships one overlay per language as `<name>.locale.<code>.json`, next to its other files. A root component's overlay holds `_` content properties of its shape, including map items (`options.<key>._label`, `columns.<key>._title`). A composed component's overlay is relative to its default tree and may reach any content path in it (`children.status.options.open._label`, `children.tabs.children.one.placement._tab`). `buildAppOverlay(code, resolvedApp, componentOverlays, appOverrides, { library, composed, instances, linkedPaths })` assembles the overlay for the whole application: each node gets its root component's overlay and the overlay of every composed component it was expanded from, so a composed component used three times is translated once. The document's `locales[code]` wins. With `library`, a component overlay replaces only content that still holds the component's default, so text the author wrote is never overwritten. Inside a content map such as `_errors` every text entry is content whatever its key is called, so `_errors.required` is translated while an entry the author changed is kept. Without `instances`, composed overlays are not applied.
 

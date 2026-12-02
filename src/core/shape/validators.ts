@@ -16,6 +16,7 @@ import {
     OBJECT_FIELD_TYPES
 } from './types.js';
 import { isStreamRecord } from '../streams/index.js';
+import { pluralFormsProblem } from '../text/fill.js';
 import type { Bounds, FieldValidators, StreamOptions, ObjectField, ObjectFieldType, PropertyType, ValidatorOptions } from './types.js';
 
 type ValidatorName = keyof ValidatorOptions;
@@ -327,6 +328,11 @@ export const VALIDATORS: { [K in ValidatorName]: ValidatorRule<K> } = {
         parse: parseTrue,
         applies: (type) => type === 'object',
         check: (value) => !isObject(value) || isVectorImage(value)
+    },
+    pluralForms: {
+        parse: parseTrue,
+        applies: (type) => type === 'map',
+        check: (value) => !isObject(value) || pluralFormsProblem(value) === undefined
     }
 };
 

@@ -67,7 +67,7 @@ interface Fixture {
 
 const tags: Record<string, string> = { panel: 'x-on-panel', button: 'x-on-button', dialog: 'x-on-dialog', drawing: 'x-on-drawing' };
 
-function mountApp(app: unknown, data: unknown = {}): Fixture {
+function mountApp(app: unknown, data: unknown = {}, keyEvents: readonly string[] = []): Fixture {
     // As mountApp builds it: the events have their own branch from the start
     const store = createStore<unknown>({ app, data, raised: {} });
     const host = document.body.appendChild(document.createElement('div'));
@@ -75,7 +75,7 @@ function mountApp(app: unknown, data: unknown = {}): Fixture {
     const root = host.appendChild(document.createElement('sui-node'));
     root.setAttribute('state', '$.app');
     const hooks = { onRaised: vi.fn<(report: RaisedReport) => void>(), onError: vi.fn() };
-    const dispatcher = createDispatcher({ host, store, library, hooks });
+    const dispatcher = createDispatcher({ host, store, library, hooks, keyEvents });
     const element = (path: string): HTMLElement => {
         const found = find(host, path);
         if (!found) throw new Error(`no element at ${path}`);
@@ -846,5 +846,102 @@ describe('shape events from a drawing in Chromium', () => {
         // Assert
         expect(fixture.store.get('$.data.picked')).toBe('');
         expect(fixture.hooks.onError).not.toHaveBeenCalled();
+    });
+});
+
+describe('key bindings in Chromium', () => {
+    let errorSpy: ReturnType<typeof vi.spyOn>;
+
+    beforeEach(() => {
+        errorSpy = vi.spyOn(report, 'error').mockImplementation(() => undefined);
+    });
+
+    afterEach(() => {
+        errorSpy.mockRestore();
+        for (const host of Array.from(document.body.children)) unmount(host);
+        document.body.replaceChildren();
+    });
+
+    const set = (target: string, value: unknown) => ({ command: 'set', target, value });
+
+    /** Sends a key event of `type` from `element` as a browser does: bubbling and composed */
+    function send(element: Element, type: 'keydown' | 'keyup', key: string, held: KeyboardEventInit = {}): KeyboardEvent {
+        const event = new KeyboardEvent(type, { key, bubbles: true, composed: true, cancelable: true, ...held });
+        element.dispatchEvent(event);
+        return event;
+    }
+
+    it('should run a key binding on press and a keyup binding on release, each only for its own event', () => {
+        // Arrange
+        const fixture = mountApp(
+            { ...panel({ b: { component: 'button' } }), on: { 'key.space': set('$.data.panning', true), 'keyup.space': set('$.data.panning', false) } },
+            { panning: 'never' }
+        );
+        const button = fixture.element('$.app.children.b');
+
+        // Act
+        const down = send(button, 'keydown', ' ');
+        const held = fixture.store.get('$.data.panning');
+        const up = send(button, 'keyup', ' ');
+
+        // Assert
+        expect(held).toBe(true);
+        expect(fixture.store.get('$.data.panning')).toBe(false);
+        expect([down.defaultPrevented, up.defaultPrevented]).toEqual([true, true]);
+    });
+
+    it('should run the keyup binding of the nearest node before the app node', () => {
+        // Arrange
+        const fixture = mountApp(
+            { ...panel({ b: { component: 'button', on: { 'keyup.escape': set('$.data.closed', 'button') } } }), on: { 'keyup.escape': set('$.data.closed', 'app') } },
+            { closed: '' }
+        );
+
+        // Act
+        send(fixture.element('$.app.children.b'), 'keyup', 'Escape');
+
+        // Assert
+        expect(fixture.store.get('$.data.closed')).toBe('button');
+    });
+
+    it('should read the chord of a release from the modifiers still held', () => {
+        // Arrange
+        const fixture = mountApp({ ...panel({ b: { component: 'button' } }), on: { 'keyup.mod+z': set('$.data.undone', true), 'keyup.z': set('$.data.plain', true) } }, { undone: false, plain: false });
+        const button = fixture.element('$.app.children.b');
+
+        // Act
+        send(button, 'keyup', 'z', /mac|iphone|ipad/i.test(navigator.platform) ? { metaKey: true } : { ctrlKey: true });
+
+        // Assert
+        expect(fixture.store.get('$.data')).toEqual({ undone: true, plain: false });
+    });
+
+    it('should keep a release in a text field to the field, except the chords that fire while typing', () => {
+        // Arrange
+        const fixture = mountApp(
+            { ...panel({ b: { component: 'button' } }), on: { 'keyup.space': set('$.data.space', true), 'keyup.escape': set('$.data.escape', true) } },
+            { space: false, escape: false }
+        );
+        const input = fixture.element('$.app.children.b').appendChild(document.createElement('input'));
+
+        // Act
+        const space = send(input, 'keyup', ' ');
+        send(input, 'keyup', 'Escape');
+
+        // Assert
+        expect(fixture.store.get('$.data')).toEqual({ space: false, escape: true });
+        expect(space.defaultPrevented).toBe(false);
+    });
+
+    it('should write a release no node binds at the app node when logic listens for it', () => {
+        // Arrange
+        const fixture = mountApp(panel({ b: { component: 'button' } }), {}, ['keyup.f']);
+
+        // Act
+        send(fixture.element('$.app.children.b'), 'keyup', 'f');
+        send(fixture.element('$.app.children.b'), 'keyup', 'g');
+
+        // Assert
+        expect(fixture.store.get('$.raised.app')).toEqual({ keyup: { f: { key: 'f' } } });
     });
 });

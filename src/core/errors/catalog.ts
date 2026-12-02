@@ -78,6 +78,7 @@ export const ERROR_CATALOG = {
     },
     'SUI-NODE-ID-TWICE': { template: 'The id "{name}" at {path} is the @id of another node of the tree too, at {other}' },
     'SUI-STATE-INVALID': { template: 'Property "{name}" at {path} does not fit the shape of "{component}"' },
+    'SUI-STATE-FORMS': { template: 'Plural text "{name}" at {path} {reason}' },
     'SUI-STATE-UNKNOWN': { template: 'Property "{name}" at {path} is not in the shape of "{component}"' },
     'SUI-STATE-SHARED': {
         template: 'Property "{name}" at {path} is a shared property "{component}" does not support; it supports {other}'

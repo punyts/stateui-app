@@ -6,8 +6,21 @@
  * a `KeyPress` and matches it here
  */
 
-/** The start of a key binding's event name */
+/** The start of a key binding's event name: it runs when the chord is pressed */
 export const KEY_EVENT_PREFIX = 'key.';
+
+/**
+ * The start of a key release binding's event name (`keyup.space`): it runs when the chord's key is released, the
+ * chord read from the modifiers still held then. Same chords, scope and typing rules as `key.`
+ */
+export const KEY_UP_EVENT_PREFIX = 'keyup.';
+
+/** The prefix of a key or key release event name (`key.` or `keyup.`), or undefined for any other event */
+export function keyEventPrefix(name: string): string | undefined {
+    if (name.startsWith(KEY_EVENT_PREFIX)) return KEY_EVENT_PREFIX;
+    if (name.startsWith(KEY_UP_EVENT_PREFIX)) return KEY_UP_EVENT_PREFIX;
+    return undefined;
+}
 
 /**
  * The modifiers, in the order a chord writes them. `mod` is Ctrl, or Cmd on an Apple platform, so one binding serves
@@ -139,9 +152,10 @@ export function parseChord(text: string): KeyChord | undefined {
     return { modifiers: parts.slice(0, -1) as KeyModifier[], key: parts[parts.length - 1] as string };
 }
 
-/** True when an event name is a key binding: `key.` and a valid chord */
+/** True when an event name is a key binding: `key.` or `keyup.` and a valid chord */
 export function isKeyEvent(name: string): boolean {
-    return name.startsWith(KEY_EVENT_PREFIX) && chordProblem(name.slice(KEY_EVENT_PREFIX.length)) === undefined;
+    const prefix = keyEventPrefix(name);
+    return prefix !== undefined && chordProblem(name.slice(prefix.length)) === undefined;
 }
 
 /** The key name a press means: a letter or digit (from `code` when Alt made another character), a named key or a character key */
@@ -241,19 +255,21 @@ export function isApplePlatform(platform: string | undefined): boolean {
     return /mac|iphone|ipad|ipod/i.test(platform ?? '');
 }
 
-/** The chord of a key event name, or undefined when the name is not a key binding */
+/** The chord of a key or key release event name, or undefined when the name is not a key binding */
 export function chordOfEvent(name: string): string | undefined {
-    return isKeyEvent(name) ? name.slice(KEY_EVENT_PREFIX.length) : undefined;
+    return isKeyEvent(name) ? name.slice((keyEventPrefix(name) as string).length) : undefined;
 }
 
-/** A key binding of a node: the node's state path and the chord */
+/** A key binding of a node: the node's state path, the chord, and `release` for a `keyup.` binding */
 export interface KeyBinding {
     path: string;
     key: string;
+    release?: true;
 }
 
 /**
- * The key bindings of a tree, in tree order: every `on` entry of a node at or below `node` whose event is a key binding.
+ * The key bindings of a tree, in tree order: every `on` entry of a node at or below `node` whose event is a key or key
+ * release binding.
  * `path` is the state path of `node`; a node is an object with a `component` name
  */
 export function keyBindings(node: unknown, path: string, found: KeyBinding[] = []): KeyBinding[] {
@@ -264,7 +280,7 @@ export function keyBindings(node: unknown, path: string, found: KeyBinding[] = [
         if (typeof on === 'object' && on !== null && !Array.isArray(on)) {
             for (const event of Object.keys(on)) {
                 const chord = chordOfEvent(event);
-                if (chord !== undefined) found.push({ path, key: chord });
+                if (chord !== undefined) found.push({ path, key: chord, ...(event.startsWith(KEY_UP_EVENT_PREFIX) ? { release: true as const } : {}) });
             }
         }
     }

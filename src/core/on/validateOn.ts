@@ -5,7 +5,7 @@ import { entryShape } from '../resolve/index.js';
 import type { ComponentLibrary, ResolveResult } from '../resolve/index.js';
 import { nodeChildren } from '../shape/index.js';
 import type { CommandNeed, Shape } from '../shape/index.js';
-import { KEY_EVENT_PREFIX, chordProblem } from '../keys/index.js';
+import { chordProblem, keyEventPrefix } from '../keys/index.js';
 import { PREFIXES, RESERVED_KEYS, isAppEvent } from '../types.js';
 import type { JsonValue } from '../types.js';
 import { parseTarget, readCommand, readEntry } from './parse.js';
@@ -116,10 +116,11 @@ class OnValidator {
         for (const [event, entry] of Object.entries(on)) {
             const eventPath = `${onPath}.${event}`;
             const appEvent = self.path === '$.app' && isAppEvent(event);
-            const keyProblem = event.startsWith(KEY_EVENT_PREFIX) ? chordProblem(event.slice(KEY_EVENT_PREFIX.length)) : undefined;
+            const keyPrefix = keyEventPrefix(event);
+            const keyProblem = keyPrefix !== undefined ? chordProblem(event.slice(keyPrefix.length)) : undefined;
             if (keyProblem !== undefined) {
                 this.errors.push(buildError('SUI-ON-KEY', { event, path: self.path, reason: keyProblem, statePath: eventPath }));
-            } else if (shape && !appEvent && !event.startsWith(KEY_EVENT_PREFIX) && !shape.events.includes(event)) {
+            } else if (shape && !appEvent && keyPrefix === undefined && !shape.events.includes(event)) {
                 this.errors.push(
                     buildError('SUI-ON-EVENT', { component: self.node.component, path: self.path, event, statePath: eventPath })
                 );
@@ -344,7 +345,7 @@ class OnValidator {
  *   `toggle` without a target
  * - `SUI-ON-EVENT`: the node's component does not declare the event; the root node (`$.app`) may also use the app
  *   events (`APP_EVENTS`: `sync.rejected`, `logic.failed`, and `notify.<name>`) the host raises
- * - `SUI-ON-KEY`: a `key.<chord>` event whose chord is not one (`chordProblem`); a valid one is allowed on any node
+ * - `SUI-ON-KEY`: a `key.<chord>` or `keyup.<chord>` event whose chord is not one (`chordProblem`); a valid one is allowed on any node
  * - `SUI-ON-COMMAND`: the target's component does not declare the command
  * - `SUI-ON-LINKED`: a `set` or `toggle` on `change` or `input` writes the target of one of the node's own `<-` links,
  *   which already saved the value the component wrote, so the two writes undo each other

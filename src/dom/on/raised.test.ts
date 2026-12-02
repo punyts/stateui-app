@@ -152,4 +152,15 @@ describe('raisedKeyEvents', () => {
         // Assert
         expect(events).toEqual(['key.mod+0', 'key.escape']);
     });
+
+    it('should list the key release events logic reads at the app node', () => {
+        // Arrange
+        const document = { logic: { rules: { stop: { when: { path: '$.raised.app.keyup.space' }, do: [] }, start: { when: { path: '$.raised.app.key.space' }, do: [] } } } };
+
+        // Act
+        const events = raisedKeyEvents(document);
+
+        // Assert
+        expect(events).toEqual(['keyup.space', 'key.space']);
+    });
 });

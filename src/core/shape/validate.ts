@@ -6,6 +6,7 @@ import { META_KEYS, META_KEY_NAMES, PREFIXES, RESERVED_KEYS } from '../types.js'
 import type { JsonObject, JsonValue, Node } from '../types.js';
 import { fitsAnyType, fitsProperty, fitsType, isScalar, typesOf } from './fit.js';
 import { MAX_PATTERN_INPUT } from './types.js';
+import { pluralFormsProblem } from '../text/fill.js';
 import type { PropertyShape, Shape } from './types.js';
 
 /**
@@ -226,6 +227,11 @@ function readsAsMap(property: PropertyShape, value: JsonValue): value is JsonObj
 
 /** Checks one value against its property: types, allowed values, validators, icon names and map contents */
 function checkValue(property: PropertyShape, value: JsonValue, name: string, path: string, walk: Walk): void {
+    const formsProblem = property.validators.pluralForms === true && readsAsMap(property, value) ? pluralFormsProblem(value) : undefined;
+    if (formsProblem !== undefined) {
+        walk.errors.push(buildError('SUI-STATE-FORMS', { name, path, reason: formsProblem, statePath: path, component: walk.component }));
+        return;
+    }
     if (readsAsMap(property, value)) {
         const before = walk.errors.length;
         checkMap(property, value, path, walk);

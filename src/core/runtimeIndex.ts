@@ -352,6 +352,7 @@ export {
     CHARACTER_KEYS,
     FIELD_CHORDS,
     KEY_EVENT_PREFIX,
+    KEY_UP_EVENT_PREFIX,
     KEY_MODIFIERS,
     KEY_NAMES,
     ariaShortcut,
@@ -363,8 +364,23 @@ export {
     isApplePlatform,
     isKeyEvent,
     keyBindings,
+    keyEventPrefix,
     parseChord
 } from './keys/index.js';
 export type { KeyBinding, KeyChord, KeyModifier, KeyPress } from './keys/index.js';
-export { MAX_TEXT_PLACEHOLDERS, TEXT_FORMATS, fillText, formatText, placeholderProblem, textPlaceholders } from './text/index.js';
-export type { TextFormat, TextPlaceholder } from './text/index.js';
+export {
+    MAX_TEXT_PLACEHOLDERS,
+    PLURAL_COUNT,
+    PLURAL_FORMS,
+    TEXT_FORMATS,
+    fillText,
+    formatText,
+    isPluralForms,
+    placeholderProblem,
+    pluralCategories,
+    pluralForm,
+    pluralFormsProblem,
+    pluralLanguageProblem,
+    textPlaceholders
+} from './text/index.js';
+export type { PluralForm, PluralForms, TemplatedText, TextFormat, TextPlaceholder } from './text/index.js';

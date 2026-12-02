@@ -31,13 +31,14 @@ function checkRoot(
     locales: Readonly<Record<string, JsonObject>>,
     tree: ResolvedTree,
     library: Parameters<DocumentValidator>[0]['library'],
-    path: string
+    path: string,
+    baseLocale: string
 ): BuildError[] {
     const extracted = extractLinks(tree.node, { library, instances: tree.instances, path });
     const content = withoutLinked(extracted.tree, extracted.linkedPaths, path);
     const errors: BuildError[] = [];
     for (const [code, overlay] of Object.entries(locales)) {
-        errors.push(...validateLocaleOverlay(code, overlay, content, { linkedPaths: extracted.linkedPaths, library, path }));
+        errors.push(...validateLocaleOverlay(code, overlay, content, { linkedPaths: extracted.linkedPaths, library, path, baseLocale }));
     }
     return errors;
 }
@@ -58,14 +59,15 @@ function checkBase(locales: Readonly<Record<string, JsonObject>>, locale: unknow
 export const validateDocumentLocales: DocumentValidator = (context) => {
     const { locale, locales, screens } = context.document;
     const errors: BuildError[] = [];
+    const baseLocale = typeof locale === 'string' ? locale : DEFAULT_LOCALE;
     if (isObject(locales)) errors.push(...checkBase(locales as Record<string, JsonObject>, locale, '$.locales'));
     for (const [name, screen] of Object.entries(isObject(screens) ? screens : {})) {
         if (isObject(screen?.locales)) errors.push(...checkBase(screen.locales as Record<string, JsonObject>, locale, `$.screens.${name}.locales`));
     }
-    if (isObject(locales)) errors.push(...checkRoot(locales as Record<string, JsonObject>, context.tree, context.library, '$.app'));
+    if (isObject(locales)) errors.push(...checkRoot(locales as Record<string, JsonObject>, context.tree, context.library, '$.app', baseLocale));
     for (const [name, tree] of Object.entries(context.screens ?? {})) {
         const screenLocales = isObject(screens) && Object.hasOwn(screens, name) ? screens[name]?.locales : undefined;
-        if (isObject(screenLocales)) errors.push(...checkRoot(screenLocales as Record<string, JsonObject>, tree, context.library, screenPath(name)));
+        if (isObject(screenLocales)) errors.push(...checkRoot(screenLocales as Record<string, JsonObject>, tree, context.library, screenPath(name), baseLocale));
     }
     return errors;
 };

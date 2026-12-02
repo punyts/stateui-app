@@ -372,3 +372,20 @@ describe('validateOn: key bindings', () => {
         expect(errors[0]?.message).toContain('key.shift+plus');
     });
 });
+
+describe('validateOn: key release bindings', () => {
+    it('should accept a keyup chord on any node and refuse one that is no chord', () => {
+        // Arrange
+        const app: Node = {
+            component: 'toolbar',
+            on: { 'keyup.space': { command: 'set', target: '$.data.panning', value: false } },
+            children: { b: { component: 'button', on: { 'keyup.tab': { command: 'set', target: '$.data.zoom', value: 1 } } } }
+        };
+
+        // Act
+        const errors = check(app);
+
+        // Assert
+        expect(errors.map((error) => [error.code, error.statePath])).toEqual([['SUI-ON-KEY', '$.app.children.b.on.keyup.tab']]);
+    });
+});

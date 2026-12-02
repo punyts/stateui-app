@@ -1,6 +1,24 @@
 # Changelog
 
 ## Unreleased
+- **Key release bindings: `keyup.<chord>`.** An `on` entry `keyup.<chord>` runs when the chord's key is released,
+  with the chords, scope, typing rules and `SUI-ON-KEY` check of `key.<chord>`; the chord is read from the
+  modifiers held at the release. `listenForKeys` hears `keyup` too, `raisedKeyEvents` finds
+  `$.raised.app.keyup.<chord>`, `keyBindings` and `$.runtime.keys` mark a release binding `release: true`, and
+  `markKeyShortcuts` names a chord bound on both once. New `KEY_UP_EVENT_PREFIX` and `keyEventPrefix`;
+  `isKeyEvent` and `chordOfEvent` take both prefixes. Tests: `src/core/keys/keys.test.ts`, `src/core/on/on.test.ts`,
+  `src/dom/on/raised.test.ts`, and the first key cases of `src/dom/on/dispatcher.browser.test.ts` ("key bindings in
+  Chromium": press and release, nearest node first, held modifiers, text fields, `$.raised`).
+- **Plural forms in templated texts.** A text may be `{ one: "{count} part", other: "{count} parts" }`, forms from
+  `PLURAL_FORMS` with `other` required; `values.count` chooses the form by `Intl.PluralRules` in the language, and
+  `other` stands in for a missing form or count. `fillText`, logic's `fill`, `textPlaceholders` and
+  `placeholderProblem` take forms; new `isPluralForms`, `pluralForm`, `pluralCategories`, `pluralFormsProblem`,
+  `pluralLanguageProblem`, `PLURAL_COUNT`. The validator `pluralForms` (on a `map` type) checks a forms map, and a
+  node that breaks it is the new `SUI-STATE-FORMS`. A translation of forms gives exactly the forms of its language,
+  with the base text's placeholders across them, and the base text of a translated forms map those of the document's
+  language (`baseLocale` in `LocaleOverlayOptions`), all as `SUI-LOCALE-FIELDS`; `validateAppLocale` does not
+  warn about a form the language does not use. Tests: `src/core/text/fill.test.ts` ("plural forms"),
+  `src/core/shape/validators.test.ts` ("pluralForms"), `src/core/locale/placeholders.test.ts` ("plural forms").
 - **`SUI-VERSION-LINKED` in the error catalog.** The code of a write to a part that links a library release
   (statenet's part writes). The README's "Values" says how `coalesce` and `??` differ: `coalesce` passes over
   null, undefined and `''` and evaluates every argument; `??` passes over null and undefined only and evaluates its

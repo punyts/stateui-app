@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ariaShortcut, chordLabel, chordProblem, chordsOf, firesWhileTyping, isApplePlatform, isKeyEvent, parseChord } from './keys.js';
+import { ariaShortcut, chordLabel, chordOfEvent, chordProblem, chordsOf, firesWhileTyping, isApplePlatform, isKeyEvent, keyBindings, parseChord } from './keys.js';
 import type { KeyPress } from './keys.js';
 
 const press = (key: string, held: Partial<Omit<KeyPress, 'key'>> = {}): KeyPress => ({ key, ctrl: false, meta: false, alt: false, shift: false, ...held });
@@ -141,5 +141,35 @@ describe('key chords', () => {
 
         // Assert
         expect(apple).toEqual([true, true, false, false, false]);
+    });
+});
+
+describe('key release bindings', () => {
+    it('should read keyup events with the same chords as key events', () => {
+        // Arrange
+        const names = ['keyup.space', 'keyup.mod+shift+z', 'keyup.shift+plus', 'keyup.', 'keyups.space'];
+
+        // Act
+        const events = names.map(isKeyEvent);
+        const chords = names.map(chordOfEvent);
+
+        // Assert
+        expect(events).toEqual([true, true, false, false, false]);
+        expect(chords).toEqual(['space', 'mod+shift+z', undefined, undefined, undefined]);
+    });
+
+    it('should list a keyup binding with release beside the key binding of the same chord', () => {
+        // Arrange
+        const root = { component: 'panel', on: { 'key.space': [], 'keyup.space': [] }, children: { a: { component: 'button', on: { 'keyup.escape': [] } } } };
+
+        // Act
+        const bindings = keyBindings(root, '$.screens.home');
+
+        // Assert
+        expect(bindings).toEqual([
+            { path: '$.screens.home', key: 'space' },
+            { path: '$.screens.home', key: 'space', release: true },
+            { path: '$.screens.home.children.a', key: 'escape', release: true }
+        ]);
     });
 });

@@ -2,7 +2,12 @@
  * Templated texts (docs/design/stateui-page-gaps.md): a content text holds named placeholders, `{used} of {limit}` or
  * `{when:date}`, that the runtime fills from values in state. A placeholder is a name and, after a colon, a format from
  * the closed list `TEXT_FORMATS`; the text evaluates nothing and a value is written as text, never markup. A brace that
- * does not open a placeholder is kept as it is. DOM-free and pure: formats go through `Intl`
+ * does not open a placeholder is kept as it is. DOM-free and pure: formats go through `Intl`.
+ *
+ * A text may instead be plural forms: an object of one text per form (`{ one: "{count} part", other: "{count} parts" }`),
+ * forms from the closed list `PLURAL_FORMS` with `other` required. The value named `count` among the values chooses
+ * the form by the rules of the language (`Intl.PluralRules`); a form the text lacks, or a count that is not a number,
+ * falls back to `other`
  */
 
 /** The formats a placeholder may name */
@@ -18,23 +23,83 @@ const PLACEHOLDER = /(?<!\{)\{([A-Za-z][A-Za-z0-9_]{0,63})(?::([A-Za-z]{1,16}))?
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
+/** The plural forms a text may hold: the categories of `Intl.PluralRules` */
+export const PLURAL_FORMS = ['zero', 'one', 'two', 'few', 'many', 'other'] as const;
+
+export type PluralForm = (typeof PLURAL_FORMS)[number];
+
+/** A text in plural forms: one text per form, `other` always */
+export type PluralForms = Partial<Record<PluralForm, string>> & { other: string };
+
+/** A text as a document holds it: one text, or plural forms */
+export type TemplatedText = string | PluralForms;
+
+/** The value among the values that chooses a plural form */
+export const PLURAL_COUNT = 'count';
+
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** True for plural forms: an object whose keys are all forms of `PLURAL_FORMS`, `other` among them, each a text */
+export function isPluralForms(value: unknown): value is PluralForms {
+    if (!isRecord(value) || typeof value['other'] !== 'string') return false;
+    return Object.entries(value).every(([key, form]) => (PLURAL_FORMS as readonly string[]).includes(key) && typeof form === 'string');
+}
+
+/** Why a value is not plural forms (a key outside `PLURAL_FORMS`, no `other`, a form that is not text, a bad placeholder), or undefined */
+export function pluralFormsProblem(value: unknown): string | undefined {
+    if (!isRecord(value)) return 'is not an object of plural forms';
+    const bad = Object.keys(value).find((key) => !(PLURAL_FORMS as readonly string[]).includes(key));
+    if (bad !== undefined) return `names the form "${bad}", not one of ${PLURAL_FORMS.join(', ')}`;
+    if (!Object.hasOwn(value, 'other')) return 'has no "other" form, which every plural text needs';
+    const notText = Object.keys(value).find((key) => typeof value[key] !== 'string');
+    if (notText !== undefined) return `has a "${notText}" form that is not text`;
+    return placeholderProblem(value as PluralForms);
+}
+
+/** The plural forms a language uses (`Intl.PluralRules`), in `PLURAL_FORMS` order, `other` always among them */
+export function pluralCategories(locale: string | undefined): PluralForm[] {
+    const categories = new Intl.PluralRules(usable(locale)).resolvedOptions().pluralCategories as string[];
+    return PLURAL_FORMS.filter((form) => form === 'other' || categories.includes(form));
+}
+
+/**
+ * Why plural forms do not fit a language, or undefined: they must give every form the language uses and no other, so a
+ * translation carries the forms its language needs and no text of another language is left behind when the language
+ * changes
+ */
+export function pluralLanguageProblem(forms: PluralForms, locale: string): string | undefined {
+    const wanted: string[] = pluralCategories(locale);
+    const extra = Object.keys(forms).filter((form) => !wanted.includes(form));
+    if (extra.length > 0) return `gives the forms [${extra.join(', ')}], which "${locale}" does not use; it uses [${wanted.join(', ')}]`;
+    const missing = wanted.filter((form) => !Object.hasOwn(forms, form));
+    return missing.length > 0 ? `lacks the forms [${missing.join(', ')}], which "${locale}" uses` : undefined;
+}
+
+/** The form a count chooses in a language; `other` for a form the text lacks or a count that is not a number */
+export function pluralForm(forms: PluralForms, count: unknown, locale?: string): string {
+    if (typeof count !== 'number' || !Number.isFinite(count)) return forms.other;
+    const form = new Intl.PluralRules(usable(locale)).select(count) as PluralForm;
+    return forms[form] ?? forms.other;
+}
+
 export interface TextPlaceholder {
     name: string;
     format: string | undefined;
 }
 
-/** The placeholders of a text, in order, each once by name (the first format wins) */
-export function textPlaceholders(text: string): TextPlaceholder[] {
+/** The placeholders of a text (of every form of plural forms), in order, each once by name (the first format wins) */
+export function textPlaceholders(text: TemplatedText): TextPlaceholder[] {
     const found = new Map<string, TextPlaceholder>();
-    for (const match of text.matchAll(PLACEHOLDER)) {
+    const texts = typeof text === 'string' ? [text] : Object.values(text).filter((form): form is string => typeof form === 'string');
+    for (const match of texts.flatMap((one) => [...one.matchAll(PLACEHOLDER)])) {
         const name = match[1] as string;
         if (!found.has(name)) found.set(name, { name, format: match[2] });
     }
     return [...found.values()];
 }
 
-/** Why a text's placeholders are not allowed (a format not in `TEXT_FORMATS`, too many), or undefined */
-export function placeholderProblem(text: string): string | undefined {
+/** Why a text's placeholders (across its plural forms) are not allowed (a format not in `TEXT_FORMATS`, too many), or undefined */
+export function placeholderProblem(text: TemplatedText): string | undefined {
     const placeholders = textPlaceholders(text);
     if (placeholders.length > MAX_TEXT_PLACEHOLDERS) return `it holds ${placeholders.length} placeholders, more than ${MAX_TEXT_PLACEHOLDERS}`;
     const bad = placeholders.find((placeholder) => placeholder.format !== undefined && !(TEXT_FORMATS as readonly string[]).includes(placeholder.format));
@@ -100,11 +165,13 @@ export function formatText(value: unknown, format: string | undefined, locale?: 
 /**
  * The text with each placeholder replaced by its value from `values` in its format, in the language `locale`: a number
  * without a format is written as a number, anything else as text. A placeholder without a value is left empty. A text
- * without placeholders comes back as it is
+ * without placeholders comes back as it is. Plural forms are first narrowed to the form `values.count` chooses
+ * (`pluralForm`)
  */
-export function fillText(text: string, values: unknown, locale?: string): string {
-    const record = typeof values === 'object' && values !== null && !Array.isArray(values) ? (values as Record<string, unknown>) : {};
-    return text.replace(PLACEHOLDER, (_match, name: string, format: string | undefined) =>
+export function fillText(text: TemplatedText, values: unknown, locale?: string): string {
+    const record = isRecord(values) ? values : {};
+    const chosen = typeof text === 'string' ? text : pluralForm(text, record[PLURAL_COUNT], locale);
+    return chosen.replace(PLACEHOLDER, (_match, name: string, format: string | undefined) =>
         formatText(Object.hasOwn(record, name) ? record[name] : undefined, format, locale)
     );
 }

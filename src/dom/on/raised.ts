@@ -43,13 +43,14 @@ export function usesRaisedHover(document: unknown): boolean {
 }
 
 /**
- * The key events (`key.<chord>`) the document names at the app node's raised path (`$.raised.app.key.<chord>`), in a
- * trigger, an `if` or a link: a press of one of them that no `on` entry takes is written there, so logic hears it
+ * The key events (`key.<chord>`, `keyup.<chord>`) the document names at the app node's raised path
+ * (`$.raised.app.key.<chord>`, `$.raised.app.keyup.<chord>`), in a trigger, an `if` or a link: a press or release of
+ * one of them that no `on` entry takes is written there, so logic hears it
  */
 export function raisedKeyEvents(document: unknown): string[] {
     const text = JSON.stringify(document) ?? '';
     const found = new Set<string>();
-    for (const match of text.matchAll(/\$\.raised\.app\.key\.([a-z0-9+]+)/g)) found.add(`key.${match[1] as string}`);
+    for (const match of text.matchAll(/\$\.raised\.app\.(key|keyup)\.([a-z0-9+]+)/g)) found.add(`${match[1] as string}.${match[2] as string}`);
     return [...found];
 }
 

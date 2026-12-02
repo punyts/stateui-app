@@ -1,4 +1,4 @@
-import { chordsOf, firesWhileTyping, isApplePlatform, KEY_EVENT_PREFIX } from '../../core/keys/index.js';
+import { chordsOf, firesWhileTyping, isApplePlatform, KEY_EVENT_PREFIX, KEY_UP_EVENT_PREFIX } from '../../core/keys/index.js';
 import type { KeyPress } from '../../core/keys/index.js';
 
 /** Key presses one app ran a binding for: another app on the page leaves them alone */
@@ -32,11 +32,12 @@ export interface KeyTarget {
 }
 
 /**
- * Listens for key presses: on `host` for presses made in the app, and with `page` on its document for presses made with
- * nothing focused (the body), which only an app that is not embedded hears. A press runs the binding of the nearest node
- * that has one; while the person types in a field only the chords `firesWhileTyping` allows are tried. A press a
- * binding ran is not passed on (`preventDefault`), and no other app runs one for it. Returns the function that stops
- * listening
+ * Listens for key presses and releases: on `host` for those made in the app, and with `page` on its document for those
+ * made with nothing focused (the body), which only an app that is not embedded hears. A press (`keydown`) tries the
+ * `key.<chord>` events, a release (`keyup`) the `keyup.<chord>` events, the chord read from the modifiers held at that
+ * moment. Either runs the binding of the nearest node that has one; while the person types in a field only the chords
+ * `firesWhileTyping` allows are tried. An event a binding ran is not passed on (`preventDefault`), and no other app
+ * runs one for it. Returns the function that stops listening
  */
 export function listenForKeys(host: Element, target: KeyTarget, page: boolean): () => void {
     const document = host.ownerDocument;
@@ -45,9 +46,10 @@ export function listenForKeys(host: Element, target: KeyTarget, page: boolean): 
         if (!(event instanceof KeyboardEvent) || event.isComposing || handled.has(event) || !target.mine(event)) return;
         const press: KeyPress = { key: event.key, code: event.code, ctrl: event.ctrlKey, meta: event.metaKey, alt: event.altKey, shift: event.shiftKey };
         const typing = isTyping(event);
+        const prefix = event.type === 'keyup' ? KEY_UP_EVENT_PREFIX : KEY_EVENT_PREFIX;
         const events = chordsOf(press, apple)
             .filter((chord) => !typing || firesWhileTyping(chord))
-            .map((chord) => `${KEY_EVENT_PREFIX}${chord}`);
+            .map((chord) => `${prefix}${chord}`);
         if (events.length === 0) return;
         if (target.run(events, event)) {
             handled.add(event);
@@ -57,11 +59,15 @@ export function listenForKeys(host: Element, target: KeyTarget, page: boolean): 
     const onPage = (event: Event): void => {
         if (event.target === document.body || event.target === document.documentElement) onKey(event);
     };
-    host.addEventListener('keydown', onKey);
-    if (page) document.addEventListener('keydown', onPage);
+    for (const type of ['keydown', 'keyup']) {
+        host.addEventListener(type, onKey);
+        if (page) document.addEventListener(type, onPage);
+    }
     return () => {
-        host.removeEventListener('keydown', onKey);
-        if (page) document.removeEventListener('keydown', onPage);
+        for (const type of ['keydown', 'keyup']) {
+            host.removeEventListener(type, onKey);
+            if (page) document.removeEventListener(type, onPage);
+        }
     };
 }
 
@@ -72,7 +78,8 @@ export interface KeyShortcut {
 }
 
 /**
- * Sets `aria-keyshortcuts` on the elements of the nodes that hold key bindings, joining a node's chords with spaces, so a
+ * Sets `aria-keyshortcuts` on the elements of the nodes that hold key bindings, joining a node's chords with spaces (a
+ * chord bound on both press and release once), so a
  * screen reader names them. The app node and the screen roots are left out (`roots`): their bindings act on the whole app,
  * and `$.runtime.keys` lists them. Searches open shadow roots; safe to call again after a screen is shown
  */
@@ -87,7 +94,8 @@ export function markKeyShortcuts(host: ParentNode, shortcuts: readonly KeyShortc
         for (const element of Array.from(root.querySelectorAll('*'))) {
             const path = (element as { scope?: { basePath?: unknown } }).scope?.basePath;
             const arias = typeof path === 'string' ? byPath.get(path) : undefined;
-            if (arias !== undefined && element.getAttribute('aria-keyshortcuts') !== arias.join(' ')) element.setAttribute('aria-keyshortcuts', arias.join(' '));
+            const value = arias === undefined ? undefined : [...new Set(arias)].join(' ');
+            if (value !== undefined && element.getAttribute('aria-keyshortcuts') !== value) element.setAttribute('aria-keyshortcuts', value);
             if (element.shadowRoot) visit(element.shadowRoot);
         }
     };
