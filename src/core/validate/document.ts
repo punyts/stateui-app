@@ -1,7 +1,7 @@
 import { buildError } from '../errors/index.js';
 import type { BuildError } from '../errors/index.js';
 import { isNodeValue, isObject } from '../resolve/merge.js';
-import { isPartName } from '../blueprint/names.js';
+import { isScreenName } from '../blueprint/names.js';
 import { FIELD_TYPES } from '../blueprint/types.js';
 import { appIconProblems } from '../icons/appIcons.js';
 import { ephemeralProblems, MAX_MARKED_PATHS } from '../ephemeral/ephemeral.js';
@@ -150,7 +150,7 @@ function checkScreens(document: Record<string, JsonValue>): BuildError[] {
         if (Object.keys(screens).length === 0) errors.push(screenError('$.screens', 'an app with screens needs at least one'));
         for (const [name, screen] of Object.entries(screens)) {
             const path = `$.screens.${name}`;
-            if (!isPartName(name)) errors.push(screenError(path, `"${name}" is not a screen name (lower-case letters, digits and -)`));
+            if (!isScreenName(name)) errors.push(screenError(path, `"${name}" is not a screen name (lower-case letters, digits and -)`));
             if (!isObject(screen)) {
                 errors.push(screenError(path, 'a screen is { title?, params?, keep?, root, locales? }'));
                 continue;

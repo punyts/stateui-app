@@ -353,6 +353,32 @@ describe('validateApp', () => {
         expect(result.valid).toBe(true);
     });
 
+    it('should pass and run the store app with dotted part names', () => {
+        // Arrange
+        const renames: Record<string, string> = {
+            store: 'shop.store.theme',
+            catalog: 'shop.catalog.products',
+            'bag-line': 'shop.cart.bagLine',
+            'cart-totals': 'shop.cart.totals',
+            cart: 'shop.cart.logic',
+            'brand-mark': 'shop.brand.mark',
+            'product-card': 'shop.product.card'
+        };
+        const rename = <T>(value: T): T => JSON.parse(JSON.stringify(value).replace(/"([a-z-]+)"/g, (whole: string, name: string) => (Object.hasOwn(renames, name) ? `"${renames[name] as string}"` : whole))) as T;
+        const blueprint = rename(STORE_APP);
+        const parts = rename(STORE_PARTS);
+
+        // Act
+        const result = validateApp(blueprint, parts, STORE_LIBRARY, { name: 'store' });
+        const { document } = assembleApp(blueprint, parts);
+
+        // Assert
+        expect(result.errors).toEqual([]);
+        expect(Object.keys(document.logic?.['rules'] as JsonObject)).toEqual(['opened', 'shop.cart.logic:totals']);
+        expect(Object.keys(document.composed ?? {})).toEqual(['shop.brand.mark', 'shop.product.card']);
+        expect(fillBag(document, LINES)).toEqual({ net: 150, gross: 180, currency: 'EUR' });
+    });
+
     it('should accept a link to a field the bound model declares that the sample records leave out, and no other', () => {
         // Arrange
         const parts = copy(STORE_PARTS) as unknown as { models: Record<string, { fields: JsonObject }> };

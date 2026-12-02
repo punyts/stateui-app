@@ -5,7 +5,7 @@ import type { JsonObject, JsonValue, Node } from '../types.js';
 import { appIconProblems } from '../icons/appIcons.js';
 import { ephemeralProblems } from '../ephemeral/ephemeral.js';
 import { declarationProblems, isKeyName } from './declaration.js';
-import { isPartName } from './names.js';
+import { isPartName, isScreenName } from './names.js';
 import { isLanguageCode } from '../locale/languageCode.js';
 import type { AppBlueprint } from './types.js';
 import { VERSION_KEY, versionProblems } from '../versions/hash.js';
@@ -165,7 +165,7 @@ class Reader {
         if (!this.object(value, path, 'screens')) return undefined;
         for (const [name, screen] of Object.entries(value)) {
             const at = `${path}.${name}`;
-            if (!isPartName(name)) this.shape(at, `screen name "${name}" must be a part name`);
+            if (!isScreenName(name)) this.shape(at, `screen name "${name}" must be lower-case letters, digits and -, starting with a letter`);
             if (!this.object(screen, at, 'a screen')) continue;
             this.knownKeys(screen, SCREEN_KEYS, at);
             this.optionalText(screen['title'], `${at}.title`);

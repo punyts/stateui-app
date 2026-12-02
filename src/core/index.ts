@@ -106,6 +106,7 @@ export {
     isFieldType,
     isKeyName,
     isPartName,
+    isScreenName,
     readBlueprint,
     slugifyName
 } from './blueprint/index.js';

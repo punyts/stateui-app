@@ -1,6 +1,13 @@
 # Changelog
 
 ## Unreleased
+- **Dotted part names.** `isPartName` accepts one to four segments joined by dots, each a lower-case letter followed by
+  letters, digits and dashes, at most 127 characters (`order-form`, `common.party.person`), so a library part's name is
+  its address without `library.<kind>.` (docs/design/statenet-library.md, "Part names"). A screen name stays one slug:
+  the new `isScreenName` checks it in `readBlueprint` and `validateDocument`. A theme, dataset, model, logic module or
+  composed component with a dotted name assembles and runs as before. Breaking: a screen name is no longer checked
+  with `isPartName`. Tests: `src/core/blueprint/blueprint.test.ts`, `src/core/assemble/assemble.test.ts` ("dotted part
+  names").
 - **Fix: an app its host lets leave the page hears key bindings on the document.** `mountApp` sets `pageKeys` for an
   app mounted with `leave` even when `embedded`, as the edge mounts its seeded pages (`inPage`), so a board's
   `mod+plus` and `mod+underscore` zoom with nothing focused. Test: e2e `apps.spec.ts` (the zoom tests).

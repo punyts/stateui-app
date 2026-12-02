@@ -295,7 +295,7 @@ Order of checks:
 4. Integer-like keys in `children`, `options`, `columns`, `items`, `steps`, `messages` and every object under `data`
    (`SUI-DOC-ORDER`). The `records` or `items` of a node that has an integer `total` are exempt: a paged record view
    reads them by position, so the key is the position and key order carries nothing (`query` writes them this way).
-   Screens (`screens`, `start`) are checked here too: a screen name is a part name, an entry is `{ title?, params?,
+   Screens (`screens`, `start`) are checked here too: a screen name is a screen name (`isScreenName`), an entry is `{ title?, params?,
    root }` with params as typed declarations (`FIELD_TYPES`), `start` is required with screens and names one, and has
    no meaning without them. Each problem is `SUI-DOC-SCREEN` at `$.screens.{screen}` or `$.start`. `route` is not a
    document key: `$.route` is the store branch of navigation (see below).
@@ -670,14 +670,18 @@ the owner's parts. `src/core/blueprint/` holds their types and the blueprint rea
 - **Declarations.** Screen params, module params and model fields are `{ type, default?, required?, validators? }`, with
   `type` one of `FIELD_TYPES` (`string`, `number`, `integer`, `boolean`, `array`, `object`, `any`, `url`) and the
   library's closed validator names.
-- **Names.** `isPartName(value)` accepts `^[a-z][a-z0-9-]{0,62}$`, which is never integer-like. `slugifyName(raw, taken)`
+- **Names.** `isPartName(value)` accepts one to four segments joined by dots, each a lower-case letter followed by letters,
+  digits and dashes, at most 127 characters: `order-form`, or `common.party.person`, a library part's address without
+  `library.<kind>.` (docs/design/statenet-library.md, "Part names"). A name is never integer-like and never has the five
+  or six segments of an address. `isScreenName(value)` accepts one slug, `^[a-z][a-z0-9-]{0,62}$`, since a screen name
+  is a key of `$.screens`. `slugifyName(raw, taken)`
   lower-cases, turns other character runs into one `-`, prefixes a leading digit with `n`, keeps 63 characters and adds
   `-2`, `-3`, … while the name is taken.
 - **Reader.** `readBlueprint(json)` returns `{ blueprint, errors }`, with `blueprint` only when there are no errors. Each
   problem is a `SUI-BLUEPRINT-SHAPE` naming its path: an unknown key, `uses` of the wrong shape (theme names that are not
   part names or listed twice, a binding that is neither `{ dataset }` nor `{ model, scope: "person" }`, a binding name that
   is not a key name, a module name that is not a part name), an app node or screen root that is not a node, a screen without
-  `root`, no `screens` map, a screen name that is not a part name, a `start` that names no screen or is missing while there are screens (an app with `screens: {}` has no `start`), and params that are not typed
+  `root`, no `screens` map, a screen name that is not a screen name, a `start` that names no screen or is missing while there are screens (an app with `screens: {}` has no `start`), and params that are not typed
   declarations. `declarationProblems(value, path)` checks one typed declaration for the blueprint, models and modules: its
   keys, a type of `FIELD_TYPES`, a boolean `required`, validators that are known, well formed (their own `parse`) and
   apply to the type (`pattern` on a `number` does not; `any` takes every validator), and a default that fits the type

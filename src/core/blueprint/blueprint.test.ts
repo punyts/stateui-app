@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { JsonObject, JsonValue } from '../types.js';
-import { FIELD_TYPES, PART_KINDS, isPartName, readBlueprint, slugifyName } from './index.js';
+import { FIELD_TYPES, PART_KINDS, isPartName, isScreenName, readBlueprint, slugifyName } from './index.js';
 
 function deepFreeze<T>(value: T): T {
     if (value !== null && typeof value === 'object') {
@@ -49,16 +49,39 @@ function errorsOf(json: JsonValue): string[] {
 }
 
 describe('isPartName', () => {
-    it('should accept lower-case slugs that start with a letter, up to 63 characters', () => {
-        const names = ['halo', 'bag-line', 'a', 'v2', `a${'b'.repeat(62)}`];
+    it('should accept one to four dotted segments that start with a lower-case letter, up to 127 characters', () => {
+        // Arrange
+        const names = ['halo', 'bag-line', 'a', 'v2', 'common.party.person', 'science.observation.measurementUnit', 'industry.software.catalog.app', `a${'b'.repeat(126)}`];
 
-        expect(names.every(isPartName)).toBe(true);
+        // Act
+        const valid = names.every(isPartName);
+
+        // Assert
+        expect(valid).toBe(true);
     });
 
-    it('should refuse integer-like, upper-case, too long, empty and non-text names', () => {
-        const names: unknown[] = ['42', '2go', 'Halo', 'bag_line', '-a', '', `a${'b'.repeat(63)}`, 7, undefined];
+    it('should refuse integer-like, capitalised, five-segment, empty-segment, too long, empty and non-text names', () => {
+        // Arrange
+        const names: unknown[] = ['42', '2go', 'Halo', 'common.Party', 'common.2party', 'bag_line', '-a', '', 'a..b', 'a.', '.a', 'library.model.common.party.person', `a${'b'.repeat(127)}`, 7, undefined];
 
-        expect(names.filter(isPartName)).toEqual([]);
+        // Act
+        const valid = names.filter(isPartName);
+
+        // Assert
+        expect(valid).toEqual([]);
+    });
+});
+
+describe('isScreenName', () => {
+    it('should accept one lower-case slug and refuse dots and capitals', () => {
+        // Arrange
+        const names: unknown[] = ['home', 'order-list', 'a.b', 'orderList', `a${'b'.repeat(63)}`];
+
+        // Act
+        const valid = names.filter(isScreenName);
+
+        // Assert
+        expect(valid).toEqual(['home', 'order-list']);
     });
 });
 
