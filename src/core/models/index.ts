@@ -1,4 +1,4 @@
-export { SUBTYPE_KEY, applyDefaults, fillModelParams, isModelTarget, isTemplateTarget, modelParams, sensitiveFields, checkDataset, checkRecord, fitsModelType, inferModel, isDate, isDateTime, isQuantity, modelFields, modelTargets, readModel } from './model.js';
+export { SUBTYPE_KEY, applyDefaults, fillModelParams, isModelTarget, isTemplateTarget, modelParams, sensitiveFields, checkDataset, checkRecord, fitsModelType, inferModel, isDate, isDateTime, isQuantity, localFields, modelFields, modelTargets, readModel } from './model.js';
 export { SIGNIFICANT_DIGITS, computedJson, roundNumber } from './computed.js';
 export type { ComputedJson } from './computed.js';
 export type { ReadModelResult, RecordContext } from './model.js';

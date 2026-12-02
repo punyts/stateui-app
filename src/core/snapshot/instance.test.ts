@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AppDocument, JsonObject } from '../types.js';
-import { diffInstance, layInstance } from './instance.js';
+import { diffInstance, layInstance, layValues } from './instance.js';
 import type { AppInstance, InstanceBase } from './instance.js';
 
 function deepFreeze<T>(value: T): T {
@@ -37,6 +37,20 @@ const BASE: InstanceBase = deepFreeze({
 }) as unknown as InstanceBase;
 
 const EMPTY: AppInstance = deepFreeze({ app: {}, screens: {} });
+
+describe('layValues', () => {
+    it('should lay what a sparse overlay sets over a copy of the base and keep the rest', () => {
+        // Arrange
+        const base = deepFreeze({ mode: 'dark', language: 'de', nested: { a: 1, b: 2 } }) as JsonObject;
+        const overlay = deepFreeze({ language: 'en', nested: { b: 3 } }) as JsonObject;
+
+        // Act
+        const laid = layValues(base, overlay);
+
+        // Assert
+        expect(laid).toEqual({ mode: 'dark', language: 'en', nested: { a: 1, b: 3 } });
+    });
+});
 
 describe('layInstance', () => {
     it('should lay typed values, the route and the data over the definition and change neither input', () => {

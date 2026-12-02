@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ModelPart } from '../blueprint/types.js';
 import type { BuildError } from '../errors/index.js';
 import type { JsonValue } from '../types.js';
-import { applyDefaults, checkDataset, checkRecord, inferModel, readModel } from './model.js';
+import { applyDefaults, checkDataset, checkRecord, inferModel, localFields, readModel } from './model.js';
 
 /** A product: a required name, a price in a range, a status from a list, a date as a patterned string and tags */
 const PRODUCT = Object.freeze({
@@ -19,6 +19,20 @@ const PRODUCT = Object.freeze({
 const reasons = (errors: BuildError[]): string[] => errors.map((error) => `${error.code} ${error.message}`);
 
 describe('readModel', () => {
+    it('should read @local as a list of the fields that stay on the device, and refuse one the model does not have', () => {
+        // Arrange
+        const fields = { mode: { type: 'string' }, persona: { type: 'string' } };
+
+        // Act
+        const read = readModel({ fields, '@local': ['persona'] });
+        const refused = readModel({ fields, '@local': ['nothing'] });
+
+        // Assert
+        expect(read.errors).toEqual([]);
+        expect(localFields(read.model as ModelPart)).toEqual(['persona']);
+        expect(refused.errors.map((error) => error.statePath ?? error.message)).toHaveLength(1);
+    });
+
     it('should read fits as codes per form, field and jurisdiction, and refuse another key or an empty list', () => {
         // Arrange
         const fits = { form: ['enterprise', 'government'], jurisdiction: ['any'] };

@@ -246,6 +246,8 @@ export interface ModelPart {
      * each field has `from` or `expression`. Its records are computed on read, never stored (`composeRecords`)
      */
     composes?: Record<string, ComposedSource>;
+    /** Fields whose values stay on the device: a server never stores or syncs them (a person's persona in use) */
+    '@local'?: string[];
     '@version'?: PartVersion;
 }
 

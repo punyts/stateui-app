@@ -89,12 +89,16 @@ function layTree(base: JsonObject, overlay: JsonObject, declared: DeclaredProper
     return result;
 }
 
-/** Lays data over a copy of data: an object recurses, any other value replaces, and new keys (records) are added */
-function layData(base: JsonObject, overlay: JsonObject): JsonObject {
+/**
+ * Lays a sparse overlay over a copy of values: an object recurses, any other value replaces, and new keys are added.
+ * Neither input is changed. An instance's data is laid over the definition's with it, and a person's persona over
+ * their base settings (docs/design/person-settings.md)
+ */
+export function layValues(base: JsonObject, overlay: JsonObject): JsonObject {
     const result = cloneJson(base) as JsonObject;
     for (const [key, value] of Object.entries(overlay)) {
         const own = result[key];
-        result[key] = isObject(own) && isObject(value) ? layData(own, value) : cloneJson(value);
+        result[key] = isObject(own) && isObject(value) ? layValues(own, value) : cloneJson(value);
     }
     return result;
 }
@@ -131,7 +135,7 @@ export function layInstance(
         }
     }
 
-    const data = isObject(instance.data) ? layData(base.data, instance.data) : (cloneJson(base.data) as JsonObject);
+    const data = isObject(instance.data) ? layValues(base.data, instance.data) : (cloneJson(base.data) as JsonObject);
 
     const start = initialRoute(document);
     let route = start;

@@ -738,7 +738,9 @@ the owner's parts. `src/core/blueprint/` holds their types and the blueprint rea
 - **Models** (`src/core/models/`). A model part is `{ fields }`, typed declarations by field name in order (`date` and
   `enum` are not types: a date is a `string` with a `pattern`, an enum a `oneOf`). `readModel(json)` returns
   `{ model, errors }`, each problem a `SUI-MODEL-SHAPE` at its path (`$` is the model): an unknown key, missing
-  `fields`, a field name that is not a key name and every problem `declarationProblems` finds.
+  `fields`, a field name that is not a key name and every problem `declarationProblems` finds. `@local` names fields
+  that stay on the device and are never stored in shared state (a person's persona in use): a non-empty list of distinct
+  fields of the model, read back with `localFields(model)`.
   `queryRecords(records, { filter?, sort?, window? }, scope?)` is the evaluator of the `query` command on its own: it
   returns the window's `[key, record]` rows, the window's `first` and the `total` that matched, and throws a `LogicError`
   for a filter that does not evaluate (the server queries dataset parts with it).
@@ -931,7 +933,8 @@ message.
   never written. In `app` and `screens` a node takes only keys the definition has or its component declares (a list's
   `items` that a `query` filled), and inside a property's value new keys are laid too (an object recurses, any other
   value replaces); content, `<-` links and node structure never are, and values of nodes or screens the app no longer has
-  are dropped silently. `data` is laid the same way but takes new keys (the person's records). A route to a screen the
+  are dropped silently. `data` is laid the same way but takes new keys (the person's records), with `layValues(base,
+  overlay)`, which statenet also uses to lay a persona over a person's base settings. A route to a screen the
   app no longer has, or whose params no longer fit, opens the start screen, and an active overlay name or kind the app
   no longer has keeps the document's; each is a `SUI-INSTANCE-STALE` warning in `MountedApp.errors`. The theme step
   lays the kept names over the document's (`MountContext.instanceActive`).

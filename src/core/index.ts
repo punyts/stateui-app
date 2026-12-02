@@ -139,6 +139,7 @@ export {
     modelParams,
     modelTargets,
     readLens,
+    localFields,
     readModel,
     readReference,
     referenceAncestors,

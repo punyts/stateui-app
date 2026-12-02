@@ -1,6 +1,12 @@
 # Changelog
 
 ## Unreleased
+- **`layValues` and a model's `@local` fields** (docs/design/person-settings.md). `layValues(base, overlay)` is the
+  overlay an instance's data is laid with, exported: what a sparse overlay sets wins over a copy of the base, the rest
+  stays. statenet lays a persona over a person's base settings with it. A model may name `@local`, a non-empty list of
+  distinct fields of its own that stay on the device and are never stored in the shared state; `readModel` refuses
+  any other shape with `SUI-MODEL-SHAPE` at `$.@local`, and `localFields(model)` reads it. Covered by
+  `instance.test.ts` ("should lay what a sparse overlay sets…") and `model.test.ts` ("should read @local…").
 - **Dotted part names.** `isPartName` accepts one to four segments joined by dots, each a lower-case letter followed by
   letters, digits and dashes, at most 127 characters (`order-form`, `common.party.person`), so a library part's name is
   its address without `library.<kind>.` (docs/design/statenet-library.md, "Part names"). A screen name stays one slug:

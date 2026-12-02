@@ -13,7 +13,9 @@ import type { JsonObject, JsonValue } from '../types.js';
 import { localPartName, parsePartReference } from '../versions/address.js';
 import { VERSION_KEY, versionProblems } from '../versions/hash.js';
 
-const MODEL_KEYS = ['summary', 'purposes', 'fits', 'roleOf', 'relates', 'classifies', 'extends', 'composes', 'fields', 'subtypes', VERSION_KEY];
+/** The key of a model's fields that stay on the device: a list of field names (docs/design/person-settings.md) */
+export const MODEL_LOCAL_KEY = '@local';
+const MODEL_KEYS = ['summary', 'purposes', 'fits', 'roleOf', 'relates', 'classifies', 'extends', 'composes', 'fields', 'subtypes', MODEL_LOCAL_KEY, VERSION_KEY];
 /** The keys a model field may have beyond the typed declaration's */
 const MODEL_FIELD_KEYS = ['label', 'description', 'model', 'reference', 'units', 'sensitive', 'from', 'expression'];
 /** Which of the extra keys each model type needs: the one it must have */
@@ -215,6 +217,21 @@ export function describedProblems(json: JsonObject, shape: (path: string, reason
     return errors;
 }
 
+/** `@local`: a non-empty list of distinct fields of the model, which stay on the device and never reach a server */
+function readLocal(json: JsonObject, errors: BuildError[]): void {
+    const local = json[MODEL_LOCAL_KEY];
+    if (local === undefined) return;
+    const fields = isObject(json['fields']) ? json['fields'] : {};
+    if (!Array.isArray(local) || local.length === 0 || new Set(local).size !== local.length || !local.every((name) => typeof name === 'string' && Object.hasOwn(fields, name))) {
+        errors.push(shapeError(`$.${MODEL_LOCAL_KEY}`, 'must be a non-empty list of distinct fields of the model'));
+    }
+}
+
+/** The fields of a model that stay on the device (`@local`); empty when it marks none */
+export function localFields(model: ModelPart): string[] {
+    return [...(model[MODEL_LOCAL_KEY] ?? [])];
+}
+
 /** The dimensions of a model's `fits`, each a list of codes */
 export const FIT_DIMENSIONS = ['form', 'field', 'jurisdiction'] as const;
 
@@ -362,6 +379,7 @@ export function readModel(json: JsonValue): ReadModelResult {
             }
         }
     }
+    readLocal(json, errors);
     readFits(json, errors);
     readExtends(json, errors);
     readComposes(json, errors);
