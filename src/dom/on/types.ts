@@ -176,11 +176,27 @@ export interface DispatcherOptions {
      * needs (`usesRaisedHover`); false when absent. Every other event is always written (`raised.ts`)
      */
     recordHover?: boolean;
+    /**
+     * Listens for key bindings (`key.<chord>` entries) on the document too, for presses made with nothing focused; only
+     * an app that is the page's own, not one embedded in another's component, does. False when absent
+     */
+    pageKeys?: boolean;
+    /**
+     * The key events logic listens for at `$.raised.app.key.<chord>` (`raisedKeyEvents`): a press of one that no `on`
+     * entry takes is written there, so logic hears it
+     */
+    keyEvents?: readonly string[];
 }
 
 export interface Dispatcher {
     /** Runs the root node's `on` entry for an app event (`sync.rejected`, `sync.requested`) with the payload; without one, a sync event shows its notice */
     raise(name: string, payload?: unknown): void;
+    /**
+     * Runs a component command of the node `target` names (`#name`, or a `$.app` or `$.screens` node path) with the
+     * value, through the same dispatch as an `on` entry of the app node; a failure is reported as `SUI-RUN` and its
+     * reason returned
+     */
+    command(target: string, name: string, value?: JsonValue): string | undefined;
     /** Removes every listener; later events do nothing. Safe to call more than once */
     dispose(): void;
 }

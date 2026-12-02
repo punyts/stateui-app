@@ -234,6 +234,15 @@ const RUNNERS: Record<LogicCommand['command'], Runner> = {
         const route = routeTo(context.host.screens?.(), screen, params, isObject(current) ? (current as unknown as RouteState) : undefined);
         if (isRouteRefusal(route)) throw new LogicError(route.reason);
         context.copy.set(ROUTE_PATH, route as unknown as JsonValue);
+    },
+    'node-command': (command, context) => {
+        const target = path(command, 'target', context);
+        const name = command.name;
+        if (typeof name !== 'string' || name === '') throw new LogicError('"node-command" needs "name"');
+        const argument = command.value === undefined ? undefined : value(command, context);
+        const run = context.host.command;
+        // A node command acts on what a browser shows; a host without nodes has nothing to act on
+        if (run !== undefined) context.after.push(() => run(target, name, argument));
     }
 };
 

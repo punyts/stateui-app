@@ -1,6 +1,25 @@
 # Changelog
 
 ## Unreleased
+- **Key bindings: `on` entries named `key.<chord>`.** A node, a screen root or the app node binds a chord of
+  modifiers (`mod`, `ctrl`, `meta`, `alt`, `shift`, in that order; `mod` is Ctrl or Cmd) and one key from a closed
+  list (`src/core/keys`). A press runs the binding of the focused node, then its ancestors, the screen root and the
+  app node; while the person types only escape, the f-keys and held-modifier chords that are not field chords fire.
+  A chord no node binds reaches logic at `$.raised.app.key.<chord>` when a trigger names it. `$.runtime.keys` lists
+  the bindings with labels, and nodes that hold them carry `aria-keyshortcuts`. A bad chord is `SUI-ON-KEY`.
+  Tests: `src/core/keys/keys.test.ts`, `src/core/on/on.test.ts` ("should accept a key chord on any node..."),
+  `src/dom/on/raised.test.ts` (raisedKeyEvents); the dispatch is not covered in a browser yet.
+- **Logic runs component commands: `node-command`.** `{ command: 'node-command', target, name, value? }` runs a
+  command the target node's component declares, through the dispatcher's new `command()`, after the transition
+  commits; it may be an `onLoad` command. It is checked against the declared commands (`SUI-LOGIC-NODE-COMMAND`), and
+  its unit must say `runs: 'browser'` (`SUI-LOGIC-RUNS`). Tests: `src/core/logic/nodeCommand.test.ts`.
+- **Templated texts: `fillText` and the logic function `fill`.** A content text holds `{name}` or `{name:format}`
+  placeholders (formats: text, number, integer, percent, date, dateTime, time, language) filled from values with
+  `Intl` in a language; nothing is evaluated and values are text. A translation must keep the base text's
+  placeholder names (`SUI-LOCALE-FIELDS`). Tests: `src/core/text/fill.test.ts`, `src/core/locale/placeholders.test.ts`,
+  `src/core/logic/nodeCommand.test.ts` ("should offer fill...").
+- **`CORE_GZIP_LIMIT` is 291,000.** The key bindings, node commands and templated texts brought frame `core` to
+  288,500 bytes gzipped. Tests: none (the build's checks).
 - **A `standard` runtime package, and `core` holds what the sign-in and link pages use.** Breaking.
   `RUNTIME_PACKAGES` is `core`, `standard`, `extended`, `graphics`. A module belongs to `core` when `core`'s entries
   reach it, else to the first package in load order that reaches it; each package publishes the modules a later one

@@ -448,6 +448,23 @@ controller: ({ element }) => {
 A command aimed at `$row` from a row template is also given the store path of the record as a third argument. The function
 throws to fail. The dispatcher does not search closed shadow roots.
 
+`dispatcher.command(target, name, value?)` runs a component command of the node `target` names (`#name` or a `$.app` or
+`$.screens` node path), as an `on` entry of the app node would; logic's `node-command` uses it.
+
+### Key bindings
+
+An `on` entry named `key.<chord>` binds a key: `"on": { "key.mod+plus": { "command": "zoomIn", "target": "#board" } }`
+(docs/design/stateui-page-gaps.md). A chord is modifiers in the order `mod`, `ctrl`, `meta`, `alt`, `shift` (`mod`
+is Ctrl, or Cmd on Apple systems) and one key of `KEY_NAMES`; `chordProblem` says why a text is no chord, and
+`validateOn` reports it as `SUI-ON-KEY`. A character key or a digit names no `shift`, and Tab and Shift+Tab cannot
+be bound. The dispatcher listens for key presses on the host (and, unless the app is embedded, on the page body): a
+press runs the binding of the focused node, then its ancestors up to its root, then the app node; with nothing
+focused it starts at the current screen's root. While the person types in a field only the chords `firesWhileTyping`
+allows fire, never one of `FIELD_CHORDS`. A binding that ran prevents the browser's default. A chord no node binds is
+written to `$.raised.app.key.<chord>` when the document names that path (`raisedKeyEvents`). `mountApp` writes
+`$.runtime.keys` (`{ key, label, aria, path }` per binding) and sets `aria-keyshortcuts` on the nodes that hold
+bindings (`markKeyShortcuts`).
+
 ## Logic
 
 The `logic` root of a document holds **machines** and **rules** that act on state changes with built-in commands, lookup
@@ -566,7 +583,9 @@ see Functions below) for the rest. A cell sets a value in state; listeners (rule
   event `notify.<name>`), `call` (a server procedure `target` with `value`, from a machine or a rule;
   Full mode only, `SUI-DOC-SERVER` elsewhere; the answer comes back as the result `as`, with `$result.value` or
   `$result.reason`; a rule's answer reaches the rules whose `when.result` names it), `navigate` (moves `$.route` to the screen `target`, with `value` as the params; see the route
-  below) and `reject`. A rule whose only command is `reject` is a **guard**:
+  below), `node-command` (runs the command `name` that the component of the node `target` declares, with `value`, through
+  the dispatcher after the transition commits; its unit says `runs: 'browser'`, and `SUI-LOGIC-NODE-COMMAND` names a
+  command the component lacks) and `reject`. A rule whose only command is `reject` is a **guard**:
   it refuses the change. Trigger and command paths may be under `$.app`, `$.data`, `$.server`, `$.screens` and `$.route`.
   `LOGIC_COMMAND_SHAPES` says what each command needs and every key it takes; `readLogic` refuses a command that lacks
   one it needs or carries one it does not take (`"set" does not take "sort"`), and an editor reads the same table.
@@ -847,6 +866,13 @@ Code is in `src/core/locale/` (exported from `./core`) and `src/dom/locale/`. `m
 **Screens.** Each screen's text has its own overlays: a screen's `locales.<code>` (`screens.home.locales.de`) is relative to its root `$.screens.{name}`, as the document's `locales.<code>` is relative to `$.app`. `app.screenBaseOverlays` holds the base content of each screen by name. `switchLocale(store, code, overlays, screens)` takes the screens' overlays by screen name, then by language, as a fourth argument and applies each to its root, whether the screen is shown, hidden or not mounted yet, so a screen shown after a switch already has the language. A code that neither the app node nor any screen has is `SUI-LOCALE-UNKNOWN`. The `locale` validator checks every screen's `locales` against that screen at its own path, and `readBlueprint` accepts `locales` on a blueprint screen.
 
 `extractBaseOverlay(tree, linkedPaths)` builds that overlay from a resolved tree (arrays are not searched; an overlay cannot address an array item). `validateLocaleOverlay(code, overlay, app, { linkedPaths, library })` rejects a leaf that is not a `_` text property or inside a `_` content map (`SUI-LOCALE-CONTENT`), a linked property (`SUI-LOCALE-LINKED`) and a path the application does not have (`SUI-LOCALE-PATH`); with `library`, each `_` leaf must be a `kind: content` property of its component.
+
+**Templated texts.** A content text may hold placeholders, `{name}` or `{name:format}` with a format of
+`TEXT_FORMATS` (text, number, integer, percent, date, dateTime, time, language). `fillText(text, values, locale)`
+fills them with `Intl`, writing each value as text; a missing value is empty and other braces are kept. The `text`
+component fills its `_text` from `values`, and logic calls `fill(text, values, locale)`. `validateLocaleOverlay`
+reports a translation whose placeholder names differ from the base text's, or that names another format, as
+`SUI-LOCALE-FIELDS`.
 
 **Component overlays and the application overlay.** A component ships one overlay per language as `<name>.locale.<code>.json`, next to its other files. A root component's overlay holds `_` content properties of its shape, including map items (`options.<key>._label`, `columns.<key>._title`). A composed component's overlay is relative to its default tree and may reach any content path in it (`children.status.options.open._label`, `children.tabs.children.one.placement._tab`). `buildAppOverlay(code, resolvedApp, componentOverlays, appOverrides, { library, composed, instances, linkedPaths })` assembles the overlay for the whole application: each node gets its root component's overlay and the overlay of every composed component it was expanded from, so a composed component used three times is translated once. The document's `locales[code]` wins. With `library`, a component overlay replaces only content that still holds the component's default, so text the author wrote is never overwritten. Inside a content map such as `_errors` every text entry is content whatever its key is called, so `_errors.required` is translated while an entry the author changed is kept. Without `instances`, composed overlays are not applied.
 

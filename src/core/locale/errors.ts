@@ -37,3 +37,8 @@ export function untranslated(locale: string, path: string): BuildError {
 export function moreUntranslated(locale: string, count: number, limit: number): BuildError {
     return buildError('SUI-LOCALE-MORE', { locale, actual: count, limit, statePath: '$.app' });
 }
+
+/** A translated text whose placeholders differ from the base text's, or that names a format there is none of */
+export function placeholderMismatch(locale: string, path: string, reason: string): BuildError {
+    return buildError('SUI-LOCALE-FIELDS', { locale, path, reason, statePath: path });
+}

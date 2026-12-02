@@ -1,6 +1,6 @@
 import { createStore } from '@punyts/state';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createRaisedRecorder, HOVER_THROTTLE_MS, raisedPath, raisedValue, usesRaisedHover } from './raised.js';
+import { createRaisedRecorder, HOVER_THROTTLE_MS, raisedKeyEvents, raisedPath, raisedValue, usesRaisedHover } from './raised.js';
 
 const NODE = '$.app.children.save';
 const RAISED_SAVE = '$.raised.app.children.save';
@@ -129,5 +129,27 @@ describe('createRaisedRecorder', () => {
         vi.advanceTimersByTime(HOVER_THROTTLE_MS);
 
         expect(store.get(RAISED_SAVE_HOVER)).toEqual({ key: 'a' });
+    });
+});
+
+describe('raisedKeyEvents', () => {
+    it('should list the key events logic reads at the app node, each once', () => {
+        // Arrange
+        const document = {
+            logic: {
+                rules: {
+                    fit: { when: { path: '$.raised.app.key.mod+0' }, do: [] },
+                    again: { when: { path: '$.raised.app.key.mod+0' }, do: [] },
+                    close: { when: { path: '$.raised.app.key.escape' }, do: [] },
+                    other: { when: { path: '$.raised.screens.home.key.f' }, do: [] }
+                }
+            }
+        };
+
+        // Act
+        const events = raisedKeyEvents(document);
+
+        // Assert
+        expect(events).toEqual(['key.mod+0', 'key.escape']);
     });
 });

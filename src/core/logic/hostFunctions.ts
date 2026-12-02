@@ -1,6 +1,7 @@
 import { isObject } from '../resolve/merge.js';
 import { compileSafePattern } from '../shape/safePattern.js';
 import { MAX_PATTERN_LENGTH } from '../shape/types.js';
+import { fillText } from '../text/fill.js';
 import type { JsonObject, JsonValue } from '../types.js';
 
 /** The most steps `ancestors` walks up a tree */
@@ -199,6 +200,14 @@ export function checkDigits(code: unknown, scheme: unknown): boolean {
 }
 
 /** The host functions of logic expressions beyond the basic ones of `LOGIC_FUNCTIONS`, all pure */
+/**
+ * A templated text filled from an object of values in a language (`fillText`): `fill('{used} of {limit:number}', { used: 3, limit: 10 }, $.locale)`.
+ * A text that is not a string gives an empty text
+ */
+export function fill(text: unknown, values: unknown, locale?: unknown): string {
+    return typeof text === 'string' ? fillText(text, values, typeof locale === 'string' ? locale : undefined) : '';
+}
+
 export const HOST_FUNCTIONS: Readonly<Record<string, (...args: unknown[]) => unknown>> = {
     matches,
     countWhere,
@@ -208,5 +217,6 @@ export const HOST_FUNCTIONS: Readonly<Record<string, (...args: unknown[]) => unk
     daysBetween,
     at,
     ancestors,
-    checkDigits
+    checkDigits,
+    fill
 };

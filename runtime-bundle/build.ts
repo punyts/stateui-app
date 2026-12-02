@@ -53,10 +53,11 @@ const HASH_LENGTH = 16;
 
 /**
  * The gzip size gate of the frame's `core` script, a little above what it measured once `core` held only what the
- * sign-in and link pages use (2026-12-01: 283,608 bytes). Those pages load `core` alone, so `core` stays small: a
- * component that pushes it past the gate belongs in another package
+ * sign-in and link pages use (2026-12-01: 283,608 bytes), raised by the key bindings, logic node commands and templated
+ * texts every app runs (docs/design/stateui-page-gaps.md; 288,500 bytes). Those pages load `core` alone, so `core` stays
+ * small: a component that pushes it past the gate belongs in another package
  */
-export const CORE_GZIP_LIMIT = 286_000;
+export const CORE_GZIP_LIMIT = 291_000;
 
 const PACKAGES_GLOBAL = '__stateuiPackages';
 const MODULES_GLOBAL = '__stateuiModules';

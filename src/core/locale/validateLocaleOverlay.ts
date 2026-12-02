@@ -5,7 +5,8 @@ import { isNodeValue, isObject } from '../resolve/merge.js';
 import type { PropertyShape } from '../shape/index.js';
 import type { JsonObject, JsonValue } from '../types.js';
 import { isContentKey } from './extractBaseOverlay.js';
-import { linkedProperty, missingPath, notContent } from './errors.js';
+import { linkedProperty, missingPath, notContent, placeholderMismatch } from './errors.js';
+import { placeholderProblem, textPlaceholders } from '../text/fill.js';
 import type { LocaleOverlayOptions } from './types.js';
 
 const ROOT_PATH = '$.app';
@@ -68,7 +69,7 @@ class Checker {
         if (properties !== undefined && property?.kind !== 'content') {
             this.errors.push(notContent(this.locale, key, path));
         } else if (typeof value === 'string') {
-            return;
+            this.placeholders(value, app, path);
         } else if (isObject(value) && isObject(app)) {
             this.entries(value, app, path);
         } else if (isObject(value)) {
@@ -76,6 +77,20 @@ class Checker {
         } else {
             this.errors.push(notContent(this.locale, key, path));
         }
+    }
+
+    /** A translated text must hold the same placeholders as the base text, by name (templated texts, `fillText`) */
+    private placeholders(text: string, base: JsonValue | undefined, path: string): void {
+        const problem = placeholderProblem(text);
+        if (problem !== undefined) {
+            this.errors.push(placeholderMismatch(this.locale, path, problem));
+            return;
+        }
+        if (typeof base !== 'string') return;
+        const names = (value: string): string => textPlaceholders(value).map((placeholder) => placeholder.name).sort().join(', ');
+        const mine = names(text);
+        const theirs = names(base);
+        if (mine !== theirs) this.errors.push(placeholderMismatch(this.locale, path, `holds the placeholders [${mine}], the base text [${theirs}]`));
     }
 
     /** The entries of a content map: each must exist, not be linked, and be text or a map of text */
@@ -88,7 +103,7 @@ class Checker {
             } else if (inner === undefined) {
                 this.errors.push(missingPath(this.locale, itemPath));
             } else if (typeof item === 'string') {
-                continue;
+                this.placeholders(item, inner, itemPath);
             } else if (isObject(item) && isObject(inner)) {
                 this.entries(item, inner, itemPath);
             } else {

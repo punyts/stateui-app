@@ -3,7 +3,7 @@ import { REPORT } from '../../core/report.js';
 import type { Store } from '@punyts/state';
 import { buildError } from '../../core/errors/index.js';
 import type { BuildError } from '../../core/errors/index.js';
-import { readEntry, recordKeys } from '../../core/on/index.js';
+import { isSystemCommand, readEntry, recordKeys } from '../../core/on/index.js';
 import type { Frame, OnCommand, TreeNode } from '../../core/on/index.js';
 import type { ComponentLibrary } from '../../core/resolve/index.js';
 import { isNodeValue } from '../../core/resolve/merge.js';
@@ -11,6 +11,9 @@ import { runtimePath } from '../../core/links/index.js';
 import { META_KEYS, RESERVED_KEYS, SYNC_NOTICES } from '../../core/types.js';
 import type { JsonValue } from '../../core/types.js';
 import { CommandFailure, runCommand } from './commands.js';
+import { listenForKeys } from './keys.js';
+import { KEY_EVENT_PREFIX } from '../../core/keys/index.js';
+import { ROUTE_PATH, screenPath } from '../../core/route/index.js';
 import { createRaisedRecorder } from './raised.js';
 import type { CommandContext } from './commands.js';
 import { FILE_EXPORT_EVENT, LOAD_3D_EVENT, STREAM_READ_EVENT, STREAM_UPLOAD_EVENT, STREAM_URL_EVENT } from './types.js';
@@ -129,6 +132,7 @@ export function createDispatcher(options: DispatcherOptions): Dispatcher {
     const names = eventNames(library);
     // Every event is also written into its node's state (`raised.ts`), so logic that sees only state hears it
     const recorder = createRaisedRecorder(store as never, { hover: options.recordHover === true });
+    const keyEvents = new Set(options.keyEvents ?? []);
 
     /** The root (`rootPath` or one of `roots`) that `path` is at or below */
     function rootOf(path: string): string | undefined {
@@ -361,8 +365,8 @@ function jsonOf(value: unknown): JsonValue | undefined {
         runCommands(name, payload, chain, [{ command: 'show', target: `${self.path}.toasts`, value }]);
     }
 
-    /** Runs the commands of an `on` entry of the last node of `chain`, stopping at the first that fails */
-    function runCommands(type: string, payload: unknown, chain: Frame[], commands: readonly OnCommand[], found?: { owner?: Frame[]; rowPath?: string }): void {
+    /** Runs the commands of an `on` entry of the last node of `chain`, stopping at the first that fails, whose reason it returns */
+    function runCommands(type: string, payload: unknown, chain: Frame[], commands: readonly OnCommand[], found?: { owner?: Frame[]; rowPath?: string }): string | undefined {
         const self = chain[chain.length - 1] as Frame;
         const context: CommandContext = {
             chain,
@@ -387,11 +391,60 @@ function jsonOf(value: unknown): JsonValue | undefined {
                     failure?.target !== undefined
                         ? buildError('SUI-RUN-ON-TARGET', { ...details, target: failure.target })
                         : buildError('SUI-RUN-ON-COMMAND', { ...details, command: command.command, reason: failure ? failure.message : String(error) });
-                fail(self.path, built, failure ? failure.message : String(error));
-                return;
+                const reason = failure ? failure.message : String(error);
+                fail(self.path, built, reason);
+                return reason;
             }
         }
         if (isReported(REPORT.command)) report(REPORT.command, 'Commands ran', { event: type, path: self.path, commands: commands.map((command) => command.command) });
+        return undefined;
+    }
+
+    /** The `on` entry of a frame's node for the first of `events` it has */
+    function keyEntry(frame: Frame, events: readonly string[]): string | undefined {
+        const on: unknown = frame.node[RESERVED_KEYS.on];
+        if (on === null || typeof on !== 'object' || Array.isArray(on)) return undefined;
+        return events.find((event) => Object.hasOwn(on, event));
+    }
+
+    /**
+     * Runs the binding of a key press: from the node the press was made in up through its root, then the app node; with
+     * nothing of the app focused, the current screen's root, then the app node. A press no entry takes and that logic
+     * listens for is written at the app node's raised path. True when either happened
+     */
+    function runKey(events: readonly string[], event: KeyboardEvent): boolean {
+        const raised = raisedBy(event, tags, store);
+        const start = raised === undefined ? undefined : raised.path.startsWith(RUNTIME_NODES) ? raised.path : (runtimeTwin(raised.path) ?? raised.path);
+        const found = start === undefined ? undefined : locate(start);
+        const tries: { chain: Frame[]; found?: { owner?: Frame[]; rowPath?: string } }[] = [];
+        if (found) {
+            const ownerLength = found.owner?.length ?? found.chain.length;
+            for (let index = found.chain.length; index > 0; index -= 1) {
+                tries.push({ chain: found.chain.slice(0, index), ...(index > ownerLength ? { found } : {}) });
+            }
+        } else {
+            const screen: unknown = store.get(`${ROUTE_PATH}.screen`);
+            const screenChain = typeof screen === 'string' ? chainTo(screenPath(screen)) : undefined;
+            if (screenChain) tries.push({ chain: screenChain });
+        }
+        if (tries[tries.length - 1]?.chain[0]?.path !== rootPath) {
+            const appChain = chainTo(rootPath);
+            if (appChain) tries.push({ chain: appChain });
+        }
+        for (const one of tries) {
+            const self = one.chain[one.chain.length - 1] as Frame;
+            const type = keyEntry(self, events);
+            if (type === undefined) continue;
+            const payload = { key: type.slice(KEY_EVENT_PREFIX.length) };
+            recorder.record(type, payload, self.path);
+            tell(type, payload, one.chain, one.found?.rowPath);
+            run(type, payload, one.chain, one.found);
+            return true;
+        }
+        const heard = events.find((type) => keyEvents.has(type));
+        if (heard === undefined) return false;
+        recorder.record(heard, { key: heard.slice(KEY_EVENT_PREFIX.length) }, rootPath);
+        return true;
     }
 
     /** Answers `ui-stream-upload` with the host's `upload` hook; without one the event goes on. Only a request raised in this app is answered: an app inside a component never gets the hooks of the app around it */
@@ -446,6 +499,7 @@ function jsonOf(value: unknown): JsonValue | undefined {
     host.addEventListener(STREAM_URL_EVENT, streamUrl);
     host.addEventListener(FILE_EXPORT_EVENT, exportFile);
     host.addEventListener(LOAD_3D_EVENT, load3d);
+    const stopKeys = listenForKeys(host, { run: runKey, mine: (event) => !raisedElsewhere(event, tags, store) }, options.pageKeys === true);
 
     return {
         raise(name, payload): void {
@@ -456,7 +510,16 @@ function jsonOf(value: unknown): JsonValue | undefined {
             if ((name === SYNC_REJECTED || name === SYNC_REQUESTED) && !handled) notice(name, payload, chain);
             else run(name, payload, chain);
         },
+        command(target, name, value): string | undefined {
+            // A screen's node is found from that screen's root, as an entry of the screen would name it
+            const screen = /^\$\.screens\.([^.]+)/.exec(target)?.[1];
+            const chain = chainTo(screen === undefined ? rootPath : screenPath(screen));
+            if (!chain) return `${target} is not in a root of the app`;
+            if (isSystemCommand(name)) return `${name} is a command of the runtime, not of a component; logic has its own`;
+            return runCommands('logic', undefined, chain, [{ command: name, target, ...(value === undefined ? {} : { value }) }]);
+        },
         dispose(): void {
+            stopKeys();
             recorder.dispose();
             for (const name of names) host.removeEventListener(name, handle, true);
             host.removeEventListener(STREAM_UPLOAD_EVENT, upload);

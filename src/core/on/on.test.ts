@@ -354,3 +354,21 @@ describe('parseTarget and readEntry', () => {
         expect(readEntry(null)).toBeUndefined();
     });
 });
+
+describe('validateOn: key bindings', () => {
+    it('should accept a key chord on any node and refuse one that is no chord', () => {
+        // Arrange
+        const app: Node = {
+            component: 'toolbar',
+            on: { 'key.mod+plus': { command: 'set', target: '$.data.zoom', value: 2 }, 'key.escape': { command: 'set', target: '$.data.open', value: false } },
+            children: { b: { component: 'button', on: { 'key.shift+plus': { command: 'set', target: '$.data.zoom', value: 1 } } } }
+        };
+
+        // Act
+        const errors = check(app);
+
+        // Assert
+        expect(errors.map((error) => [error.code, error.statePath])).toEqual([['SUI-ON-KEY', '$.app.children.b.on.key.shift+plus']]);
+        expect(errors[0]?.message).toContain('key.shift+plus');
+    });
+});

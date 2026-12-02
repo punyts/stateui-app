@@ -118,6 +118,7 @@ export const ERROR_CATALOG = {
     'SUI-LINK-CYCLE': { template: 'Link at {path} loops back through {target}' },
     'SUI-ON-EVENT': { template: 'Component "{component}" at {path} has no event "{event}"' },
     'SUI-ON-COMMAND': { template: 'Component "{component}" at {path} has no command "{command}"' },
+    'SUI-ON-KEY': { template: 'Key binding "{event}" at {path} is not a key chord: {reason}' },
     'SUI-ON-VALUE': { template: 'The value of command "{command}" at {path} is not a key of "{name}"' },
     'SUI-ON-NEED': { template: 'Command "{command}" at {path} needs {name}' },
     'SUI-ON-SHAPE':{ template: '"on" entry at {path} must be one command object or a list of them' },
@@ -160,6 +161,7 @@ export const ERROR_CATALOG = {
     'SUI-LOCALE-UNKNOWN': { template: 'No overlay for language "{locale}"' },
     'SUI-LOCALE-LINKED': { template: 'Overlay "{locale}" sets linked property "{name}" at {path}' },
     'SUI-LOCALE-MISSING': { template: 'Language "{locale}" does not translate {path}', severity: 'warning' },
+    'SUI-LOCALE-FIELDS': { template: 'Overlay "{locale}" at {path} {reason}' },
     'SUI-LOCALE-BASE': { template: 'Overlay "{locale}" is in the app\'s default language at {path}' },
     'SUI-BUILD-SHAPE': { template: 'Invalid shape file {file}: {name}' },
     'SUI-BUILD-EXPOSES': { template: 'Exposed path "{key}" in {file} {name}' },
@@ -263,6 +265,7 @@ export const ERROR_CATALOG = {
     'SUI-LOGIC-FUNCTION': { template: 'The value at {path} names the function {name}, which this server does not run, so it fails when it runs', severity: 'warning' },
     'SUI-LOGIC-FUNCTION-FIT': { template: 'Logic at {path} does not fit the function {name}: {reason}' },
     'SUI-LOGIC-CYCLE': { template: 'Logic at {path} feeds itself ({name}), so it would never settle' },
+    'SUI-LOGIC-NODE-COMMAND': { template: 'Logic at {path} runs "{command}" on {target}, which {reason}' },
     'SUI-LOGIC-RUNS': { template: 'Logic at {path} must run on the server, not in the browser: {reason}' },
     'SUI-LOGIC-TEXT-PATH': {
         template: 'Value {target} at {path} is a text template, so it gives the path as text; use a record source (the key record with the path) to read the value there',

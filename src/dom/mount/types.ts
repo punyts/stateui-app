@@ -48,6 +48,12 @@ export interface AppState {
         requests: JsonObject;
         /** True for an app mounted inside another's component (`MountOptions.embedded`): it leaves the document title alone */
         embedded?: boolean;
+        /**
+         * The key bindings of the app and its screens, in tree order (`key.<chord>` entries, docs/design/stateui-page-gaps.md):
+         * the chord, how a person reads it and how `aria-keyshortcuts` writes it on this platform, and the node's path. A
+         * help screen or palette shows them
+         */
+        keys: JsonValue[];
     };
 }
 

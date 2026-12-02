@@ -24,7 +24,11 @@ const READ_ONLY_ROOT = '$.external';
 const MACHINE_KEYS = ['state', 'initial', 'transitions', 'runs'];
 const TRANSITION_KEYS = ['from', 'when', 'do', 'to'];
 /** The commands of a rule that may run on load (`onLoad`): they only derive values */
-const ON_LOAD_COMMANDS: ReadonlySet<string> = new Set(['set', 'merge', 'copy', 'query']);
+const ON_LOAD_COMMANDS: ReadonlySet<string> = new Set(['set', 'merge', 'copy', 'query', 'node-command']);
+/** A component command's name, as a component's `commands` lists it */
+const COMMAND_NAME = /^[A-Za-z][A-Za-z0-9]{0,63}$/;
+/** What `node-command` may name: a node reference without steps, or a node path of the app or a screen */
+const NODE_TARGET = /^(#[^\s.{}*#$]+|\$\.(app|screens\.[^\s.{}*]+)(\.[^\s.{}*]+)*)$/;
 const RULE_KEYS = ['when', 'do', 'runs', 'onLoad'];
 const TABLE_KEYS = ['inputs', 'outputs', 'rows', 'runs'];
 const INPUT_KEYS = ['path', 'value', 'values', 'breaks'];
@@ -74,6 +78,8 @@ export interface ReadLogicOptions {
     root?: string;
     /** The functions this side runs; with it a unit that runs another path is `SUI-LOGIC-FUNCTION` (a warning) */
     functions?: FunctionLookup;
+    /** The commands the component of the node at a state path declares; undefined when no node is there. Without it `node-command` targets are not checked */
+    commands?(path: string): readonly string[] | undefined;
 }
 
 export interface ReadLogicResult {
@@ -209,7 +215,7 @@ class Reader {
      * The unit's `runs`: absent, `server` or `browser`. A browser unit may not be a guard, an effect other than a request effect, use `call` or name a
      * `$.server` path (`SUI-LOGIC-RUNS`, with the reason), and a request effect may not run on the server. A request
      * effect always runs in the browser, so its paths are checked for `$.server` with or without `runs`. Returns the
-     * side when it is given and valid
+     * side when it is given and valid. A unit with a `node-command` must run in the browser and say so
      */
     runs(value: JsonValue, path: string, group: (typeof UNIT_KEYS)[number]): LogicSide | undefined {
         if (!isObject(value)) return undefined;
@@ -220,6 +226,11 @@ class Reader {
                     const reason = 'a request effect runs in the browser, and $.server never reaches a browser';
                     this.errors.push(buildError('SUI-LOGIC-RUNS', { path: server, reason, statePath: server }));
                 }
+            }
+            // Absent is the server in a Full-mode app, where no node is shown: a node command says where it runs
+            if (/"command":"node-command"/.test(JSON.stringify(value))) {
+                const reason = 'a node command acts on the nodes a browser shows, so its unit says runs: "browser"';
+                this.errors.push(buildError('SUI-LOGIC-RUNS', { path, reason, statePath: path }));
             }
             return undefined;
         }
@@ -234,6 +245,8 @@ class Reader {
         const edge = group === 'effects' && Object.hasOwn(value, 'route');
         if (side === 'server') {
             if (edge) refuse(path, 'a request effect calls the browser edge as the person, so it runs in the browser');
+            const nodeCommand = /"command":"node-command"/.test(JSON.stringify(value));
+            if (nodeCommand) refuse(path, 'a node command acts on the nodes a browser shows, so it runs in the browser');
             return edge ? undefined : 'server';
         }
         if (group === 'effects' && !edge) refuse(path, "an effect's connection secrets are on the server");
@@ -383,7 +396,8 @@ class Reader {
                 if (key !== 'from' && (text === READ_ONLY_ROOT || text.startsWith(`${READ_ONLY_ROOT}.`))) this.shape(`${path}.${key}`, `${READ_ONLY_ROOT} is read only: it shows what the app reads of other apps`);
             }
         }
-        for (const key of ['as', 'reason', 'key', 'filter'] as const) {
+        if (command === 'node-command') this.nodeCommand(value, path);
+        for (const key of ['as', 'reason', 'key', 'filter', 'name'] as const) {
             if (Object.hasOwn(value, key) && (typeof value[key] !== 'string' || value[key] === '')) this.shape(`${path}.${key}`, `"${key}" must be a non-empty string`);
         }
         if (typeof value['filter'] === 'string') this.expression(value['filter'], `${path}.filter`);
@@ -392,6 +406,25 @@ class Reader {
         }
         if (Object.hasOwn(value, 'value')) this.textPath(value['value'], `${path}.value`);
         return this.errors.length === before ? (value as unknown as LogicCommand) : undefined;
+    }
+
+    /** A `node-command`: its target names one node, and with `commands` the node's component declares the command */
+    nodeCommand(value: JsonObject, path: string): void {
+        const target = value['target'];
+        const name = value['name'];
+        if (typeof target !== 'string' || typeof name !== 'string') return;
+        const refuse = (reason: string): void => {
+            this.errors.push(buildError('SUI-LOGIC-NODE-COMMAND', { path, command: name, target, reason, statePath: path }));
+        };
+        if (!COMMAND_NAME.test(name)) refuse('is not a command name');
+        else if (!NODE_TARGET.test(target)) refuse('is not a node: name one by #name or by its $.app or $.screens path');
+        else if (this.options.commands !== undefined) {
+            const at = target.startsWith('#') ? this.options.resolve?.(target) : target;
+            if (at === undefined) return;
+            const declared = this.options.commands(at);
+            if (declared === undefined) refuse('is not a node');
+            else if (!declared.includes(name)) refuse(`does not declare; its commands are ${declared.length === 0 ? 'none' : declared.join(', ')}`);
+        }
     }
 
     commands(value: JsonValue | undefined, path: string, captures: readonly string[], options: { required: boolean; guard: boolean; machine?: boolean }): LogicCommand[] | undefined {
@@ -470,7 +503,7 @@ class Reader {
             const derives = !guard && trigger?.path !== undefined && trigger.was === undefined && trigger.after === undefined && Array.isArray(list)
                 && list.every((command) => isObject(command) && ON_LOAD_COMMANDS.has(String(command['command'])));
             if (typeof value['onLoad'] !== 'boolean') this.shape(`${path}.onLoad`, '"onLoad" must be true or false');
-            else if (value['onLoad'] && !derives) this.shape(`${path}.onLoad`, 'only a rule that derives values (a path trigger without was or after; only set, merge, copy and query) runs on load');
+            else if (value['onLoad'] && !derives) this.shape(`${path}.onLoad`, 'only a rule that derives values (a path trigger without was or after; only set, merge, copy, query and node-command) runs on load');
         }
         return this.errors.length === before && trigger && commands ? { when: trigger, do: commands, ...(value['onLoad'] === true && { onLoad: true }) } : undefined;
     }

@@ -20,7 +20,8 @@ import { REPORT, elapsed, reportClock } from '../../core/report.js';
 import type { AppDocument, AppEventName, JsonObject, JsonValue, Node } from '../../core/types.js';
 import { refusedChildren, validateDocument } from '../../core/validate/index.js';
 import type { AppMode } from '../../core/validate/index.js';
-import { createDispatcher, usesRaisedHover } from '../on/index.js';
+import { applePlatform, createDispatcher, markKeyShortcuts, raisedKeyEvents, usesRaisedHover } from '../on/index.js';
+import { ariaShortcut, chordLabel, keyBindings } from '../../core/keys/index.js';
 import type { DispatchHooks } from '../on/index.js';
 import type { SystemHooks } from '../theme/system.js';
 import { ensureAppRoot } from '../app/index.js';
@@ -88,7 +89,7 @@ function randomDevice(): string {
     return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
-function initialState(document: AppDocument, app: Node, mode: AppMode, screens: Record<string, Node> | undefined, embedded: boolean, device: string): AppState {
+function initialState(document: AppDocument, app: Node, mode: AppMode, screens: Record<string, Node> | undefined, embedded: boolean, device: string, apple: boolean): AppState {
     const route = initialRoute(document);
     return {
         ...(screens === undefined ? {} : { screens }),
@@ -106,9 +107,16 @@ function initialState(document: AppDocument, app: Node, mode: AppMode, screens: 
             device,
             sync: { mode, status: mode === 'standalone' ? 'standalone' : 'connecting', waiting: 0 },
             requests: {},
+            keys: keyList(app, screens, apple),
             ...(embedded ? { embedded: true } : {})
         }
     };
+}
+
+/** The key bindings of the app node and the screens, as `$.runtime.keys` lists them */
+function keyList(app: Node, screens: Record<string, Node> | undefined, apple: boolean): JsonValue[] {
+    const bindings = [keyBindings(app, APP_PATH), ...Object.entries(screens ?? {}).map(([name, root]) => keyBindings(root, screenPath(name)))].flat();
+    return bindings.map(({ path, key }) => ({ key, label: chordLabel(key, apple), aria: ariaShortcut(key, apple), path }));
 }
 
 /**
@@ -300,7 +308,8 @@ export function mountApp(
         restoreRowLinks(links.tree, rows, path);
         screenTrees = { ...screenTrees, [name]: links.tree };
     }
-    const state = initialState(document, extracted.tree, mode, screenTrees, options.embedded === true, options.device ?? randomDevice());
+    const apple = applePlatform(host.ownerDocument.defaultView);
+    const state = initialState(document, extracted.tree, mode, screenTrees, options.embedded === true, options.device ?? randomDevice(), apple);
     let instanceActive: Record<string, string> = {};
     if (options.instance !== undefined) {
         const laid = layInstance(
@@ -406,6 +415,8 @@ export function mountApp(
         roots: screenRoots,
         hooks,
         recordHover: usesRaisedHover(document),
+        pageKeys: options.embedded !== true,
+        keyEvents: raisedKeyEvents(document),
         ...(navigate === undefined ? {} : { navigate })
     });
     // The apps the components below ask for by name are mounted here, each on its own root
@@ -487,6 +498,9 @@ export function mountApp(
                 ...(functions ? { functions } : {}),
                 request: options.request ?? (options.embedded === true ? EMBEDDED_REQUESTS : pageRequests(host)),
                 ...(options.leave !== undefined ? { leave: options.leave } : {}),
+                command: (path, name, value) => {
+                    if (!disposed) dispatcher.command(path, name, value);
+                },
                 ...(mode === 'full' ? { side: 'browser' as const } : {})
             });
         } catch (error) {
@@ -501,6 +515,16 @@ export function mountApp(
             if (isReported(REPORT.mount)) report(REPORT.mount, 'App rendered after its functions loaded', { ms: elapsed(mountStarted) });
             startLogic();
         });
+    // Nodes that hold key bindings name them for a screen reader; a screen shown later is marked when the route moves
+    const shortcuts = state.runtime.keys as unknown as { path: string; aria: string }[];
+    const markKeys = (): void => {
+        if (!disposed) markKeyShortcuts(host, shortcuts, [APP_PATH, ...screenRoots]);
+    };
+    markKeys();
+    if (shortcuts.length > 0) {
+        store.on([ROUTE_PATH, `${ROUTE_PATH}.$all`], markKeys);
+        disposers.push(() => store.off([ROUTE_PATH, `${ROUTE_PATH}.$all`], markKeys));
+    }
     if (isReported(REPORT.mount)) {
         report(REPORT.mount, 'App mounted', {
             mode,

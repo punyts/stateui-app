@@ -582,3 +582,23 @@ export { FIELD_PATTERN, FILTER_KINDS, SORT_DIRECTIONS, cellText, compareSortValu
 export type { FilterColumn, FilterKind, SortDirection } from './records/index.js';
 export { EXPORT_NAME_PATTERN, EXPORT_SOURCE_PATTERN, MAX_EXPORT_COLUMNS, MAX_EXPORT_OPTIONS, MAX_EXPORT_ROWS, MAX_EXPORT_TEXT, exportColumnsOf, exportRecords, readExportRequest, toCsv } from './records/index.js';
 export type { ExportColumn, RecordExport, RecordExportRequest } from './records/index.js';
+export {
+    CHARACTER_KEYS,
+    FIELD_CHORDS,
+    KEY_EVENT_PREFIX,
+    KEY_MODIFIERS,
+    KEY_NAMES,
+    ariaShortcut,
+    chordLabel,
+    chordOfEvent,
+    chordProblem,
+    chordsOf,
+    firesWhileTyping,
+    isApplePlatform,
+    isKeyEvent,
+    keyBindings,
+    parseChord
+} from './keys/index.js';
+export type { KeyBinding, KeyChord, KeyModifier, KeyPress } from './keys/index.js';
+export { MAX_TEXT_PLACEHOLDERS, TEXT_FORMATS, fillText, formatText, placeholderProblem, textPlaceholders } from './text/index.js';
+export type { TextFormat, TextPlaceholder } from './text/index.js';

@@ -32,6 +32,8 @@ export interface BrowserLogicOptions {
     request?: LogicRequestAdapter;
     /** Loads another page of the app's origin (`navigate` with a `/…` target); without it such a `navigate` fails */
     leave?: LeaveAdapter;
+    /** Runs a component command of the node at a state path (`node-command`), as the dispatcher runs an `on` entry's */
+    command?(path: string, name: string, value: JsonValue | undefined): void;
 }
 
 /** A plain copy of what the store holds, which may be a proxy */
@@ -91,6 +93,7 @@ export function startBrowserLogic(options: BrowserLogicOptions): (() => void) | 
         ...(options.functions ? { functions: options.functions } : {}),
         ...(options.request ? { request: options.request } : {}),
         ...(options.leave ? { leave: options.leave } : {}),
+        ...(options.command ? { command: options.command } : {}),
         get: (path) => (beforeChange?.has(path) ? beforeChange.get(path) : plain(store.get(path))),
         commit(writes: readonly LogicWrite[]) {
             const before = writes.map((write) => plain(store.get(write.path)));

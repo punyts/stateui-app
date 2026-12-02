@@ -32,7 +32,8 @@ export const LOGIC_COMMANDS = [
     'notify',
     'call',
     'reject',
-    'navigate'
+    'navigate',
+    'node-command'
 ] as const;
 
 export type LogicCommandName = (typeof LOGIC_COMMANDS)[number];
@@ -50,7 +51,8 @@ export const LOGIC_COMMAND_KEYS = [
     'filter',
     'window',
     'reason',
-    'await'
+    'await',
+    'name'
 ] as const;
 
 /** A key of a logic command other than `command` */
@@ -80,7 +82,8 @@ export const LOGIC_COMMAND_SHAPES: Readonly<Record<LogicCommandName, LogicComman
     notify: { needs: ['target'], takes: ['target', 'value'] },
     call: { needs: ['target', 'as'], takes: ['target', 'value', 'as'] },
     reject: { needs: [], takes: ['reason'] },
-    navigate: { needs: ['target'], takes: ['target', 'value'] }
+    navigate: { needs: ['target'], takes: ['target', 'value'] },
+    'node-command': { needs: ['target', 'name'], takes: ['target', 'name', 'value'] }
 };
 
 /** What starts a transition: a change at a path, or a named result of an earlier command (of the same machine, or of a rule) */
@@ -116,6 +119,8 @@ export interface LogicCommand {
     filter?: string;
     window?: JsonValue;
     reason?: string;
+    /** The component command `node-command` runs on its target node: one its component declares in `commands` */
+    name?: string;
     /**
      * When a `save-data` or `delete-data` with `as` gives its accepted result. `durable`, the default: once its write is
      * durable, on a host that says so (in the database, on a server), so a form shows Saved only when it is; at once on
@@ -446,6 +451,11 @@ export interface LogicHost {
     screens?(): RouteScreens | undefined;
     /** Loads another page of the app's origin (`navigate` with a `/…` target); without it such a `navigate` fails */
     leave?(path: string): void;
+    /**
+     * Runs a component command of the node at a state path (`node-command`) after the transition commits, through the
+     * dispatch the `on` entries use. A host that shows no nodes (a server) gives none, and the command does nothing there
+     */
+    command?(path: string, name: string, value: JsonValue | undefined): void;
     /** The functions this side runs; without them a compute unit or a function call fails when it runs */
     functions?: FunctionLookup;
     /**

@@ -28,6 +28,8 @@ export interface LogicIndex {
     initial(path: string): JsonValue | undefined;
     /** The property a record view at a path takes its records in (`records`, or `items` for a list, table or tree) */
     records(path: string): string | undefined;
+    /** The commands the component of the node at a state path declares; undefined when no node is there */
+    commands(path: string): readonly string[] | undefined;
 }
 
 /** The screens a logic index covers beside the app node, and the screen `$.route` shows now */
@@ -179,6 +181,11 @@ export function createLogicIndex(tree: ResolvedTree, library: ComponentLibrary, 
             };
             visit(form.node, path);
             return fields;
+        },
+        commands(path) {
+            const node = frames.get(path)?.node;
+            if (node === undefined) return undefined;
+            return shapeOf(library, node.component)?.commands ?? [];
         },
         records(path) {
             const node = frames.get(path)?.node;
