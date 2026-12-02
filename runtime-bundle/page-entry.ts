@@ -8,7 +8,7 @@ import { PLACEHOLDER, withPlaceholder } from './placeholder.ts';
  * Entry of the page's `core` runtime package: the script a page loads to mount apps in its own elements rather than in
  * frames. It registers the `core` components, loads the other packages from beside its own script when a document uses
  * their components, and sets `window.stateuiPage` (`StateuiPage`), which a host script (the live view of
- * `@punyts/stateui-mcp`) and the page's own scripts use
+ * `@punyts/statenet/stateui`) and the page's own scripts use
  */
 /** The folder of this script: the server serves the packages and the 3D chunk beside it */
 const script = document.currentScript instanceof HTMLScriptElement ? document.currentScript.src : '';
