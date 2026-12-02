@@ -1,6 +1,11 @@
 # Changelog
 
 ## Unreleased
+- **`SUI-VERSION-LINKED` in the error catalog.** The code of a write to a part that links a library release
+  (statenet's part writes). The README's "Values" says how `coalesce` and `??` differ: `coalesce` passes over
+  null, undefined and `''` and evaluates every argument; `??` passes over null and undefined only and evaluates its
+  right side only when needed. Tests: `src/core/errors/errors.test.ts` (the catalog), stateui-mcp
+  `test/libraryTake.test.ts`.
 - **The logic engine leaves `core` for a `logic` runtime package.** Breaking. The build makes a sixth package,
   `logic` (85,686 bytes, 29,275 gzipped), with the logic engine and the browser logic; `core` loads it before it
   validates and mounts a document with `logic` (`LOGIC_PACKAGE`; `StateuiPage.loadPackages` does too), so the logic
