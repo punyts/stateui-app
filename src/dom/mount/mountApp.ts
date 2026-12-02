@@ -415,7 +415,8 @@ export function mountApp(
         roots: screenRoots,
         hooks,
         recordHover: usesRaisedHover(document),
-        pageKeys: options.embedded !== true,
+        // An app its host lets be the page (`leave`) is the page's own, even when mounted in an element of it
+        pageKeys: options.embedded !== true || options.leave !== undefined,
         keyEvents: raisedKeyEvents(document),
         ...(navigate === undefined ? {} : { navigate })
     });

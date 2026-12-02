@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+- **Fix: an app its host lets leave the page hears key bindings on the document.** `mountApp` sets `pageKeys` for an
+  app mounted with `leave` even when `embedded`, as the edge mounts its seeded pages (`inPage`), so a board's
+  `mod+plus` and `mod+underscore` zoom with nothing focused. Test: e2e `apps.spec.ts` (the zoom tests).
 - **Key release bindings: `keyup.<chord>`.** An `on` entry `keyup.<chord>` runs when the chord's key is released,
   with the chords, scope, typing rules and `SUI-ON-KEY` check of `key.<chord>`; the chord is read from the
   modifiers held at the release. `listenForKeys` hears `keyup` too, `raisedKeyEvents` finds

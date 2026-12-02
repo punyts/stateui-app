@@ -178,7 +178,7 @@ export interface DispatcherOptions {
     recordHover?: boolean;
     /**
      * Listens for key bindings (`key.<chord>` entries) on the document too, for presses made with nothing focused; only
-     * an app that is the page's own, not one embedded in another's component, does. False when absent
+     * an app that is the page's own does: one not embedded, or one its host lets leave the page. False when absent
      */
     pageKeys?: boolean;
     /**
