@@ -17,7 +17,9 @@ describe('metadataPaths', () => {
                         '@local': ['collapsed'],
                         children: {
                             password: { component: 'textField', '@secret': ['value'] },
-                            cursor: { component: 'panel', '@transient': true }
+                            cursor: { component: 'panel', '@transient': true },
+                            board: { component: 'panel', '@history': 'none' },
+                            list: { component: 'panel', '@history': ['scroll'] }
                         }
                     }
                 }
@@ -32,6 +34,7 @@ describe('metadataPaths', () => {
             local: ['$.screens.signIn.collapsed'],
             secret: ['$.screens.signIn.children.password.value'],
             transient: ['$.screens.signIn.children.cursor'],
+            noHistory: ['$.screens.signIn.children.board', '$.screens.signIn.children.list.scroll'],
             share: []
         });
     });
@@ -70,6 +73,6 @@ describe('metadataPaths', () => {
         const paths = metadataPaths(document);
 
         // Assert
-        expect(paths).toEqual({ local: [], secret: [], transient: [], share: [] });
+        expect(paths).toEqual({ local: [], secret: [], transient: [], noHistory: [], share: [] });
     });
 });

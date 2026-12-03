@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AppDocument, JsonObject } from '../types.js';
-import { diffInstance, layInstance, layValues } from './instance.js';
+import { diffInstance, layInstances, layValues } from './instance.js';
 import type { AppInstance, InstanceBase } from './instance.js';
 
 function deepFreeze<T>(value: T): T {
@@ -52,7 +52,7 @@ describe('layValues', () => {
     });
 });
 
-describe('layInstance', () => {
+describe('layInstances', () => {
     it('should lay typed values, the route and the data over the definition and change neither input', () => {
         // Arrange
         const instance: AppInstance = deepFreeze({
@@ -63,7 +63,7 @@ describe('layInstance', () => {
         });
 
         // Act
-        const laid = layInstance(BASE, instance, DOCUMENT);
+        const laid = layInstances(BASE, [instance], DOCUMENT);
 
         // Assert
         expect(laid.warnings).toEqual([]);
@@ -75,9 +75,28 @@ describe('layInstance', () => {
         expect(laid.data).toEqual({ bag: { l1: { product: 'p2', qty: 3 } }, totals: { net: 0 } });
     });
 
+    it('should lay each layer over the one below it, so the instance wins over the defaults where both set a value', () => {
+        // Arrange
+        const defaults: AppInstance = deepFreeze({
+            app: { children: { search: { value: 'lamp', _label: 'Find' } } },
+            screens: { home: { children: { filter: { value: 'new' } } } },
+            theme: { active: { mode: 'night' } }
+        });
+        const instance: AppInstance = deepFreeze({ app: { children: { search: { value: 'chair' } } }, screens: {} });
+
+        // Act
+        const laid = layInstances(BASE, [defaults, instance], DOCUMENT);
+
+        // Assert
+        expect(laid.warnings).toEqual([]);
+        expect((laid.app['children'] as JsonObject)['search']).toEqual({ component: 'field', value: 'chair', _label: 'Find' });
+        expect(laid.screens?.['home']).toEqual({ component: 'panel', children: { filter: { component: 'field', value: 'new' } } });
+        expect(laid.active).toEqual({ mode: 'night' });
+    });
+
     it('should give the definition values and the start route for an empty instance', () => {
         // Act
-        const laid = layInstance(BASE, EMPTY, DOCUMENT);
+        const laid = layInstances(BASE, [EMPTY], DOCUMENT);
 
         // Assert
         expect(laid.app).toEqual(BASE.app);
@@ -92,7 +111,7 @@ describe('layInstance', () => {
         const instance: AppInstance = { app: { children: { search: { _label: 'Find', _hint: 'new' } } }, screens: {} };
 
         // Act
-        const laid = layInstance(BASE, instance, DOCUMENT);
+        const laid = layInstances(BASE, [instance], DOCUMENT);
 
         // Assert
         const search = (laid.app['children'] as Record<string, Record<string, unknown>>)['search'];
@@ -112,7 +131,7 @@ describe('layInstance', () => {
         };
 
         // Act
-        const laid = layInstance(BASE, instance, DOCUMENT);
+        const laid = layInstances(BASE, [instance], DOCUMENT);
 
         // Assert
         expect(laid.app).toEqual(BASE.app);
@@ -136,8 +155,8 @@ describe('layInstance', () => {
         const declared = (component: string): ReadonlySet<string> | undefined => (component === 'list' ? new Set(['items', 'total']) : undefined);
 
         // Act
-        const laid = layInstance(base, instance, DOCUMENT, declared);
-        const without = layInstance(base, instance, DOCUMENT);
+        const laid = layInstances(base, [instance], DOCUMENT, declared);
+        const without = layInstances(base, [instance], DOCUMENT);
 
         // Assert
         expect(laid.screens?.['home']).toEqual({
@@ -152,7 +171,7 @@ describe('layInstance', () => {
         const instance: AppInstance = { ...EMPTY, route: { screen: 'cart', params: {} } };
 
         // Act
-        const laid = layInstance(BASE, instance, DOCUMENT);
+        const laid = layInstances(BASE, [instance], DOCUMENT);
 
         // Assert
         expect(laid.route).toEqual({ screen: 'home', params: {} });
@@ -168,7 +187,7 @@ describe('layInstance', () => {
 
     it('should fall back to the start screen when the params of the instance route no longer fit', () => {
         // Act
-        const laid = layInstance(BASE, { ...EMPTY, route: { screen: 'product', params: { id: 7 } } }, DOCUMENT);
+        const laid = layInstances(BASE, [{ ...EMPTY, route: { screen: 'product', params: { id: 7 } } }], DOCUMENT);
 
         // Assert
         expect(laid.route).toEqual({ screen: 'home', params: {} });
@@ -182,7 +201,7 @@ describe('layInstance', () => {
         const instance: AppInstance = { ...EMPTY, theme: { active: { mode: 'night', motion: 'system', brand: 'acme', shape: 'round' } } };
 
         // Act
-        const laid = layInstance(BASE, instance, DOCUMENT);
+        const laid = layInstances(BASE, [instance], DOCUMENT);
 
         // Assert
         expect(laid.active).toEqual({ mode: 'night', motion: 'system' });
@@ -195,7 +214,7 @@ describe('layInstance', () => {
     });
 });
 
-describe('layInstance with the app themes', () => {
+describe('layInstances with the app themes', () => {
     /** Two themes; only `sand` has the mode overlay `night` */
     const THEMED = deepFreeze({
         ...DOCUMENT,
@@ -205,7 +224,7 @@ describe('layInstance with the app themes', () => {
 
     it('should keep the instance theme and look its overlay names up in that theme', () => {
         // Act
-        const laid = layInstance(BASE, { ...EMPTY, theme: { active: { theme: 'sand', mode: 'night' } } }, THEMED);
+        const laid = layInstances(BASE, [{ ...EMPTY, theme: { active: { theme: 'sand', mode: 'night' } } }], THEMED);
 
         // Assert
         expect(laid.warnings).toEqual([]);
@@ -214,7 +233,7 @@ describe('layInstance with the app themes', () => {
 
     it('should drop a theme the app no longer lists with a warning, and the overlay names its first theme lacks', () => {
         // Act
-        const laid = layInstance(BASE, { ...EMPTY, theme: { active: { theme: 'forest', mode: 'night' } } }, THEMED);
+        const laid = layInstances(BASE, [{ ...EMPTY, theme: { active: { theme: 'forest', mode: 'night' } } }], THEMED);
 
         // Assert
         expect(laid.active).toEqual({});
@@ -270,7 +289,7 @@ describe('diffInstance', () => {
     });
 });
 
-describe('layInstance: kept views', () => {
+describe('layInstances: kept views', () => {
     /** The shop with a `board` screen that keeps its params */
     const KEEPING = deepFreeze({
         ...DOCUMENT,
@@ -286,7 +305,7 @@ describe('layInstance: kept views', () => {
         });
 
         // Act
-        const laid = layInstance(BASE, instance, KEEPING);
+        const laid = layInstances(BASE, [instance], KEEPING);
 
         // Assert
         expect(laid.route).toEqual({ screen: 'home', params: {}, kept: { board: { app: 'shop' } } });

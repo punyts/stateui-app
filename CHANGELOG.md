@@ -1,6 +1,16 @@
 # Changelog
 
 ## Unreleased
+- **An instance is laid over a list of layers** (docs/design/instance-layers-and-history.md). Breaking: `layInstance(base,
+  instance, document)` is replaced by `layInstances(base, layers, document)`, the layers lowest first (an org's team
+  defaults, then the person's instance). Each is laid as an instance was; the route is the highest layer's that has
+  one, and the active overlay names are merged, higher over lower. `MountOptions.instance` becomes `layers`, and the
+  runtime's `load` message takes `defaults` beside `instance`. Tests: `src/core/snapshot/instance.test.ts`,
+  `src/dom/mount/instance.browser.test.ts`.
+- **`@history` keeps a node's values out of undo.** `"@history": "none"` (or a list of the node's declared properties)
+  is a new key of the closed metadata list; assembly writes the paths to the document's `noHistory`, which the
+  validator checks like `local` and `secret`. `true` is refused. Tests: `src/core/meta/metadataPaths.test.ts`,
+  `src/core/on/ids.test.ts`, `src/core/limits.test.ts`.
 - **`layValues` and a model's `@local` fields** (docs/design/person-settings.md). `layValues(base, overlay)` is the
   overlay an instance's data is laid with, exported: what a sparse overlay sets wins over a copy of the base, the rest
   stays. statenet lays a persona over a person's base settings with it. A model may name `@local`, a non-empty list of

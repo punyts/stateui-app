@@ -58,7 +58,7 @@ describe('theme switching in Chromium', () => {
 
     function start(instance?: AppInstance): MountedApp {
         const app = mountApp(host, JSON.parse(JSON.stringify(DOCUMENT)) as AppDocument, library, { onError: (error) => errors.push(error) }, {
-            ...(instance === undefined ? {} : { instance })
+            ...(instance === undefined ? {} : { layers: [instance] })
         });
         apps.push(app);
         return app;

@@ -267,12 +267,13 @@ function isOpen(value: unknown): boolean {
 /** The structural check of the fields of each type; the envelope is already known to be sound */
 const FIELD_CHECKS: Record<MessageType, (message: Record<string, unknown>) => boolean> = {
     load: (m) =>
-        hasOnlyKeys(m, ['document', 'state', 'instance', 'icons', 'mode', 'chunks', 'keys', 'active', 'locale', 'open', 'streams']) &&
+        hasOnlyKeys(m, ['document', 'state', 'instance', 'defaults', 'icons', 'mode', 'chunks', 'keys', 'active', 'locale', 'open', 'streams']) &&
         (m['mode'] === undefined || MODES.includes(m['mode'] as string)) &&
         isJsonObject(m['document']) &&
         isRecord(m['document']['app']) &&
         (m['state'] === undefined || (isRecord(m['state']) && isStateSnapshot(m['state']))) &&
         (m['instance'] === undefined || isInstance(m['instance'])) &&
+        (m['defaults'] === undefined || isInstance(m['defaults'])) &&
         (m['icons'] === undefined || isIconsMap(m['icons'])) &&
         (m['chunks'] === undefined || isChunks(m['chunks'])) &&
         (m['keys'] === undefined || (Array.isArray(m['keys']) && m['keys'].length <= MAX_KEYS && m['keys'].every(isKeyChord))) &&

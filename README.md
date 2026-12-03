@@ -364,7 +364,7 @@ under `$.app` (the app's `toasts`) is found from the root at `$.app`.
 **Kept views.** A screen with `keep: true` keeps the params a person last had on it: `routeTo(screens, screen, params,
 current)` records them in `$.route.kept` (`{ <screen>: params }`), and a `navigate` to that screen that names no params
 (none, `null` or `{}`) returns to them while they still fit, else to the defaults. `$.route` is the person's instance
-state, so the kept views go with them across sessions and devices; `layInstance` keeps those of screens that still keep
+state, so the kept views go with them across sessions and devices; `layInstances` keeps those of screens that still keep
 their params and still fit (`keptRoutes(screens, kept)`). `checkNavigate` does not ask a keeping screen's required
 params of a navigate that names none. Node state a person changes (a viewport's pan and zoom) is kept in the instance
 as before. Tests: `src/core/route/navigate.test.ts` ("routeTo: kept views"), `src/core/snapshot/instance.test.ts`.
@@ -929,8 +929,9 @@ message.
   result over the document, so values equal to the document's are harmless.
 - **Person instances** (`instance.ts`). An `AppInstance` is `{ app, screens, route?, theme?: { active }, data? }`:
   what one person did in an app, shaped like a `StateSnapshot` plus each screen's articulation by name.
-  `MountOptions.instance` lays it over the definition before the store exists (`layInstance`), and the document is
-  never written. In `app` and `screens` a node takes only keys the definition has or its component declares (a list's
+  `MountOptions.layers` lays a list of them over the definition before the store exists (`layInstances`, lowest first:
+  an org's team defaults, then the person's instance; the route is the highest layer's), and the document is never
+  written. In `app` and `screens` a node takes only keys the definition has or its component declares (a list's
   `items` that a `query` filled), and inside a property's value new keys are laid too (an object recurses, any other
   value replaces); content, `<-` links and node structure never are, and values of nodes or screens the app no longer has
   are dropped silently. `data` is laid the same way but takes new keys (the person's records), with `layValues(base,

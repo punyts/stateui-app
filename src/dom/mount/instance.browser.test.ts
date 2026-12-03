@@ -116,7 +116,7 @@ describe("a person's instance in mountApp", () => {
         };
 
         // Act
-        const { app, host } = start(JSON.parse(JSON.stringify(DOCUMENT)) as AppDocument, { instance });
+        const { app, host } = start(JSON.parse(JSON.stringify(DOCUMENT)) as AppDocument, { layers: [instance] });
 
         // Assert
         expect(notContrast(app.errors)).toEqual([]);
@@ -130,7 +130,7 @@ describe("a person's instance in mountApp", () => {
     it('should mount a stale screen and overlay name with warnings, not errors', () => {
         // Act
         const { app } = start(JSON.parse(JSON.stringify(DOCUMENT)) as AppDocument, {
-            instance: { app: {}, screens: {}, route: { screen: 'cart', params: {} }, theme: { active: { mode: 'dusk' } } }
+            layers: [{ app: {}, screens: {}, route: { screen: 'cart', params: {} }, theme: { active: { mode: 'dusk' } } }]
         });
 
         // Assert
@@ -150,7 +150,7 @@ describe("a person's instance in mountApp", () => {
 
         // Act
         const run = (): void => {
-            const { app, host } = start(frozen, { instance });
+            const { app, host } = start(frozen, { layers: [instance] });
             app.store?.set('$.app.toasts.value' as never, 'chair' as never);
             app.store?.set('$.data.bag.l2' as never, { qty: 2 } as never);
             app.store?.set('$.theme.active.mode' as never, 'night' as never);

@@ -313,6 +313,7 @@ export function assembleApp(blueprint: AppBlueprint, parts: PartSource, options:
     if (ephemeral.length > 0) document.ephemeral = ephemeral;
     if (marked.local.length > 0) document.local = marked.local;
     if (marked.secret.length > 0) document.secret = marked.secret;
+    if (marked.noHistory.length > 0) document.noHistory = marked.noHistory;
     if (marked.share.length > 0) document.share = marked.share;
     if (blueprint.uses?.external !== undefined && Object.keys(blueprint.uses.external).length > 0) document.external = cloneJson(blueprint.uses.external as unknown as JsonValue) as unknown as AppDocument['external'];
     if (blueprint.icons !== undefined && Object.keys(blueprint.icons).length > 0) document.icons = cloneJson(blueprint.icons as unknown as JsonValue) as unknown as AppDocument['icons'];

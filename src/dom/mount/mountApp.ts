@@ -14,7 +14,7 @@ import type { RouteState } from '../../core/route/index.js';
 import { isNodeValue } from '../../core/resolve/merge.js';
 import type { ComponentLibrary } from '../../core/resolve/index.js';
 import { collectComponentTokens, nodeChildren, reflectedProperties } from '../../core/shape/index.js';
-import { layInstance } from '../../core/snapshot/index.js';
+import { layInstances } from '../../core/snapshot/index.js';
 import { PREFIXES } from '../../core/types.js';
 import { REPORT, elapsed, reportClock } from '../../core/report.js';
 import type { AppDocument, AppEventName, JsonObject, JsonValue, Node } from '../../core/types.js';
@@ -222,7 +222,7 @@ function stepError(name: string): BuildError {
     return buildError('SUI-RUN-BINDING', { component: name, path: '$', statePath: '$' });
 }
 
-/** The properties each component of the library declares, as `layInstance` asks for them */
+/** The properties each component of the library declares, as `layInstances` asks for them */
 function declaredProperties(library: ComponentLibrary): (component: string) => ReadonlySet<string> | undefined {
     const known = new Map<string, ReadonlySet<string> | undefined>();
     return (component) => {
@@ -311,10 +311,10 @@ export function mountApp(
     const apple = applePlatform(host.ownerDocument.defaultView);
     const state = initialState(document, extracted.tree, mode, screenTrees, options.embedded === true, options.device ?? randomDevice(), apple);
     let instanceActive: Record<string, string> = {};
-    if (options.instance !== undefined) {
-        const laid = layInstance(
+    if (options.layers !== undefined && options.layers.length > 0) {
+        const laid = layInstances(
             { app: state.app as unknown as JsonObject, ...(screenTrees === undefined ? {} : { screens: screenTrees as unknown as Record<string, JsonObject> }), data: state.data },
-            options.instance,
+            options.layers,
             document,
             declaredProperties(library)
         );

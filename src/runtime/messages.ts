@@ -112,8 +112,9 @@ export interface RuntimeChunks {
 
 /**
  * Mounts the application: the document, the state to load over it, the icons it uses beyond the core set and the
- * mode (`standalone` when absent). `instance` is the person's instance, laid over the definition as `mountApp` lays
- * `MountOptions.instance` (the app node, the screens, the data and the route), and `chunks` names the chunk scripts the
+ * mode (`standalone` when absent). `defaults` is the org's defaults for the app and `instance` the person's instance,
+ * laid over the definition in that order as `mountApp` lays `MountOptions.layers` (the app node, the screens, the data
+ * and the route), and `chunks` names the chunk scripts the
  * host serves beside the runtime page. `active` (theme overlays by kind, as `theme` messages name them), `locale` and
  * `open` (a screen to navigate to) are applied in the same task as the mount, so the first frame painted already shows
  * them; the theme and the language are the host's view and are not reported as changes
@@ -123,6 +124,7 @@ export interface LoadMessage extends Envelope<'load'> {
     mode?: RuntimeMode;
     state?: StateSnapshotData;
     instance?: AppInstance;
+    defaults?: AppInstance;
     icons?: IconsMap;
     /** The chunk scripts the host serves (`RuntimeChunks`); without `3d` a scene shows its `_fallback` */
     chunks?: RuntimeChunks;

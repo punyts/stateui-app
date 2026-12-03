@@ -43,7 +43,7 @@ const NODE_ID = /^[A-Za-z_][A-Za-z0-9_-]*$/;
 
 /**
  * Checks one metadata key of a node: `@id` is a name; `@local`, `@secret` and `@transient` are `true` or a list of
- * properties the component declares, and no property is in two of them. An unknown `@` key is `SUI-NODE-NAME`
+ * properties the component declares, and no property is in two of them; `@history` is `"none"` or such a list. An unknown `@` key is `SUI-NODE-NAME`
  */
 function checkMeta(shape: Shape, node: Node, key: string, path: string, walk: Walk): void {
     if (!META_KEY_NAMES.includes(key)) {
@@ -66,7 +66,8 @@ function checkMeta(shape: Shape, node: Node, key: string, path: string, walk: Wa
         }
         return;
     }
-    if (value === true) return;
+    // `@history` is "none" (the node's branch) or a list of properties, never `true`
+    if (key === META_KEYS.history ? value === 'none' : value === true) return;
     if (!Array.isArray(value) || value.length === 0) {
         report(walk, 'SUI-NODE-META', key, path);
         return;

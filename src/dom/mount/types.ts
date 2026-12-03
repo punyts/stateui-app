@@ -108,12 +108,12 @@ export interface MountOptions {
      */
     route?: boolean;
     /**
-     * The person's instance, laid over the definition's values before the store exists (`layInstance`): the
-     * articulation of the app node and the screens, the person's data, the route and the active overlay names. A screen
-     * or an overlay name the app no longer has falls back with a `SUI-INSTANCE-STALE` warning in `errors`. The
-     * document is never written
+     * The layers laid over the definition's values before the store exists (`layInstances`), lowest first: an org's
+     * defaults, then the person's instance (docs/design/instance-layers-and-history.md). Each is the articulation of the
+     * app node and the screens, data, the route and the active overlay names. A screen or an overlay name the app no
+     * longer has falls back with a `SUI-INSTANCE-STALE` warning in `errors`. The document is never written
      */
-    instance?: AppInstance;
+    layers?: readonly AppInstance[];
     /**
      * The function catalogs the operator installed (libraries' and the host's). The functions the document names that
      * run in the browser are loaded before the logic starts; without them a unit or call naming a function fails when it

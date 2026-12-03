@@ -14,6 +14,7 @@ import type { ComponentOverlays } from '../core/locale/index.js';
 import { THEME_KEY, themeOverlays, themeSource } from '../core/theme/index.js';
 import { PREFIXES } from '../core/types.js';
 import type { JsonValue } from '../core/types.js';
+import type { AppInstance } from '../core/snapshot/index.js';
 import { LOCALE_STEP_NAME, createLocaleStep } from '../dom/locale/index.js';
 import { mountApp, mountSteps, registerMountStep } from '../dom/mount/index.js';
 import type { MountedApp } from '../dom/mount/index.js';
@@ -222,7 +223,7 @@ export interface RuntimeCore {
  * `validateMessage` and its `nonce` is `nonce`; anything else is dropped and counted (`stats()`).
  *
  * - `load` mounts the application with `mountApp` in the message's `mode` (a running one is disposed first), with its
- *   `instance` laid over the definition (`MountOptions.instance`), puts the state over it and writes the `icons` map to `$.runtime.icons` before the first render (the document's own `icons` are there
+ *   `defaults` (an org's) and `instance` laid over the definition in that order (`MountOptions.layers`), puts the state over it and writes the `icons` map to `$.runtime.icons` before the first render (the document's own `icons` are there
  *   already and win over a host icon of the same name), then posts `ready`. A
  *   document that does not mount posts `error` with the errors and no `ready`.
  * - `write` sets or removes paths of the synced branches (`$.data`, `$.app`, `$.screens`, `$.theme`, `$.locale`; a
@@ -459,12 +460,15 @@ export function createRuntime(options: RuntimeCoreOptions): RuntimeCore {
         // A node whose package did not load is mounted as the placeholder, so the rest of the document mounts
         const document = options.packages?.substitute(asked.document, '$') ?? { value: asked.document, errors: [] };
         const instance = asked.instance === undefined ? undefined : options.packages?.substitute(asked.instance, '$');
+        const defaults = asked.defaults === undefined ? undefined : options.packages?.substitute(asked.defaults, '$');
         const packageErrors = document.errors;
         const message: LoadMessage = {
             ...asked,
             document: document.value,
-            ...(instance !== undefined && { instance: instance.value })
+            ...(instance !== undefined && { instance: instance.value }),
+            ...(defaults !== undefined && { defaults: defaults.value })
         };
+        const layers = [message.defaults, message.instance].filter((layer): layer is AppInstance => layer !== undefined);
         hostKeys = new Set(message.keys ?? []);
         urls.set(message.streams);
         documentIcons = appIconNames(message.document.icons);
@@ -517,7 +521,7 @@ export function createRuntime(options: RuntimeCoreOptions): RuntimeCore {
                     ...(options.packages !== undefined ? { functions: options.packages.functions() } : options.functions !== undefined && { functions: options.functions }),
                     ...(options.apps !== undefined && { apps: options.apps }),
                     ...(options.request !== undefined ? { request: options.request } : options.inPage === true ? { request: pageRequests(host) } : { request: FRAME_REQUESTS }),
-                    ...(message.instance !== undefined && { instance: message.instance }),
+                    ...(layers.length > 0 && { layers }),
                     ...(options.leave !== undefined && { leave: options.leave })
                 }
             );
@@ -846,7 +850,7 @@ export function createRuntime(options: RuntimeCoreOptions): RuntimeCore {
     function prepare(message: InboundMessage): Promise<void> | undefined {
         const packages = options.packages;
         if (packages === undefined) return undefined;
-        if (message.type === 'load') return packages.prepare([message.document, message.instance, message.state?.app]);
+        if (message.type === 'load') return packages.prepare([message.document, message.defaults, message.instance, message.state?.app]);
         if (message.type === 'write') return packages.prepare(message.writes.map((write) => write.value));
         return undefined;
     }

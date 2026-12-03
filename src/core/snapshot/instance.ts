@@ -108,51 +108,61 @@ function stale(target: string, path: string, reason: string): BuildError {
 }
 
 /**
- * The definition's starting values with the person's instance laid over them. The base and the instance are never
- * changed. Values of nodes and screens the definition no longer has are dropped without a word: they are what a person
- * did with a part that is gone. A route to a screen the app no longer has (or whose params no longer fit) falls back to
- * the start route (the params kept for screens that keep them stay, those that no longer fit are dropped), a theme (`theme.active.theme`) the app no longer lists falls back to its first, and an active overlay
- * name the theme the app opens with does not have falls back to the document's; each is a
- * `SUI-INSTANCE-STALE` warning. With `declared`, a node also takes a value of a property its component declares that
- * the definition leaves unset (a list filled by a `query`)
+ * The definition's starting values with the layers laid over them, lowest first (docs/design/instance-layers-and-history.md:
+ * an org's defaults, then the person's instance). Each layer is laid as an instance is: its values, never structure, so a
+ * higher layer wins at the paths it sets and the rest shows the layer below. The base and the layers are never changed.
+ * Values of nodes and screens the definition no longer has are dropped without a word: they are what a person (or an
+ * org) did with a part that is gone. The route is the highest layer's that has one; a route to a screen the app no
+ * longer has (or whose params no longer fit) falls back to the start route (the params kept for screens that keep them
+ * stay, those that no longer fit are dropped). The active overlay names are the layers' merged, higher over lower: a
+ * theme (`theme.active.theme`) the app no longer lists falls back to its first, and an active overlay name the theme the
+ * app opens with does not have falls back to the document's; each is a `SUI-INSTANCE-STALE` warning. With
+ * `declared`, a node also takes a value of a property its component declares that the definition leaves unset (a list
+ * filled by a `query`)
  */
-export function layInstance(
+export function layInstances(
     base: InstanceBase,
-    instance: AppInstance,
+    layers: readonly AppInstance[],
     document: Pick<AppDocument, 'screens' | 'start' | 'theme' | 'themes' | 'appThemes'>,
     declared?: DeclaredProperties
 ): LaidInstance {
     const warnings: BuildError[] = [];
-    const app = isObject(instance.app) ? layTree(base.app, instance.app, declared) : (cloneJson(base.app) as JsonObject);
+    let app = cloneJson(base.app) as JsonObject;
+    for (const layer of layers) if (isObject(layer.app)) app = layTree(app, layer.app, declared);
 
     let screens: Record<string, JsonObject> | undefined;
     if (base.screens !== undefined) {
         screens = {};
-        const given = isObject(instance.screens) ? instance.screens : {};
         for (const [name, root] of Object.entries(base.screens)) {
-            const overlay = given[name];
-            screens[name] = isObject(overlay) ? layTree(root, overlay, declared) : (cloneJson(root) as JsonObject);
+            let laid = cloneJson(root) as JsonObject;
+            for (const layer of layers) {
+                const overlay = isObject(layer.screens) ? layer.screens[name] : undefined;
+                if (isObject(overlay)) laid = layTree(laid, overlay, declared);
+            }
+            screens[name] = laid;
         }
     }
 
-    const data = isObject(instance.data) ? layValues(base.data, instance.data) : (cloneJson(base.data) as JsonObject);
+    let data = cloneJson(base.data) as JsonObject;
+    for (const layer of layers) if (isObject(layer.data)) data = layValues(data, layer.data);
 
+    const asked = [...layers].reverse().find((layer) => layer.route !== undefined)?.route;
     const start = initialRoute(document);
     let route = start;
-    if (instance.route !== undefined && start !== undefined) {
-        const target = routeTo(document.screens, instance.route.screen, instance.route.params);
+    if (asked !== undefined && start !== undefined) {
+        const target = routeTo(document.screens, asked.screen, asked.params);
         if (isRouteRefusal(target)) {
-            const known = Object.hasOwn(document.screens ?? {}, instance.route.screen);
-            const what = known ? `params for the screen "${instance.route.screen}"` : `the screen "${instance.route.screen}"`;
+            const known = Object.hasOwn(document.screens ?? {}, asked.screen);
+            const what = known ? `params for the screen "${asked.screen}"` : `the screen "${asked.screen}"`;
             warnings.push(stale(what, '$.route', `the app opens its start screen "${start.screen}"`));
         } else route = target;
     }
     // The params kept for other screens stay while their screens still keep them and they still fit
-    const kept = keptRoutes(document.screens, instance.route?.kept);
+    const kept = keptRoutes(document.screens, asked?.kept);
     if (route !== undefined && kept !== undefined) route = { ...route, kept: { ...kept, ...(route.kept ?? {}) } };
 
     const active: Record<string, string> = {};
-    const given = instance.theme?.active ?? {};
+    const given: Record<string, string> = Object.assign({}, ...layers.map((layer) => layer.theme?.active ?? {}));
     const requested = given[THEME_KEY];
     if (requested !== undefined && document.appThemes !== undefined) {
         if (hasAppTheme(document, requested)) active[THEME_KEY] = requested;

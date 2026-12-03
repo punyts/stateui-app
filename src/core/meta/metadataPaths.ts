@@ -12,6 +12,8 @@ export interface MetadataPaths {
     secret: string[];
     /** `@transient`: shared with everyone using the app, never stored */
     transient: string[];
+    /** `@history: "none"`: saved, but never in the instance's undo history */
+    noHistory: string[];
     /** `@share`: each branch and the path whose value names its peers */
     share: PeerShare[];
 }
@@ -49,6 +51,10 @@ function collect(node: Record<string, JsonValue>, path: string, into: MetadataPa
         if (Array.isArray(value)) for (const property of value) if (typeof property === 'string' && property !== '') named.add(property);
         for (const property of named) into[mark].push(`${path}.${property}`);
     }
+    // `@history` is "none" for the node's branch or a list of the properties kept out of history
+    const history = node[META_KEYS.history];
+    if (history === 'none') into.noHistory.push(path);
+    else if (Array.isArray(history)) for (const property of history) if (typeof property === 'string' && property !== '') into.noHistory.push(`${path}.${property}`);
     const shared = node[META_KEYS.share];
     if (isObject(shared)) {
         for (const [property, rule] of Object.entries(shared)) {
@@ -72,11 +78,11 @@ function walk(value: JsonValue, path: string, into: MetadataPaths, library: Comp
  * covers the node's whole branch; a list covers the named properties, and so does the `@local`, `@secret` or
  * `@transient` list of the node's component in `library` (a button's `pressed`). Metadata is read from the definition only: an
  * instance never carries it. The host passes `local` and `secret` to its sync client and the server `secret` and
- * `transient` (merged with the document's `ephemeral` list) to the authority. `share` lists the `@share` branches, each
+ * `transient` (merged with the document's `ephemeral` list) and `noHistory` (`@history: "none"`) to the authority. `share` lists the `@share` branches, each
  * with the path (relative to its node, `peers of .board`) whose value names its peers. Pure
  */
 export function metadataPaths(document: AppDocument, library?: ComponentLibrary): MetadataPaths {
-    const into: MetadataPaths = { local: [], secret: [], transient: [], share: [] };
+    const into: MetadataPaths = { local: [], secret: [], transient: [], noHistory: [], share: [] };
     if (document.app !== undefined) walk(document.app as JsonValue, '$.app', into, library);
     const screens = document.screens;
     // A screen's root node is at `$.screens.{name}`

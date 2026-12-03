@@ -78,11 +78,11 @@ export interface OpenedApp {
     readonly document: AppDocument;
     readonly library: ComponentLibrary;
     /**
-     * How the app keeps its state, the person's instance, its function catalogs, its own app host and its request adapter.
+     * How the app keeps its state, the layers over its definition, its function catalogs, its own app host and its request adapter.
      * Without `request` the app's request effects call no route: an app inside another never calls the browser edge as
      * the viewer unless its host says so
      */
-    readonly options?: Pick<MountOptions, 'mode' | 'instance' | 'functions' | 'apps' | 'request'>;
+    readonly options?: Pick<MountOptions, 'mode' | 'layers' | 'functions' | 'apps' | 'request'>;
     /** The app's own hooks: its files, its 3D chunk, its emits */
     readonly hooks?: DispatchHooks;
     /**

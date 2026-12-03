@@ -67,7 +67,7 @@ export const ERROR_CATALOG = {
     'SUI-NODE-CHILD': { template: 'Component "{component}" at {path} is not accepted by its parent slot; it takes {other}' },
     'SUI-NODE-NAME': { template: 'Property name "{name}" at {path} is not allowed' },
     'SUI-NODE-META': {
-        template: 'Metadata "{name}" at {path} does not fit: @id is a name, @local, @secret and @transient are true or a list of the properties of "{component}"'
+        template: 'Metadata "{name}" at {path} does not fit: @id is a name, @local, @secret and @transient are true or a list of the properties of "{component}", @history is "none" or such a list'
     },
     'SUI-NODE-BRANCH': {
         template: 'Component "{component}" at {path} declares its branches ({other}) and lays out no children; put the nodes in those branches'

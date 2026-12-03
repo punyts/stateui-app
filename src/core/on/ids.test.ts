@@ -104,6 +104,27 @@ describe('ids and #name references', () => {
         expect(errors.map((error) => `${error.code} ${error.statePath}`)).toEqual(['SUI-NODE-META $.app.@local', 'SUI-NODE-NAME $.app.@other']);
     });
 
+    it('should accept an @history of "none" or of declared properties, and refuse any other', () => {
+        // Arrange
+        const accepted: Node[] = [
+            { component: 'field', '@history': 'none' },
+            { component: 'field', '@history': ['value'] }
+        ];
+        const wrong: Node[] = [
+            { component: 'field', '@history': true },
+            { component: 'field', '@history': 'all' },
+            { component: 'field', '@history': ['missing'] }
+        ];
+
+        // Act
+        const fine = accepted.flatMap((node) => validateNode(FIELD, node, '$.app'));
+        const refused = wrong.map((node) => validateNode(FIELD, node, '$.app').map((error) => error.code));
+
+        // Assert
+        expect(fine).toEqual([]);
+        expect(refused).toEqual([['SUI-NODE-META'], ['SUI-NODE-META'], ['SUI-NODE-META']]);
+    });
+
     it('should accept an @share of declared properties to the peers of a path, and refuse any other', () => {
         // Arrange
         const shared: Node = { component: 'field', '@share': { value: 'peers of .label' } };
