@@ -29,6 +29,7 @@ describe('runtime message validator', () => {
     it.each([
         base('load', { document: { app: { component: 'panel' } }, state: { data: {}, app: {} }, icons: { a: { outline: ['M0 0'] } } }),
         base('load', { document: { app: { component: 'panel' } }, mode: 'full' }),
+        base('load', { document: { app: { component: 'panel' } }, mounts: [{ path: '$.screens.home', value: { _text: 'a' } }, { own: true }, { path: '$.app.title' }] }),
         base('load', { document: { app: { component: 'panel' } }, chunks: { '3d': '0123456789abcdef' } }),
         base('load', { document: { app: { component: 'panel' } }, chunks: {} }),
         base('load', { document: { app: { component: 'panel' } }, active: { mode: 'dark', brand: 'acme' }, locale: 'de-CH', open: { screen: 'detail', params: { id: 'd1' } } }),
@@ -82,6 +83,8 @@ describe('runtime message validator', () => {
         ['no nonce', { v: 1, type: 'ping', id: 1 }],
         ['extra field', base('ping', { id: 1, more: true })],
         ['load without app', base('load', { document: {} })],
+        ['load with a mount at a data path', base('load', { document: { app: { component: 'panel' } }, mounts: [{ path: '$.data.items', value: 1 }] })],
+        ['load with own placed twice', base('load', { document: { app: { component: 'panel' } }, mounts: [{ own: true }, { own: true }] })],
         ['load with an active name that is not text', base('load', { document: { app: { component: 'panel' } }, active: { mode: 1 } })],
         ['load with a locale that is not a language tag', base('load', { document: { app: { component: 'panel' } }, locale: 'not a tag' })],
         ['load opening a screen without a name', base('load', { document: { app: { component: 'panel' } }, open: { params: {} } })],

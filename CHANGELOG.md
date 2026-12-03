@@ -1,6 +1,12 @@
 # Changelog
 
 ## Unreleased
+- **Mounted branches are laid over the instance** (docs/design/instance-layers-and-history.md, "Mounts"). `load`
+  takes `mounts`: a list of `{ path, value }` (a branch someone shared, at its path under `$.app` or `$.screens`)
+  with `{ own: true }` where the instance goes, at most 16 (`MAX_MOUNTS`); the runtime lays the defaults, then the
+  instance and the branches in that order. `core` and the runtime index export `MountLayer`, `OWN_MOUNT`,
+  `isMountPath` (no integer-like or `__proto__` steps), `isUnder`, `mountedLayers` and `mountOf` (the layer that
+  wins at a path). Tests: `src/core/snapshot/mounts.test.ts`, `src/runtime/validate.test.ts` ("mounts").
 - **An instance is laid over a list of layers** (docs/design/instance-layers-and-history.md). Breaking: `layInstance(base,
   instance, document)` is replaced by `layInstances(base, layers, document)`, the layers lowest first (an org's team
   defaults, then the person's instance). Each is laid as an instance was; the route is the highest layer's that has

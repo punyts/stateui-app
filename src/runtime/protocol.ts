@@ -53,3 +53,5 @@ export { isWritablePath, KEY_CHORD, MAX_KEYS, validateMessage } from './validate
 export type { DropReason, ValidationResult } from './validate.js';
 export { isGrant, isStreamPath, isStreamsSource, MAX_GRANT_LENGTH, MAX_STREAMS_URL_LENGTH, streamSteps } from './streamUrl.js';
 export type { StreamsSource } from './streamUrl.js';
+export { isMountPath, isUnder, MAX_MOUNTS, mountedLayers, mountOf, OWN_MOUNT } from '../core/snapshot/mounts.js';
+export type { MountLayer } from '../core/snapshot/mounts.js';

@@ -99,7 +99,8 @@ export type {
     RootEntry,
     ShapeEntry
 } from './resolve/index.js';
-export { diffInstance, layInstances, layValues, snapshotState } from './snapshot/index.js';
+export { diffInstance, isMountPath, isUnder, layInstances, layValues, MAX_MOUNTS, mountedLayers, mountOf, OWN_MOUNT, snapshotState } from './snapshot/index.js';
+export type { MountLayer } from './snapshot/index.js';
 export type { AppInstance, DeclaredProperties, InstanceBase, LaidInstance, SnapshotOptions, SnapshotStore, StateSnapshot } from './snapshot/index.js';
 export {
     COMMAND_KEYS,

@@ -1,4 +1,4 @@
-import type { AppInstance } from '../core/snapshot/index.js';
+import type { AppInstance, MountLayer } from '../core/snapshot/index.js';
 import type { StreamsSource } from './streamUrl.js';
 import type { AppDocument, AppEventName, JsonObject, JsonValue } from '../core/types.js';
 
@@ -114,7 +114,9 @@ export interface RuntimeChunks {
  * Mounts the application: the document, the state to load over it, the icons it uses beyond the core set and the
  * mode (`standalone` when absent). `defaults` is the org's defaults for the app and `instance` the person's instance,
  * laid over the definition in that order as `mountApp` lays `MountOptions.layers` (the app node, the screens, the data
- * and the route), and `chunks` names the chunk scripts the
+ * and the route); `mounts` are the branches others shared that the person mounted, in their order, with `{ own: true }`
+ * where the instance goes among them (first when absent), laid over the defaults (docs/design/instance-layers-and-history.md,
+ * "Mounts"); `chunks` names the chunk scripts the
  * host serves beside the runtime page. `active` (theme overlays by kind, as `theme` messages name them), `locale` and
  * `open` (a screen to navigate to) are applied in the same task as the mount, so the first frame painted already shows
  * them; the theme and the language are the host's view and are not reported as changes
@@ -125,6 +127,7 @@ export interface LoadMessage extends Envelope<'load'> {
     state?: StateSnapshotData;
     instance?: AppInstance;
     defaults?: AppInstance;
+    mounts?: MountLayer[];
     icons?: IconsMap;
     /** The chunk scripts the host serves (`RuntimeChunks`); without `3d` a scene shows its `_fallback` */
     chunks?: RuntimeChunks;

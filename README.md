@@ -939,6 +939,12 @@ message.
   app no longer has, or whose params no longer fit, opens the start screen, and an active overlay name or kind the app
   no longer has keeps the document's; each is a `SUI-INSTANCE-STALE` warning in `MountedApp.errors`. The theme step
   lays the kept names over the document's (`MountContext.instanceActive`).
+- **Mounts** (`mounts.ts`, docs/design/instance-layers-and-history.md). A `MountLayer` is a branch someone shared,
+  `{ path, value }` at its path under `$.app` or `$.screens` (`isMountPath`), or `{ own: true }` where the person's
+  instance goes among them. `mountedLayers(instance, mounts)` turns the instance and its mounts into layers in order
+  (the instance first when `own` is absent), each branch at its path, and `mountOf(path, mounts)` names the layer
+  that wins at a path (`OWN_MOUNT` or a mount's index). The runtime's `load` takes `mounts` (at most `MAX_MOUNTS`,
+  16) and lays them over the defaults.
 - **`diffInstance(definition, current)`** returns only what differs, as a sparse object: objects recurse, other values
   (arrays whole) come from `current`, and a key `current` no longer has is `null`. Equal states give `{}`.
 

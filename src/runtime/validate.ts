@@ -23,6 +23,7 @@ import { isAppEvent } from '../core/types.js';
 import { isLanguageCode } from '../core/locale/languageCode.js';
 import { MAX_REQUEST_ID, MAX_REQUEST_NOTE } from '../core/on/types.js';
 import { EXPORT_NAME_PATTERN, EXPORT_SOURCE_PATTERN, readExportRequest } from '../core/records/index.js';
+import { isMountPath, MAX_MOUNTS } from '../core/snapshot/mounts.js';
 import type { MessageType, RuntimeMessage } from './messages.js';
 
 /** Why a message was dropped */
@@ -93,6 +94,18 @@ function isInstance(value: unknown): boolean {
     const theme = value['theme'];
     if (theme !== undefined && !(isRecord(theme) && hasOnlyKeys(theme, ['active']) && (theme['active'] === undefined || isRecord(theme['active'])))) return false;
     return value['data'] === undefined || isRecord(value['data']);
+}
+
+/** The `mounts` of a `load`: at most `MAX_MOUNTS` branches at mount paths, each a JSON value, and `{ own: true }` once at most */
+function isMounts(value: unknown): boolean {
+    if (!Array.isArray(value) || value.length > MAX_MOUNTS + 1) return false;
+    let own = 0;
+    for (const mount of value) {
+        if (!isRecord(mount)) return false;
+        if (mount['own'] === true && hasOnlyKeys(mount, ['own'])) own++;
+        else if (!(hasOnlyKeys(mount, ['path', 'value']) && typeof mount['path'] === 'string' && isMountPath(mount['path']) && (mount['value'] === undefined || isJson(mount['value'])))) return false;
+    }
+    return own <= 1;
 }
 
 /** The `chunks` of a `load`: an object of known chunk names (`CHUNK_NAMES`), each a hash of 16 lower-case hex characters */
@@ -267,13 +280,14 @@ function isOpen(value: unknown): boolean {
 /** The structural check of the fields of each type; the envelope is already known to be sound */
 const FIELD_CHECKS: Record<MessageType, (message: Record<string, unknown>) => boolean> = {
     load: (m) =>
-        hasOnlyKeys(m, ['document', 'state', 'instance', 'defaults', 'icons', 'mode', 'chunks', 'keys', 'active', 'locale', 'open', 'streams']) &&
+        hasOnlyKeys(m, ['document', 'state', 'instance', 'defaults', 'mounts', 'icons', 'mode', 'chunks', 'keys', 'active', 'locale', 'open', 'streams']) &&
         (m['mode'] === undefined || MODES.includes(m['mode'] as string)) &&
         isJsonObject(m['document']) &&
         isRecord(m['document']['app']) &&
         (m['state'] === undefined || (isRecord(m['state']) && isStateSnapshot(m['state']))) &&
         (m['instance'] === undefined || isInstance(m['instance'])) &&
         (m['defaults'] === undefined || isInstance(m['defaults'])) &&
+        (m['mounts'] === undefined || isMounts(m['mounts'])) &&
         (m['icons'] === undefined || isIconsMap(m['icons'])) &&
         (m['chunks'] === undefined || isChunks(m['chunks'])) &&
         (m['keys'] === undefined || (Array.isArray(m['keys']) && m['keys'].length <= MAX_KEYS && m['keys'].every(isKeyChord))) &&

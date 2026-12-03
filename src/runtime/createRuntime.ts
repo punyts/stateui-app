@@ -14,7 +14,8 @@ import type { ComponentOverlays } from '../core/locale/index.js';
 import { THEME_KEY, themeOverlays, themeSource } from '../core/theme/index.js';
 import { PREFIXES } from '../core/types.js';
 import type { JsonValue } from '../core/types.js';
-import type { AppInstance } from '../core/snapshot/index.js';
+import { mountedLayers } from '../core/snapshot/index.js';
+import type { AppInstance, MountLayer } from '../core/snapshot/index.js';
 import { LOCALE_STEP_NAME, createLocaleStep } from '../dom/locale/index.js';
 import { mountApp, mountSteps, registerMountStep } from '../dom/mount/index.js';
 import type { MountedApp } from '../dom/mount/index.js';
@@ -461,14 +462,19 @@ export function createRuntime(options: RuntimeCoreOptions): RuntimeCore {
         const document = options.packages?.substitute(asked.document, '$') ?? { value: asked.document, errors: [] };
         const instance = asked.instance === undefined ? undefined : options.packages?.substitute(asked.instance, '$');
         const defaults = asked.defaults === undefined ? undefined : options.packages?.substitute(asked.defaults, '$');
+        const mounts = asked.mounts?.map((mount): MountLayer =>
+            'own' in mount || mount.value === undefined || options.packages === undefined ? mount : { path: mount.path, value: options.packages.substitute(mount.value, mount.path).value }
+        );
         const packageErrors = document.errors;
         const message: LoadMessage = {
             ...asked,
             document: document.value,
             ...(instance !== undefined && { instance: instance.value }),
-            ...(defaults !== undefined && { defaults: defaults.value })
+            ...(defaults !== undefined && { defaults: defaults.value }),
+            ...(mounts !== undefined && { mounts })
         };
-        const layers = [message.defaults, message.instance].filter((layer): layer is AppInstance => layer !== undefined);
+        // Lowest first: the org's defaults, then the person's instance among the branches they mounted
+        const layers = [message.defaults, ...mountedLayers(message.instance, message.mounts)].filter((layer): layer is AppInstance => layer !== undefined);
         hostKeys = new Set(message.keys ?? []);
         urls.set(message.streams);
         documentIcons = appIconNames(message.document.icons);
@@ -850,7 +856,7 @@ export function createRuntime(options: RuntimeCoreOptions): RuntimeCore {
     function prepare(message: InboundMessage): Promise<void> | undefined {
         const packages = options.packages;
         if (packages === undefined) return undefined;
-        if (message.type === 'load') return packages.prepare([message.document, message.defaults, message.instance, message.state?.app]);
+        if (message.type === 'load') return packages.prepare([message.document, message.defaults, message.instance, message.state?.app, ...(message.mounts ?? []).map((mount) => ('own' in mount ? undefined : mount.value))]);
         if (message.type === 'write') return packages.prepare(message.writes.map((write) => write.value));
         return undefined;
     }
