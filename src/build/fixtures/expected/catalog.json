@@ -37,6 +37,7 @@
                     },
                     "hidden": {
                         "type": "boolean",
+                        "description": "Leaves the component out of the screen while true",
                         "required": false,
                         "validators": {},
                         "runtime": false,
@@ -111,6 +112,7 @@
                     },
                     "hidden": {
                         "type": "boolean",
+                        "description": "Leaves the component out of the screen while true",
                         "required": false,
                         "validators": {},
                         "runtime": false,
@@ -207,6 +209,7 @@
                     },
                     "hidden": {
                         "type": "boolean",
+                        "description": "Leaves the component out of the screen while true",
                         "required": false,
                         "validators": {},
                         "runtime": false,

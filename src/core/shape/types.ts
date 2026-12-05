@@ -109,6 +109,8 @@ export type RequiredWhen = { property: string; equals: JsonValue } | { property:
 export interface PropertyShape {
     /** One type, or a list when the property accepts several (`["array", "map"]`) */
     type: PropertyType | PropertyType[];
+    /** One plain sentence on what the property changes, for the agents that choose properties by name. Optional here; the component library requires it on every property that is not content */
+    description?: string;
     default?: JsonValue;
     required: boolean;
     /** `content` for the `_` properties an overlay may translate; absent otherwise */

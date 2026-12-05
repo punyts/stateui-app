@@ -47,13 +47,13 @@ describe('layout lists', () => {
     it('should give the settings and placement of each type', () => {
         const names = (type: keyof typeof LAYOUTS, key: 'settings' | 'placement'): string[] => Object.keys(LAYOUTS[type][key]);
 
-        expect(names('column', 'settings')).toEqual(['gap', 'align']);
-        expect(names('row', 'settings')).toEqual(['gap', 'align', 'wrap', 'collapseBelow']);
+        expect(names('column', 'settings')).toEqual(['gap', 'align', 'overflow']);
+        expect(names('row', 'settings')).toEqual(['gap', 'align', 'justify', 'wrap', 'overflow', 'collapseBelow']);
         expect(names('grid', 'settings')).toEqual(['cols', 'rows', 'gap', 'collapseBelow']);
         expect(names('region', 'settings')).toEqual(['gap', 'collapseBelow']);
         expect(names('adhoc', 'settings')).toEqual(['clip']);
-        expect(names('column', 'placement')).toEqual(['grow', 'height']);
-        expect(names('row', 'placement')).toEqual(['grow', 'height']);
+        expect(names('column', 'placement')).toEqual(['grow', 'shrink', 'basis', 'minWidth', 'maxWidth', 'height']);
+        expect(names('row', 'placement')).toEqual(['grow', 'shrink', 'basis', 'minWidth', 'maxWidth', 'height']);
         expect(names('grid', 'placement')).toEqual(['col', 'row', 'span', 'rowSpan', 'height']);
         expect(names('region', 'placement')).toEqual(['region']);
         expect(names('adhoc', 'placement')).toEqual(['x', 'y', 'right', 'bottom', 'width', 'height', 'maxWidth', 'maxHeight', 'z', 'center']);
@@ -158,7 +158,7 @@ describe('layout validator', () => {
 
         // Assert
         expect(errors.map((error) => error.code)).toEqual(['SUI-LAYOUT-SETTING']);
-        expect(errors[0]?.message).toBe('Unknown layout setting "wrap" at $.app.layout.wrap: the column layout takes "type", "gap", "align"');
+        expect(errors[0]?.message).toBe('Unknown layout setting "wrap" at $.app.layout.wrap: the column layout takes "type", "gap", "align", "overflow"');
     });
 
     it('should say which settings an adhoc layout takes', () => {

@@ -1,4 +1,4 @@
-import { HIDDEN, closedList, isArticulationName, isSharedName } from '../articulation/index.js';
+import { ARTICULATION_DESCRIPTIONS, HIDDEN, closedList, isArticulationName, isSharedName } from '../articulation/index.js';
 import type { SharedName } from '../articulation/index.js';
 import { buildError } from '../errors/index.js';
 import type { BuildError } from '../errors/index.js';
@@ -117,6 +117,9 @@ function isAllowedName(name: string): boolean {
     return NAME.test(name) && !SHAPE_RESERVED.includes(name);
 }
 
+/** The longest a property's `description` may be, in characters */
+export const MAX_DESCRIPTION_LENGTH = 200;
+
 /** A property while it is being read: the type may still be unset */
 interface PropertyDraft extends PropertyShape {
     typeSet: boolean;
@@ -150,6 +153,19 @@ export const PROPERTY_KEYS: readonly KeyRule<PropertyDraft>[] = [
             }
             draft.type = list.length === 1 ? (list[0] as PropertyType) : (list as PropertyType[]);
             draft.typeSet = true;
+        }
+    },
+    {
+        name: 'description',
+        type: 'string',
+        required: false,
+        rule(value, draft, context) {
+            const text = value as string;
+            if (text.trim() === '' || text.length > MAX_DESCRIPTION_LENGTH) {
+                context.errors.push(invalid(context, 'description'));
+                return;
+            }
+            draft.description = text;
         }
     },
     {
@@ -432,6 +448,7 @@ interface SharedEntry {
 function sharedProperty(name: SharedName, fallback: JsonValue | undefined, values: readonly string[] = closedList(name)): PropertyShape {
     return {
         type: 'string',
+        description: ARTICULATION_DESCRIPTIONS[name],
         required: false,
         ...(fallback === undefined ? {} : { default: fallback }),
         values: [...values],
@@ -554,6 +571,7 @@ export function finishShape(shape: Shape, context: RuleContext): void {
     if (context.errors.length > 0) return;
     shape.properties[HIDDEN] = {
         type: 'boolean',
+        description: ARTICULATION_DESCRIPTIONS[HIDDEN],
         required: false,
         validators: {},
         runtime: false,

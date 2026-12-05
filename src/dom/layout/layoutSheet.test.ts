@@ -64,9 +64,9 @@ describe('generateLayoutSheet', () => {
 
         // Assert
         expect(sheet).toContain(
-            '[layout=row]:has(> sui-node > [grow]:not([grow="0"])) > sui-node > :is(:not([grow]), [grow="0"]) {\n    flex-shrink: 0;\n}'
+            '[layout=row]:has(> sui-node > [grow]:not([grow="0"])) > sui-node > :is(:not([grow]), [grow="0"]):not([shrink]) {\n    flex-shrink: 0;\n}'
         );
-        expect(sheet).toContain('[layout=row] > sui-node > [grow]:not([grow="0"]) {\n    min-width: 0;\n}');
+        expect(sheet).toContain('[layout=row] > sui-node > [grow]:not([grow="0"]):not([min-width]) {\n    min-width: 0;\n}');
         expect(generateLayoutSheet('column')).not.toContain(':is(:not([grow]), [grow="0"])');
     });
 
@@ -76,10 +76,54 @@ describe('generateLayoutSheet', () => {
 
         // Assert
         expect(sheet).toContain(
-            '@container (width < 480px) {\n    [layout-host][layout=row]:not([layout-wrap="false"]) {\n        flex-wrap: wrap;\n    }\n    [layout=row] > sui-node > * {\n        max-inline-size: 100%;\n    }\n}'
+            '@container (width < 480px) {\n    [layout-host][layout=row]:not([layout-wrap="false"], [layout-overflow="scroll"]) {\n        flex-wrap: wrap;\n    }\n    [layout=row] > sui-node > * {\n        max-inline-size: 100%;\n    }\n}'
         );
         expect(sheet.indexOf('flex-wrap: wrap;\n    }\n    [layout=row]')).toBeLessThan(sheet.indexOf('[layout-collapse-below="sm"]'));
         expect(generateLayoutSheet('column')).not.toContain('max-inline-size');
+    });
+
+    it('should spread a row by justify', () => {
+        // Arrange and Act
+        const sheet = generateLayoutSheet('row');
+
+        // Assert
+        expect(sheet).toContain('[layout-host][layout=row][layout-justify="between"] {\n    justify-content: space-between;\n}');
+        expect(sheet).toContain('[layout-host][layout=row][layout-justify="end"] {\n    justify-content: flex-end;\n}');
+        expect(generateLayoutSheet('column')).not.toContain('layout-justify');
+    });
+
+    it('should shrink a child of a row or column by shrink, over the row that keeps it at its width', () => {
+        // Arrange and Act
+        const row = generateLayoutSheet('row');
+        const column = generateLayoutSheet('column');
+
+        // Assert
+        expect(row).toContain('[layout=row] > sui-node > [shrink="0"] {\n    flex-shrink: 0;\n}');
+        expect(row).toContain('[layout=row] > sui-node > [shrink="12"] {\n    flex-shrink: 12;\n}');
+        expect(column).toContain('[layout=column] > sui-node > [shrink="2"] {\n    flex-shrink: 2;\n}');
+        expect(column).toContain('[layout=column] > sui-node > [height]:not([shrink]) {\n        flex-shrink: 0;\n    }');
+    });
+
+    it('should size a child of a row or column by basis, minWidth and maxWidth', () => {
+        // Arrange and Act
+        const sheet = generateLayoutSheet('row');
+
+        // Assert
+        expect(sheet).toContain('[layout=row] > sui-node > [basis] {\n        flex-basis: attr(basis type(<length-percentage>));\n    }');
+        expect(sheet).toContain('[layout=row] > sui-node > [min-width] {\n        min-width: attr(min-width type(<length-percentage>));\n    }');
+        expect(sheet).toContain('[layout=row] > sui-node > [max-width] {\n        max-width: min(attr(max-width type(<length-percentage>)), 100%);\n    }');
+        expect(generateLayoutSheet('column')).toContain('[layout=column] > sui-node > [min-width]');
+    });
+
+    it('should scroll a row sideways and a column down for overflow scroll, keeping the children at their size', () => {
+        // Arrange and Act
+        const row = generateLayoutSheet('row');
+        const column = generateLayoutSheet('column');
+
+        // Assert
+        expect(row).toContain('[layout-host][layout=row][layout-overflow="scroll"] {\n    flex-wrap: nowrap;\n    overflow-x: auto;');
+        expect(row).toContain('[layout=row][layout-overflow="scroll"] > sui-node > :not([shrink]) {\n    flex-shrink: 0;\n}');
+        expect(column).toContain('[layout-host][layout=column][layout-overflow="scroll"] {\n    min-height: 0;\n    overflow-y: auto;');
     });
 
     it('should draw grid columns from --layout-cols', () => {

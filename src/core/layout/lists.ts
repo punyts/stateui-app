@@ -10,6 +10,12 @@ export const GAPS = ['none', 'sm', 'md', 'lg'] as const;
 
 export const ALIGNS = ['start', 'center', 'end', 'stretch'] as const;
 
+/** Where a row puts its children along its line when they leave room over: `between` spreads them to both ends */
+export const JUSTIFIES = ['start', 'center', 'end', 'between'] as const;
+
+/** What a row or column does with children that need more room than it has: `scroll` keeps them and scrolls */
+export const OVERFLOWS = ['visible', 'scroll'] as const;
+
 /** The container widths a `collapseBelow` setting names */
 export const COLLAPSE_BELOW = ['sm', 'md', 'lg', 'xl'] as const;
 
@@ -25,6 +31,12 @@ const WRAP: FieldSpec = { type: 'boolean' };
 const COUNT: FieldSpec = { type: 'integer', min: 1, max: 12 };
 const COLLAPSE: FieldSpec = { type: 'enum', values: COLLAPSE_BELOW };
 const GROW: FieldSpec = { type: 'number', min: 0, max: 12 };
+const JUSTIFY: FieldSpec = { type: 'enum', values: JUSTIFIES };
+const OVERFLOW: FieldSpec = { type: 'enum', values: OVERFLOWS };
+/** How much a child of a row or column gives up when room runs short, as `grow` is how much it takes; 0 keeps its size */
+const SHRINK: FieldSpec = { type: 'number', min: 0, max: 12 };
+/** The size along the line a child of a row or column starts from before it grows or shrinks, and its bounds across it */
+const WIDTH: FieldSpec = { type: 'size' };
 /** A length on an `adhoc` area: a dimension, or a math function of dimensions that may follow the viewport */
 const LENGTH: FieldSpec = { type: 'size' };
 /** The height of a child of a column, row or grid: what a record view or an `adhoc` area needs, since neither has one of its own */
@@ -34,8 +46,14 @@ const STACK: FieldSpec = { type: 'integer', min: 0, max: 999 };
 
 /** Each layout type with its container settings and child placement fields */
 export const LAYOUTS: Readonly<Record<LayoutType, LayoutDefinition>> = {
-    column: { settings: { gap: GAP, align: ALIGN }, placement: { grow: GROW, height: HEIGHT } },
-    row: { settings: { gap: GAP, align: ALIGN, wrap: WRAP, collapseBelow: COLLAPSE }, placement: { grow: GROW, height: HEIGHT } },
+    column: {
+        settings: { gap: GAP, align: ALIGN, overflow: OVERFLOW },
+        placement: { grow: GROW, shrink: SHRINK, basis: WIDTH, minWidth: WIDTH, maxWidth: WIDTH, height: HEIGHT }
+    },
+    row: {
+        settings: { gap: GAP, align: ALIGN, justify: JUSTIFY, wrap: WRAP, overflow: OVERFLOW, collapseBelow: COLLAPSE },
+        placement: { grow: GROW, shrink: SHRINK, basis: WIDTH, minWidth: WIDTH, maxWidth: WIDTH, height: HEIGHT }
+    },
     grid: {
         settings: { cols: COUNT, rows: COUNT, gap: GAP, collapseBelow: COLLAPSE },
         placement: { col: COUNT, row: COUNT, span: COUNT, rowSpan: COUNT, height: HEIGHT }

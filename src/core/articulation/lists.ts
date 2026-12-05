@@ -9,6 +9,18 @@ export const ARTICULATION_LISTS = {
     textRole: ['display', 'title', 'heading', 'body', 'label', 'caption', 'code']
 } as const;
 
+/** One plain sentence on what each articulation property changes, given to every shape that has it */
+export const ARTICULATION_DESCRIPTIONS = {
+    tone: 'The colour family the component draws in: neutral, accent, or the danger, warning, success and info status colours',
+    variant: 'How strongly the component is drawn: solid filled, soft tinted, outline bordered, ghost bare until hovered, link as text',
+    size: 'The size of the component: sm, md or lg scale its height, text and spacing together',
+    density: 'How much space the component leaves around and between its parts: compact, comfortable or spacious',
+    elevation: 'How far the component stands off the page: flat, raised with a light shadow, overlay with the shadow of a floating layer',
+    corners: 'The shape of the corners: rounded by the radius tokens, pill fully round, square with none',
+    textRole: 'The text style the component uses, from the theme: display, title, heading, body, label, caption or code',
+    hidden: 'Leaves the component out of the screen while true'
+} as const;
+
 /** A shared property a shape declares in `shared`; each has a closed list of values */
 export type SharedName = keyof typeof ARTICULATION_LISTS;
 

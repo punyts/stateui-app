@@ -56,10 +56,12 @@ const HASH_LENGTH = 16;
  * The gzip size gate of the frame's `core` script, a little above what it measured once `core` held only what the
  * sign-in and link pages use (2026-12-01: 283,608 bytes), raised by the key bindings, logic node commands and templated
  * texts every app runs (docs/design/stateui-page-gaps.md; 288,500 bytes), then lowered when the logic engine left
- * `core` for the `logic` package (239,406 bytes). Those pages load `core` alone, so `core` stays small: a component
+ * `core` for the `logic` package (239,406 bytes), and raised by the row and column sizing, overflow and label truncation
+ * rules of the core components, with the property descriptions left out (docs/design/component-behaviour-vocabulary.md;
+ * 246,203 bytes). Those pages load `core` alone, so `core` stays small: a component
  * that pushes it past the gate belongs in another package
  */
-export const CORE_GZIP_LIMIT = 242_000;
+export const CORE_GZIP_LIMIT = 247_000;
 
 const PACKAGES_GLOBAL = '__stateuiPackages';
 const MODULES_GLOBAL = '__stateuiModules';
@@ -107,12 +109,29 @@ function readCatalog(): { folder: string; components: CatalogComponent[] } {
     return { folder: dirname(file), components: catalog.components };
 }
 
-/** A component's library entry, as `libraryFromCatalog` makes it, without the shape's summary, which only search reads */
+/** A table of properties without their descriptions, which only agents read; a map's items table is cut the same way */
+function withoutDescriptions(table: unknown): unknown {
+    if (typeof table !== 'object' || table === null || Array.isArray(table)) return table;
+    return Object.fromEntries(
+        Object.entries(table).map(([name, property]) => {
+            if (typeof property !== 'object' || property === null || Array.isArray(property)) return [name, property];
+            const { description: _description, ...rest } = property as Record<string, unknown>;
+            return [name, typeof rest['items'] === 'object' ? { ...rest, items: withoutDescriptions(rest['items']) } : rest];
+        })
+    );
+}
+
+/**
+ * A component's library entry, as `libraryFromCatalog` makes it, without the shape's summary and the property
+ * descriptions, which only search and agents read
+ */
 function libraryEntry(component: CatalogComponent): unknown {
     if (component.tier === 'composed') return { tier: 'composed', tree: component.tree };
-    const { summary: _summary, ...shape } = component.shape ?? {};
+    const { summary: _summary, ...full } = component.shape ?? {};
+    const shape: Record<string, unknown> = { ...full, properties: withoutDescriptions(full['properties']) };
+    if (full['placement'] !== undefined) shape['placement'] = withoutDescriptions(full['placement']);
     if (component.tier === 'shape') return { tier: 'shape', shape };
-    return { tier: 'root', tag: component.tag, shape: component.placement === undefined ? shape : { ...shape, placement: component.placement } };
+    return { tier: 'root', tag: component.tag, shape: component.placement === undefined ? shape : { ...shape, placement: withoutDescriptions(component.placement) } };
 }
 
 /** The component names a composed tree uses */

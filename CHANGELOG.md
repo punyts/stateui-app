@@ -1,6 +1,16 @@
 # Changelog
 
 ## Unreleased
+- **Rows and columns size and scroll their children** (docs/design/component-behaviour-vocabulary.md). A `row` or
+  `column` child's placement takes `shrink` (0 to 12; 0 keeps it at its width), `basis`, `minWidth` and `maxWidth`
+  (sizes) beside `grow` and `height`. `row` takes `justify` (`start`, `center`, `end`, `between`), and `row` and
+  `column` take `overflow: visible | scroll`: a scrolling row stays on one line and scrolls sideways, a scrolling column
+  scrolls down, and children without `shrink` keep their size. Tests: `src/core/layout/layout.test.ts`,
+  `src/dom/layout/layoutSheet.test.ts` (justify, shrink, sizing, overflow scroll).
+- **A property shape carries a description.** `PropertyShape.description` is one sentence of at most 200 characters
+  (`MAX_DESCRIPTION_LENGTH`); the parser refuses a blank or longer one. The shared settings (`tone`, `variant`, `size`,
+  `density`, `elevation`, `corners`, `textRole`, `hidden`) take theirs from `ARTICULATION_DESCRIPTIONS`. Tests:
+  `src/build/build.test.ts` (the catalog fixture with descriptions).
 - **The build makes no theme presets.** Breaking: `presetsDir`, `buildPresets`, `readPreset`, the catalog's
   `themePresets` and the `SUI-PRESET` codes are removed; themes to start from are the theme org's (statenet's seed 5,
   docs/design/shared-themes.md). Covered by `src/build/build.test.ts` (the catalog fixture without `themePresets`).

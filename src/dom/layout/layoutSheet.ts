@@ -1,5 +1,5 @@
 import { BREAKPOINTS } from '../../core/layout/breakpoints.js';
-import { ALIGNS, COLLAPSE_BELOW, GAPS, LAYOUTS, LAYOUT_TYPES, REGIONS } from '../../core/layout/lists.js';
+import { ALIGNS, COLLAPSE_BELOW, GAPS, JUSTIFIES, LAYOUTS, LAYOUT_TYPES, REGIONS } from '../../core/layout/lists.js';
 import type { LayoutType } from '../../core/layout/lists.js';
 
 /** The flex keyword each `align` value stands for */
@@ -8,6 +8,14 @@ const ALIGN_ITEMS: Readonly<Record<(typeof ALIGNS)[number], string>> = {
     center: 'center',
     end: 'flex-end',
     stretch: 'stretch'
+};
+
+/** The flex keyword each `justify` value stands for */
+const JUSTIFY_CONTENT: Readonly<Record<(typeof JUSTIFIES)[number], string>> = {
+    start: 'flex-start',
+    center: 'center',
+    end: 'flex-end',
+    between: 'space-between'
 };
 
 /** The rows and columns of the `region` grid, as the names of its areas */
@@ -54,6 +62,43 @@ function alignRules(type: LayoutType): string[] {
     return ALIGNS.map((align) => block(container(type, 'align', align), [`align-items: ${ALIGN_ITEMS[align]}`]));
 }
 
+function justifyRules(type: LayoutType): string[] {
+    return JUSTIFIES.map((justify) => block(container(type, 'justify', justify), [`justify-content: ${JUSTIFY_CONTENT[justify]}`]));
+}
+
+/** `shrink` is a number 0 to 12 like `grow`; the sheet styles its whole values */
+function shrinkRules(type: LayoutType): string[] {
+    return Array.from({ length: 13 }, (_, shrink) => block(item(type, `shrink="${shrink}"`), [`flex-shrink: ${shrink}`]));
+}
+
+/**
+ * `basis`, `minWidth` and `maxWidth` on a child of a row or column: the size it starts from along the line before it
+ * grows or shrinks, and the least and most width it may have, read from the attributes. `maxWidth` is never more than
+ * the container, as no child of a row is
+ */
+function sizeRules(type: LayoutType): string[] {
+    const length = (name: string): string => `attr(${name} type(<length-percentage>))`;
+    const rules = [
+        block(item(type, 'basis'), [`flex-basis: ${length('basis')}`]),
+        block(item(type, 'min-width'), [`min-width: ${length('min-width')}`]),
+        block(item(type, 'max-width'), [`max-width: min(${length('max-width')}, 100%)`])
+    ];
+    return [`@supports (min-width: attr(min-width type(<length-percentage>))) {\n${rules.map(indent).join('\n')}\n}`];
+}
+
+/**
+ * `overflow: scroll`: a row keeps its children on one line at their size and scrolls sideways (it does not wrap, even
+ * on a phone); a column keeps its children at their height and scrolls down inside the height it is given. A child
+ * that names `shrink` still shrinks
+ */
+function overflowRules(type: LayoutType): string[] {
+    const scroll = container(type, 'overflow', 'scroll');
+    const declarations = type === 'row'
+        ? ['flex-wrap: nowrap', 'overflow-x: auto', 'overscroll-behavior-x: contain']
+        : ['min-height: 0', 'overflow-y: auto', 'overscroll-behavior-y: contain'];
+    return [block(scroll, declarations), block(`[layout=${type}][layout-overflow="scroll"] > sui-node > :not([shrink])`, ['flex-shrink: 0'])];
+}
+
 /** `grow` is a number 0 to 12; the sheet styles its whole values */
 function growRules(type: LayoutType): string[] {
     const spec = LAYOUTS[type].placement.grow;
@@ -70,8 +115,8 @@ function rowShrinkRules(): string[] {
     const growing = '[grow]:not([grow="0"])';
     const row = `[layout=row]:has(> sui-node > ${growing})`;
     return [
-        block(`${row} > sui-node > :is(:not([grow]), [grow="0"])`, ['flex-shrink: 0']),
-        block(`[layout=row] > sui-node > ${growing}`, ['min-width: 0'])
+        block(`${row} > sui-node > :is(:not([grow]), [grow="0"]):not([shrink])`, ['flex-shrink: 0']),
+        block(`[layout=row] > sui-node > ${growing}:not([min-width])`, ['min-width: 0'])
     ];
 }
 
@@ -80,9 +125,11 @@ function rowShrinkRules(): string[] {
  * shrink, so the height asked for is the height drawn
  */
 function heightRules(type: LayoutType): string[] {
-    const declarations = ['block-size: attr(height type(<length-percentage>))', ...(type === 'column' ? ['flex-shrink: 0'] : [])];
+    const rules = [block(item(type, 'height'), ['block-size: attr(height type(<length-percentage>))'])];
+    //a column child with a height keeps it, unless its placement gives a shrink of its own
+    if (type === 'column') rules.push(block(`${item(type, 'height')}:not([shrink])`, ['flex-shrink: 0']));
     return [`@supports (block-size: attr(height type(<length-percentage>))) {
-${indent(block(item(type, 'height'), declarations))}
+${rules.map((rule) => indent(rule)).join('\n')}
 }`];
 }
 
@@ -104,11 +151,11 @@ function gridPlacementRules(): string[] {
 /**
  * Below the `sm` breakpoint a row wraps, whether or not it names `wrap`: a phone has no room for a header of a
  * brand, links and a cart on one line, and an item that keeps its width (beside a growing one) would be cut at the
- * edge, unless it says `wrap: false` (a chat bar keeps its box and its button side by side). An item is never wider
+ * edge, unless it says `wrap: false` (a chat bar keeps its box and its button side by side) or `overflow: scroll`. An item is never wider
  * than its row. A row that names `collapseBelow` stacks instead, and that rule wins
  */
 function rowNarrowRules(): string {
-    const rules = [block(`${container('row')}:not([layout-wrap="false"])`, ['flex-wrap: wrap']), block(item('row'), ['max-inline-size: 100%'])];
+    const rules = [block(`${container('row')}:not([layout-wrap="false"], [layout-overflow="scroll"])`, ['flex-wrap: wrap']), block(item('row'), ['max-inline-size: 100%'])];
     return `@container (width < ${BREAKPOINTS.sm}px) {\n${rules.map(indent).join('\n')}\n}`;
 }
 
@@ -159,6 +206,9 @@ export function generateLayoutSheet(type: LayoutType): string {
                 ...alignRules(type),
                 ...gapRules(type),
                 ...growRules(type),
+                ...shrinkRules(type),
+                ...sizeRules(type),
+                ...overflowRules(type),
                 // A growing item may be shorter than its content, so in a column of fixed height it takes what is left
                 // and scrolls (a list, a tab's panel) instead of pushing past the column's end
                 block(`[layout=column] > sui-node > [grow]:not([grow="0"])`, ['min-height: 0']),
@@ -170,10 +220,14 @@ export function generateLayoutSheet(type: LayoutType): string {
                 block(container(type), ['display: flex', 'flex-direction: row', `gap: ${DEFAULT_GAP}`]),
                 block(container(type, 'wrap', ''), ['flex-wrap: wrap']),
                 ...alignRules(type),
+                ...justifyRules(type),
                 ...gapRules(type),
                 ...growRules(type),
                 ...heightRules(type),
                 ...rowShrinkRules(),
+                ...shrinkRules(type),
+                ...sizeRules(type),
+                ...overflowRules(type),
                 rowNarrowRules()
             );
             break;
