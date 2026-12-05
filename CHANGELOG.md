@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+- **A region child takes `minWidth` and `maxWidth`.** They bound the content width a side region's track takes, so
+  "this sidebar never narrower than 16rem" can be said. The core gate rises to 252,500 bytes (251,890). Test:
+  `src/dom/layout/layoutSheet.test.ts` ("should bound a region child…"), `src/core/layout/layout.test.ts`.
 - **Named width tokens.** The default theme has `size.width.sm`, `md` and `lg` (22rem, 32rem, 48rem), the widths of
   dialogs and forms. The core runtime package's gate rises to 251,000 bytes for `overflow: collapse` on tabs, nav
   and toolbar (250,483). Tests: `src/build/build.test.ts` (the committed catalog).

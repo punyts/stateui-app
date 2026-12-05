@@ -155,6 +155,16 @@ describe('generateLayoutSheet', () => {
         expect(sheet).toContain(`[layout=region] > sui-node > [region=${region}] {\n    grid-area: ${region};\n}`);
     });
 
+    it('should bound a region child by its minWidth and maxWidth and give it no basis', () => {
+        // Arrange and Act
+        const sheet = generateLayoutSheet('region');
+
+        // Assert
+        expect(sheet).toContain('[layout=region] > sui-node > [min-width] {');
+        expect(sheet).toContain('[layout=region] > sui-node > [max-width]');
+        expect(sheet).not.toContain('flex-basis');
+    });
+
     it('should name the nine areas of a region', () => {
         // Arrange and Act
         const sheet = generateLayoutSheet('region');

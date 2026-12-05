@@ -73,13 +73,14 @@ function shrinkRules(type: LayoutType): string[] {
 
 /**
  * `basis`, `minWidth` and `maxWidth` on a child of a row or column: the size it starts from along the line before it
- * grows or shrinks, and the least and most width it may have, read from the attributes. `maxWidth` is never more than
+ * grows or shrinks, and the least and most width it may have, read from the attributes. A region child takes
+ * `minWidth` and `maxWidth`, which bound the content width its side track takes. `maxWidth` is never more than
  * the container, as no child of a row is
  */
 function sizeRules(type: LayoutType): string[] {
     const length = (name: string): string => `attr(${name} type(<length-percentage>))`;
     const rules = [
-        block(item(type, 'basis'), [`flex-basis: ${length('basis')}`]),
+        ...('basis' in LAYOUTS[type].placement ? [block(item(type, 'basis'), [`flex-basis: ${length('basis')}`])] : []),
         block(item(type, 'min-width'), [`min-width: ${length('min-width')}`]),
         block(item(type, 'max-width'), [`max-width: min(${length('max-width')}, 100%)`])
     ];
@@ -254,7 +255,9 @@ export function generateLayoutSheet(type: LayoutType): string {
                     `gap: ${DEFAULT_GAP}`
                 ]),
                 ...gapRules(type),
-                ...REGIONS.map((region) => block(item(type, `region=${region}`), [`grid-area: ${region}`]))
+                ...REGIONS.map((region) => block(item(type, `region=${region}`), [`grid-area: ${region}`])),
+                // a side region is as wide as its content, between its minWidth and maxWidth
+                ...sizeRules(type)
             );
             break;
         case 'adhoc': {

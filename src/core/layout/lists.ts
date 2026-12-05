@@ -35,7 +35,7 @@ const JUSTIFY: FieldSpec = { type: 'enum', values: JUSTIFIES };
 const OVERFLOW: FieldSpec = { type: 'enum', values: OVERFLOWS };
 /** How much a child of a row or column gives up when room runs short, as `grow` is how much it takes; 0 keeps its size */
 const SHRINK: FieldSpec = { type: 'number', min: 0, max: 12 };
-/** The size along the line a child of a row or column starts from before it grows or shrinks, and its bounds across it */
+/** The size along the line a child of a row or column starts from before it grows or shrinks, and its bounds; on a region child, the bounds of its width (a side region sizes to its content) */
 const WIDTH: FieldSpec = { type: 'size' };
 /** A length on an `adhoc` area: a dimension, or a math function of dimensions that may follow the viewport */
 const LENGTH: FieldSpec = { type: 'size' };
@@ -58,7 +58,7 @@ export const LAYOUTS: Readonly<Record<LayoutType, LayoutDefinition>> = {
         settings: { cols: COUNT, rows: COUNT, gap: GAP, collapseBelow: COLLAPSE },
         placement: { col: COUNT, row: COUNT, span: COUNT, rowSpan: COUNT, height: HEIGHT }
     },
-    region: { settings: { gap: GAP, collapseBelow: COLLAPSE }, placement: { region: { type: 'enum', values: REGIONS } } },
+    region: { settings: { gap: GAP, collapseBelow: COLLAPSE }, placement: { region: { type: 'enum', values: REGIONS }, minWidth: WIDTH, maxWidth: WIDTH } },
     adhoc: {
         settings: { clip: WRAP },
         placement: { x: LENGTH, y: LENGTH, right: LENGTH, bottom: LENGTH, width: LENGTH, height: LENGTH, maxWidth: LENGTH, maxHeight: LENGTH, z: STACK, center: { type: 'enum', values: CENTERS } }
