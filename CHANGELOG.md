@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+- **The build makes no theme presets.** Breaking: `presetsDir`, `buildPresets`, `readPreset`, the catalog's
+  `themePresets` and the `SUI-PRESET` codes are removed; themes to start from are the theme org's (statenet's seed 5,
+  docs/design/shared-themes.md). Covered by `src/build/build.test.ts` (the catalog fixture without `themePresets`).
 - **Mounted branches are laid over the instance** (docs/design/instance-layers-and-history.md, "Mounts"). `load`
   takes `mounts`: a list of `{ path, value }` (a branch someone shared, at its path under `$.app` or `$.screens`)
   with `{ own: true }` where the instance goes, at most 16 (`MAX_MOUNTS`); the runtime lays the defaults, then the
