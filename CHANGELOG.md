@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+- **Named width tokens.** The default theme has `size.width.sm`, `md` and `lg` (22rem, 32rem, 48rem), the widths of
+  dialogs and forms. The core runtime package's gate rises to 251,000 bytes for `overflow: collapse` on tabs, nav
+  and toolbar (250,483). Tests: `src/build/build.test.ts` (the committed catalog).
 - **Rows and columns size and scroll their children** (docs/design/component-behaviour-vocabulary.md). A `row` or
   `column` child's placement takes `shrink` (0 to 12; 0 keeps it at its width), `basis`, `minWidth` and `maxWidth`
   (sizes) beside `grow` and `height`. `row` takes `justify` (`start`, `center`, `end`, `between`), and `row` and

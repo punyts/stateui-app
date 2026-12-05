@@ -723,6 +723,27 @@
                 "description": "Width and height of a large icon"
             },
             {
+                "path": "size.width.sm",
+                "type": "dimension",
+                "default": "22rem",
+                "group": "size",
+                "description": "A narrow named width, such as a small dialog"
+            },
+            {
+                "path": "size.width.md",
+                "type": "dimension",
+                "default": "32rem",
+                "group": "size",
+                "description": "A medium named width, such as a dialog or a form kept to a readable width"
+            },
+            {
+                "path": "size.width.lg",
+                "type": "dimension",
+                "default": "48rem",
+                "group": "size",
+                "description": "A wide named width, such as a large dialog"
+            },
+            {
                 "path": "icon.stroke",
                 "type": "number",
                 "default": "2",

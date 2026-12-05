@@ -253,6 +253,11 @@
             "sm": "{scale.size.1}",
             "md": "{scale.size.2}",
             "lg": "{scale.size.3}"
+        },
+        "width": {
+            "sm": "22rem",
+            "md": "32rem",
+            "lg": "48rem"
         }
     },
     "icon": {

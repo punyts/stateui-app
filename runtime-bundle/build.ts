@@ -58,10 +58,10 @@ const HASH_LENGTH = 16;
  * texts every app runs (docs/design/stateui-page-gaps.md; 288,500 bytes), then lowered when the logic engine left
  * `core` for the `logic` package (239,406 bytes), and raised by the row and column sizing, overflow and label truncation
  * rules of the core components, with the property descriptions left out (docs/design/component-behaviour-vocabulary.md;
- * 246,203 bytes). Those pages load `core` alone, so `core` stays small: a component
+ * 246,203 bytes), and by `overflow: collapse` on tabs, nav and toolbar, whose more menu each of them draws (250,483 bytes). Those pages load `core` alone, so `core` stays small: a component
  * that pushes it past the gate belongs in another package
  */
-export const CORE_GZIP_LIMIT = 247_000;
+export const CORE_GZIP_LIMIT = 251_000;
 
 const PACKAGES_GLOBAL = '__stateuiPackages';
 const MODULES_GLOBAL = '__stateuiModules';
