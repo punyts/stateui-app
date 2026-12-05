@@ -1,6 +1,17 @@
 # Changelog
 
 ## Unreleased
+- **The `bundles` part kind.** A bundle names one subject's parts by kind: `{ title, summary, sources, fits?, parts }`.
+  `PART_KINDS`, `VERSIONED_KINDS` and `HASH_KINDS` take it, `ADDRESS_KINDS` takes `bundle`
+  (`library.bundle.business.order.bundle`). `readBundle` checks the shape (`SUI-BUNDLE-SHAPE`: an unknown kind, a nested
+  bundle, bad `fits`), `bundlePartProblems` the parts the owner lacks (`SUI-BUNDLE-PART`); `fitsProblems` is the
+  `fits` check models and bundles share. A bundle's version bump: a part removed is major, one added minor. Tests:
+  `src/core/models/bundle.test.ts`, `src/core/versions/versions.test.ts`.
+- **`criticalPath(tasks, durationField, dependencies, where?)`.** A host function of logic expressions: the keys of the longest
+  chain of tasks by summed duration, first to last, through finish-to-start dependencies (`from` waits for `to`); ties
+  by key order, an empty list on a cycle, on arguments that are not maps or above 1000 tasks; `where` plans only the
+  tasks that hold its fields (`{ project: key }`). Test:
+  `src/core/logic/hostFunctions.test.ts` ("criticalPath").
 - **A region child takes `minWidth` and `maxWidth`.** They bound the content width a side region's track takes, so
   "this sidebar never narrower than 16rem" can be said. The core gate rises to 252,500 bytes (251,890). Test:
   `src/dom/layout/layoutSheet.test.ts` ("should bound a region child…"), `src/core/layout/layout.test.ts`.

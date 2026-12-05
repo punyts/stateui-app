@@ -21,11 +21,12 @@ export const HASH_KINDS: Readonly<Record<PartKind, string>> = {
     models: 'model',
     references: 'reference',
     lenses: 'lens',
-    data: 'data'
+    data: 'data',
+    bundles: 'bundle'
 };
 
 /** The part kinds that carry versions: every kind (owner, 2026-11-29) */
-export const VERSIONED_KINDS = ['apps', 'themes', 'logic', 'models', 'references', 'lenses', 'data', 'components', 'patterns'] as const satisfies readonly PartKind[];
+export const VERSIONED_KINDS = ['apps', 'themes', 'logic', 'models', 'references', 'lenses', 'data', 'components', 'patterns', 'bundles'] as const satisfies readonly PartKind[];
 
 export type VersionedKind = (typeof VERSIONED_KINDS)[number];
 

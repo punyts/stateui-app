@@ -137,6 +137,77 @@ export function ancestors(map: unknown, key: unknown, parentField: unknown = 'pa
     return found;
 }
 
+/** The most tasks `criticalPath` plans; a larger map gives an empty path */
+export const MAX_CRITICAL_PATH_TASKS = 1000;
+
+/**
+ * The keys of the longest chain of tasks by summed duration, first to last: `criticalPath($.data.tasks, 'duration',
+ * $.data.dependencies)`. `tasks` is a map of records with a number at `durationField` (anything else counts as 0);
+ * `dependencies` a map of records `{ from, to }` where `from` waits for `to` to finish (a record with a `kind` other than
+ * `finishToStart` is left out, as is one naming a key `tasks` lacks). A chain ends at a task nothing waits for; ties go
+ * to the task first in key order. A cycle, an argument that is not a map (or a field that is not a string), or more
+ * than `MAX_CRITICAL_PATH_TASKS` tasks give an empty list. With `where` only the tasks that hold its fields are planned,
+ * as `countWhere` counts them: `criticalPath($.data.work, 'duration', $.data.dependencies, { project: 'web' })`
+ */
+export function criticalPath(tasks: unknown, durationField: unknown, dependencies: unknown, where?: unknown): string[] {
+    if (!isObject(tasks as JsonValue) || !isObject(dependencies as JsonValue) || typeof durationField !== 'string') return [];
+    const records = where === undefined ? tasks as JsonObject : Object.fromEntries(Object.entries(tasks as JsonObject)
+        .filter(([, record]) => countWhere([record], where) === 1));
+    const keys = Object.keys(records);
+    if (keys.length > MAX_CRITICAL_PATH_TASKS) return [];
+    const order = new Map(keys.map((key, index) => [key, index]));
+    const before = new Map<string, Set<string>>(keys.map((key) => [key, new Set()]));
+    const after = new Map<string, Set<string>>(keys.map((key) => [key, new Set()]));
+    for (const dependency of Object.values(dependencies as JsonObject)) {
+        if (!isObject(dependency as JsonValue)) continue;
+        const { from, to, kind } = dependency as JsonObject;
+        if (kind !== undefined && kind !== 'finishToStart') continue;
+        if (typeof from !== 'string' || typeof to !== 'string' || !order.has(from) || !order.has(to)) continue;
+        before.get(from)?.add(to);
+        after.get(to)?.add(from);
+    }
+    const duration = (key: string): number => {
+        const record = records[key];
+        const value = isObject(record as JsonValue) ? (record as JsonObject)[durationField] : undefined;
+        return typeof value === 'number' && Number.isFinite(value) ? value : 0;
+    };
+    // Kahn's order, ready tasks taken in key order; a task left over sits on a cycle
+    const waiting = new Map(keys.map((key) => [key, before.get(key)?.size ?? 0]));
+    const ready = keys.filter((key) => waiting.get(key) === 0);
+    const sorted: string[] = [];
+    while (ready.length > 0) {
+        const key = ready.shift() as string;
+        sorted.push(key);
+        const next = [...(after.get(key) ?? [])].sort((a, b) => (order.get(a) ?? 0) - (order.get(b) ?? 0));
+        for (const follower of next) {
+            const left = (waiting.get(follower) ?? 0) - 1;
+            waiting.set(follower, left);
+            if (left === 0) ready.push(follower);
+        }
+        ready.sort((a, b) => (order.get(a) ?? 0) - (order.get(b) ?? 0));
+    }
+    if (sorted.length !== keys.length) return [];
+    const length = new Map<string, number>();
+    const previous = new Map<string, string>();
+    for (const key of sorted) {
+        let best: string | undefined;
+        for (const earlier of [...(before.get(key) ?? [])].sort((a, b) => (order.get(a) ?? 0) - (order.get(b) ?? 0))) {
+            if (best === undefined || (length.get(earlier) ?? 0) > (length.get(best) ?? 0)) best = earlier;
+        }
+        length.set(key, duration(key) + (best === undefined ? 0 : (length.get(best) ?? 0)));
+        if (best !== undefined) previous.set(key, best);
+    }
+    // a chain ends at a task nothing waits for, so a last task of no duration stays on it
+    let last: string | undefined;
+    for (const key of keys) {
+        if ((after.get(key)?.size ?? 0) > 0) continue;
+        if (last === undefined || (length.get(key) ?? 0) > (length.get(last) ?? 0)) last = key;
+    }
+    const path: string[] = [];
+    for (let key = last; key !== undefined; key = previous.get(key)) path.unshift(key);
+    return path;
+}
+
 /** The check digit schemes `checkDigits` knows */
 export const CHECK_DIGIT_SCHEMES = ['gtin', 'isbn', 'iban', 'luhn'] as const;
 
@@ -217,6 +288,7 @@ export const HOST_FUNCTIONS: Readonly<Record<string, (...args: unknown[]) => unk
     daysBetween,
     at,
     ancestors,
+    criticalPath,
     checkDigits,
     fill
 };

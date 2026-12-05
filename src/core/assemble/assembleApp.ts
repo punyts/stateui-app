@@ -27,7 +27,8 @@ const KIND_WORDS: Readonly<Record<PartKind, string>> = {
     lenses: 'lens',
     data: 'dataset',
     components: 'component',
-    patterns: 'pattern'
+    patterns: 'pattern',
+    bundles: 'bundle'
 };
 
 /** The unit kinds of a logic document, in the order the assembled `logic` lists them */

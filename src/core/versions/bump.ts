@@ -157,6 +157,22 @@ function lensChanges(before: JsonObject, after: JsonObject): VersionChange[] {
     return changes;
 }
 
+/** A bundle: a part it names added is minor, one removed major; its words and sources are patches, its fits minor */
+function bundleChanges(before: JsonObject, after: JsonObject): VersionChange[] {
+    const changes = textChanges(before, after, '$', ['title', 'summary', 'sources']);
+    if (!same(before['fits'], after['fits'])) changes.push({ path: '$.fits', bump: 'minor', reason: 'the fits changed' });
+    const was = objectAt(before['parts']);
+    const now = objectAt(after['parts']);
+    const names = (value: JsonValue | undefined): string[] => (Array.isArray(value) ? value.filter((name): name is string => typeof name === 'string') : []);
+    for (const kind of new Set([...Object.keys(was), ...Object.keys(now)])) {
+        const old = names(was[kind]);
+        const next = names(now[kind]);
+        if (old.some((name) => !next.includes(name))) changes.push({ path: `$.parts.${kind}`, bump: 'major', reason: 'a part was removed' });
+        if (next.some((name) => !old.includes(name))) changes.push({ path: `$.parts.${kind}`, bump: 'minor', reason: 'a part was added' });
+    }
+    return changes;
+}
+
 /**
  * The changes of any other kind, read structurally: a key removed is major, a key added or a value changed minor, a
  * word for people (`TEXT_KEYS`) a patch, entries reordered minor
@@ -184,6 +200,7 @@ function structuralChanges(before: JsonValue, after: JsonValue, path: string): V
  * retargeted, a stricter validation or a removed subtype is major; an optional field, a subtype, a default or a
  * reordering is minor; words and a looser validation are patches. A reference set: a code removed or a conversion
  * changed is major, a code added or moved minor, words patches. A lens: any change to its models or operations is major.
+ * A bundle: a part removed is major, one added minor.
  * Other kinds are read structurally (`structuralChanges`)
  */
 export function versionBump(kind: PartKind, before: Readonly<JsonObject>, after: Readonly<JsonObject>): VersionDiff {
@@ -194,6 +211,8 @@ export function versionBump(kind: PartKind, before: Readonly<JsonObject>, after:
               ? referenceChanges(before, after)
               : kind === 'lenses'
                 ? lensChanges(before, after)
-                : structuralChanges(before as JsonObject, after as JsonObject, '$');
+                : kind === 'bundles'
+                  ? bundleChanges(before, after)
+                  : structuralChanges(before as JsonObject, after as JsonObject, '$');
     return { bump: largestBump(changes), changes };
 }

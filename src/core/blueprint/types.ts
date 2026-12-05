@@ -7,7 +7,7 @@ import type { OverlayKind } from '../theme/overlays/types.js';
 import type { JsonObject, JsonValue, Node } from '../types.js';
 
 /** The roots of the owner tree that hold build-time parts and the owner's data, each keyed by part name */
-export const PART_KINDS = ['apps', 'themes', 'logic', 'models', 'references', 'lenses', 'data', 'components', 'patterns'] as const;
+export const PART_KINDS = ['apps', 'themes', 'logic', 'models', 'references', 'lenses', 'data', 'components', 'patterns', 'bundles'] as const;
 
 export type PartKind = (typeof PART_KINDS)[number];
 
@@ -256,6 +256,19 @@ export interface ModelFits {
     form?: string[];
     field?: string[];
     jurisdiction?: string[];
+}
+
+/**
+ * A bundle: a subject's parts named together, by kind (`{ models: ['business.order.order'], patterns: [...] }`). It holds
+ * no part's content and never names a bundle; every name is a part of that kind the owner has
+ */
+export interface BundlePart {
+    title: string;
+    summary: string;
+    sources: string[];
+    fits?: ModelFits;
+    parts: Partial<Record<Exclude<PartKind, 'bundles'>, string[]>>;
+    '@version'?: PartVersion;
 }
 
 /** One value of a reference set, keyed by its code */

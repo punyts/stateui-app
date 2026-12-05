@@ -2,7 +2,7 @@ import { isPartName } from '../blueprint/names.js';
 import { isVersionRange } from './semver.js';
 
 /** The first-layer keys of an owner's tree that hold parts, singular as the statenet addresses them */
-export const ADDRESS_KINDS = ['component', 'model', 'logic', 'reference', 'lens', 'theme', 'locale', 'icon'] as const;
+export const ADDRESS_KINDS = ['component', 'model', 'logic', 'reference', 'lens', 'theme', 'locale', 'icon', 'bundle'] as const;
 
 export type AddressKind = (typeof ADDRESS_KINDS)[number];
 

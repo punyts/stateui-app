@@ -12,6 +12,7 @@ export type {
     ComposedBinding,
     DataBinding,
     DatasetBinding,
+    BundlePart,
     DatasetPart,
     FieldDeclaration,
     FieldType,

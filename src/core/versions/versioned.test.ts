@@ -20,7 +20,7 @@ function released(kind: PartKind, body: JsonObject): JsonObject {
 describe('@version on every kind', () => {
     it('should version every part kind', () => {
         // Assert
-        expect([...VERSIONED_KINDS]).toEqual(['apps', 'themes', 'logic', 'models', 'references', 'lenses', 'data', 'components', 'patterns']);
+        expect([...VERSIONED_KINDS]).toEqual(['apps', 'themes', 'logic', 'models', 'references', 'lenses', 'data', 'components', 'patterns', 'bundles']);
     });
 
     it('should let an app, a logic module and a pattern carry @version and check it', () => {

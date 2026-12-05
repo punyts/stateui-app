@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { JsonObject, JsonValue } from '../types.js';
-import { MAX_ANCESTORS, MAX_MATCHES_INPUT, addDays, ancestors, at, checkDigits, countWhere, dateOf, daysBetween, matches, sumWhere } from './hostFunctions.js';
+import { MAX_ANCESTORS, MAX_CRITICAL_PATH_TASKS, MAX_MATCHES_INPUT, addDays, ancestors, at, checkDigits, countWhere, criticalPath, dateOf, daysBetween, matches, sumWhere } from './hostFunctions.js';
 import { LOGIC_FUNCTION_NAMES, LogicError, evaluate } from './values.js';
 
 const STATE: JsonObject = {
@@ -233,6 +233,89 @@ describe('host functions of logic expressions', () => {
 
     it('should name the host functions among the functions a logic expression may call', () => {
         // Assert
-        expect(LOGIC_FUNCTION_NAMES).toEqual(expect.arrayContaining(['matches', 'countWhere', 'at', 'ancestors', 'checkDigits']));
+        expect(LOGIC_FUNCTION_NAMES).toEqual(expect.arrayContaining(['matches', 'countWhere', 'at', 'ancestors', 'criticalPath', 'checkDigits']));
+    });
+});
+
+describe('criticalPath', () => {
+    const DIAMOND: JsonObject = {
+        design: { duration: 2 },
+        build: { duration: 5 },
+        write: { duration: 3 },
+        ship: { duration: 1 }
+    };
+    // `from` waits for `to`
+    const EDGES: JsonObject = {
+        d1: { from: 'build', to: 'design' },
+        d2: { from: 'write', to: 'design' },
+        d3: { from: 'ship', to: 'build' },
+        d4: { from: 'ship', to: 'write' }
+    };
+
+    it('should answer the longest chain of a diamond, first to last', () => {
+        // Act
+        const path = criticalPath(DIAMOND, 'duration', EDGES);
+
+        // Assert
+        expect(path).toEqual(['design', 'build', 'ship']);
+    });
+
+    it('should break a tie by key order and count a missing duration as 0', () => {
+        // Arrange
+        const tasks: JsonObject = { design: { duration: 2 }, build: { duration: 3 }, write: { duration: 3 }, ship: {} };
+
+        // Act
+        const path = criticalPath(tasks, 'duration', EDGES);
+
+        // Assert
+        expect(path).toEqual(['design', 'build', 'ship']);
+    });
+
+    it('should leave out dependencies that are not finish-to-start or name no task', () => {
+        // Arrange
+        const edges: JsonObject = { ...EDGES, d5: { from: 'ship', to: 'nowhere' }, d6: { from: 'write', to: 'ship', kind: 'startToStart' } };
+
+        // Act
+        const path = criticalPath(DIAMOND, 'duration', edges);
+
+        // Assert
+        expect(path).toEqual(['design', 'build', 'ship']);
+    });
+
+    it('should answer an empty list on a cycle, on arguments that are not maps and above the task limit', () => {
+        // Arrange
+        const cycle: JsonObject = { ...EDGES, d5: { from: 'design', to: 'ship' } };
+        const many = Object.fromEntries(Array.from({ length: MAX_CRITICAL_PATH_TASKS + 1 }, (_, index) => [`t${index}`, { duration: 1 }]));
+
+        // Act
+        const paths = [criticalPath(DIAMOND, 'duration', cycle), criticalPath([], 'duration', EDGES), criticalPath(DIAMOND, 'duration', null), criticalPath(DIAMOND, 3, EDGES), criticalPath(many, 'duration', {})];
+
+        // Assert
+        expect(paths).toEqual([[], [], [], [], []]);
+    });
+
+    it('should plan only the tasks that hold the fields of where', () => {
+        // Arrange
+        const tasks: JsonObject = { ...DIAMOND, build: { duration: 5, project: 'other' } };
+        const marked = Object.fromEntries(Object.entries(tasks).map(([key, task]) =>
+            [key, { project: 'web', ...(task as JsonObject) }]));
+
+        // Act
+        const path = criticalPath(marked, 'duration', EDGES, { project: 'web' });
+
+        // Assert
+        expect(path).toEqual(['design', 'write', 'ship']);
+    });
+
+    it('should be callable from a logic expression', () => {
+        // Arrange
+        const data: Record<string, JsonValue> = { tasks: DIAMOND, dependencies: EDGES };
+        const scope = { read: (path: string) => data[path.slice('$.data.'.length)], captures: {} };
+
+        // Act
+        const path = evaluate("criticalPath($.data.tasks, 'duration', $.data.dependencies)", scope);
+
+        // Assert
+        expect(path).toEqual(['design', 'build', 'ship']);
     });
 });

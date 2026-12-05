@@ -115,6 +115,14 @@ describe('addresses', () => {
         expect(parsePartReference('party')).toEqual({ target: 'party' });
         expect([parseAddress('library.model.cooking.recipe.dish'), parsePartReference('party@latest'), parsePartReference('Party')]).toEqual([undefined, undefined, undefined]);
     });
+
+    it('should read the address of a bundle', () => {
+        // Act
+        const address = parseAddress('library.bundle.business.order.bundle');
+
+        // Assert
+        expect(address).toEqual({ owner: 'library', kind: 'bundle', scope: 'business', subject: 'order', name: 'bundle' });
+    });
 });
 
 describe('partHash', () => {
@@ -202,6 +210,21 @@ describe('versionBump', () => {
 
         // Assert
         expect(bumps).toEqual(['major', 'minor', 'patch', 'major']);
+    });
+
+    it('should judge a bundle by the parts it names', () => {
+        // Arrange
+        const bundle: JsonObject = { title: 'Orders', summary: 'Orders and their items', sources: [], parts: { models: ['business.order.order', 'business.order.item'] } };
+
+        // Act
+        const bumps = [
+            versionBump('bundles', bundle, { ...bundle, parts: { models: ['business.order.order'] } }).bump,
+            versionBump('bundles', bundle, { ...bundle, parts: { models: ['business.order.order', 'business.order.item'], data: ['business.order.orders'] } }).bump,
+            versionBump('bundles', bundle, { ...bundle, title: 'Sales orders' }).bump
+        ];
+
+        // Assert
+        expect(bumps).toEqual(['major', 'minor', 'patch']);
     });
 });
 

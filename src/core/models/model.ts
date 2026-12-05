@@ -236,22 +236,22 @@ export function localFields(model: ModelPart): string[] {
 export const FIT_DIMENSIONS = ['form', 'field', 'jurisdiction'] as const;
 
 /**
- * `fits`: where a model is meant to be used, as codes per dimension (`{ form: ['enterprise'], jurisdiction: ['any'] }`):
- * an object with at least one of `form`, `field` and `jurisdiction`, each a non-empty list of distinct key names
+ * `fits`: where a part is meant to be used, as codes per dimension (`{ form: ['enterprise'], jurisdiction: ['any'] }`):
+ * an object with at least one of `form`, `field` and `jurisdiction`, each a non-empty list of distinct key names. Shared
+ * by models and bundles
  */
-function readFits(json: JsonObject, errors: BuildError[]): void {
+export function fitsProblems(json: JsonObject, shape: (path: string, reason: string) => BuildError): BuildError[] {
     const fits = json['fits'];
-    if (fits === undefined) return;
-    if (!isObject(fits) || Object.keys(fits).length === 0) {
-        errors.push(shapeError('$.fits', 'must be an object of form, field and jurisdiction codes'));
-        return;
-    }
+    if (fits === undefined) return [];
+    if (!isObject(fits) || Object.keys(fits).length === 0) return [shape('$.fits', 'must be an object of form, field and jurisdiction codes')];
+    const errors: BuildError[] = [];
     for (const [key, codes] of Object.entries(fits)) {
-        if (!(FIT_DIMENSIONS as readonly string[]).includes(key)) errors.push(shapeError(`$.fits.${key}`, `unknown key "${key}" (the keys are ${FIT_DIMENSIONS.join(', ')})`));
+        if (!(FIT_DIMENSIONS as readonly string[]).includes(key)) errors.push(shape(`$.fits.${key}`, `unknown key "${key}" (the keys are ${FIT_DIMENSIONS.join(', ')})`));
         else if (!Array.isArray(codes) || codes.length === 0 || !codes.every((code) => isKeyName(code)) || new Set(codes).size !== codes.length) {
-            errors.push(shapeError(`$.fits.${key}`, 'must be a non-empty list of distinct codes (key names)'));
+            errors.push(shape(`$.fits.${key}`, 'must be a non-empty list of distinct codes (key names)'));
         }
     }
+    return errors;
 }
 
 /** `extends`: a part reference to the base; an extension takes its base's form */
@@ -380,7 +380,7 @@ export function readModel(json: JsonValue): ReadModelResult {
         }
     }
     readLocal(json, errors);
-    readFits(json, errors);
+    errors.push(...fitsProblems(json, shapeError));
     readExtends(json, errors);
     readComposes(json, errors);
     errors.push(...versionProblems(json, 'models'));
