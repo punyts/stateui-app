@@ -1,6 +1,14 @@
 # Changelog
 
 ## Unreleased
+- **Mesh generators as logic functions.** `loft`, `revolve`, `customOf`, `mirror` and `combine` make a `mesh`'s
+  `custom` geometry from a few numbers: a tube along a path with a radius or `[width, height]` per point, a profile
+  turned about y, a primitive made editable, a half made whole across a plane, several geometries as one. Any logic
+  expression calls them by name (`"{{ loft($.data.dog.body) }}"` in a rule's `set`), so an agent shapes a mesh from
+  parameters through `ui_state_set` with no page. Results keep the `polyMesh` limits; a bad input fails the rule
+  naming the input. They run in the runtime's `logic` package; only the bare `mirror` is in `core`. `isPolyMesh` is
+  exported. Tests: `src/core/logic/meshes.test.ts`, `src/core/logic/logic.test.ts`
+  ("should build a mesh geometry from parameters with the mesh generators").
 - **Writing into a large node no longer copies the node for each value.** The node locale watcher works out the language overlay of a value written inside a node from the node's component and the keys down to the value, not from a copy of the whole node. Fix: each line a code editor wrote copied the editor with every line it had, so opening 1,700 lines of JSON froze the page for about a minute; 1,000 lines now load in 0.3 s. Tests: `src/dom/locale/nodeLocale.test.ts`, "should translate an option added one at a time to a select that holds thousands without copying the select each time".
 - **The `bundles` part kind.** A bundle names one subject's parts by kind: `{ title, summary, sources, fits?, parts }`.
   `PART_KINDS`, `VERSIONED_KINDS` and `HASH_KINDS` take it, `ADDRESS_KINDS` takes `bundle`

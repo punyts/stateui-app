@@ -1,3 +1,4 @@
+import { MESH_FUNCTIONS } from './meshes.js';
 import { isObject } from '../resolve/merge.js';
 import { compileSafePattern } from '../shape/safePattern.js';
 import { MAX_PATTERN_LENGTH } from '../shape/types.js';
@@ -290,5 +291,6 @@ export const HOST_FUNCTIONS: Readonly<Record<string, (...args: unknown[]) => unk
     ancestors,
     criticalPath,
     checkDigits,
-    fill
+    fill,
+    ...MESH_FUNCTIONS
 };

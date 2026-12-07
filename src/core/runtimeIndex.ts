@@ -317,9 +317,12 @@ export {
     multiplyMatrix,
     parsePathData,
     pathBounds,
-    transformPath
+    transformPath,
+    DEFAULT_MIRROR_WELD,
+    MIRROR_AXES,
+    mirror
 } from './geometry/index.js';
-export type { FlatSubpath, Matrix, PathBounds, PathCommand, PathCommandType, PathDataResult, PathPoint } from './geometry/index.js';
+export type { CustomGeometry, FlatSubpath, Matrix, MeshPoint, MirrorAxis, PathBounds, PathCommand, PathCommandType, PathDataResult, PathPoint } from './geometry/index.js';
 export {
     MAX_SVG_ATTRIBUTES,
     MAX_SVG_DEPTH,

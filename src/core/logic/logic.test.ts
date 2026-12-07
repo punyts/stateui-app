@@ -611,6 +611,47 @@ describe('createLogicEngine', () => {
         expect(memory.failures).toEqual([]);
     });
 
+    it('should build a mesh geometry from parameters with the mesh generators', () => {
+        // Arrange: a dog's body lofted from a few numbers, then mirrored and joined to an ear
+        const logic: LogicDocument = {
+            rules: {
+                shape: {
+                    when: { path: '$.data.dog.body' },
+                    do: [{ command: 'set', target: '$.data.dog.geometry', value: "{{ combine(loft($.data.dog.body), mirror(customOf({ kind: 'sphere', radius: 0.1, segments: 6 }), 'x')) }}" }]
+                }
+            }
+        };
+        const memory = memoryHost({ ...BASE, data: { dog: { body: { path: [[-1, 0, 0], [0, 0.1, 0], [1, 0, 0]], radii: [0, [0.3, 0.25], 0], sides: 8 } } } });
+        const engine = createLogicEngine(logic, memory.host);
+
+        // Act
+        userChange(memory, engine, '$.data.dog.body.sides', 10);
+
+        // Assert
+        const geometry = memory.get('$.data.dog.geometry') as { kind: string; vertices: unknown[]; faces: unknown[]; shading: string };
+        expect(memory.failures).toEqual([]);
+        expect(geometry.kind).toBe('custom');
+        // The loft: two tips and a ring of 10; the sphere: two poles and two rings of 6, its image sharing only the poles
+        expect(geometry.vertices.length).toBe(2 + 10 + (2 + 2 * 6) + 2 * 6);
+        expect(geometry.shading).toBe('smooth');
+    });
+
+    it('should fail a rule whose generator input is wrong, naming the input', () => {
+        // Arrange
+        const logic: LogicDocument = {
+            rules: { shape: { when: { path: '$.data.dog.body' }, do: [{ command: 'set', target: '$.data.dog.geometry', value: '{{ loft($.data.dog.body) }}' }] } }
+        };
+        const memory = memoryHost({ ...BASE, data: { dog: { body: { path: [[0, 0, 0]], radii: 1 } } } });
+        const engine = createLogicEngine(logic, memory.host);
+
+        // Act
+        userChange(memory, engine, '$.data.dog.body.radii', 2);
+
+        // Assert
+        expect(memory.get('$.data.dog.geometry')).toBeUndefined();
+        expect(JSON.stringify(memory.failures)).toContain('loft needs path');
+    });
+
     it('should stop a chain past depth 8', () => {
         const rules: NonNullable<LogicDocument['rules']> = {};
         for (let index = 0; index < 10; index += 1) {

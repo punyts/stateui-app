@@ -76,3 +76,19 @@ export { LOGIC_FUNCTION_NAMES, LOGIC_FUNCTIONS, LogicError, SCOPE_NAMES, calledN
 export type { Scope } from './values.js';
 export { CHECK_DIGIT_SCHEMES, MAX_ANCESTORS, MAX_MATCHES_INPUT } from './hostFunctions.js';
 export { WorkingCopy, covers, placed, within } from './working.js';
+export {
+    CUSTOM_OF_SEGMENTS,
+    DEFAULT_LOFT_SIDES,
+    DEFAULT_REVOLVE_SIDES,
+    MAX_GENERATOR_POINTS,
+    MAX_GENERATOR_SIDES,
+    MESH_FUNCTIONS,
+    MIN_GENERATOR_SIDES,
+    PRIMITIVE_KINDS,
+    combine,
+    customOf,
+    loft,
+    mirrorGeometry,
+    readCustomGeometry,
+    revolve
+} from './meshes.js';

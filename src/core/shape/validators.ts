@@ -127,7 +127,7 @@ function isFace(face: JsonValue, count: number): boolean {
 }
 
 /** True for a geometry that is not `custom`, or a custom one whose vertices and faces are well formed and within the limits */
-function isPolyMesh(value: JsonValue): boolean {
+export function isPolyMesh(value: JsonValue): boolean {
     if (!isObject(value) || value.kind !== 'custom') return true;
     const { vertices, faces } = value;
     if (!Array.isArray(vertices) || vertices.length > MAX_EDIT_VERTICES) return false;

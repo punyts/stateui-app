@@ -41,7 +41,18 @@ export {
     edgeAnswer,
     edgeCall,
     routeFields,
-    routeProblem
+    routeProblem,
+    CUSTOM_OF_SEGMENTS,
+    DEFAULT_LOFT_SIDES,
+    DEFAULT_REVOLVE_SIDES,
+    MAX_GENERATOR_POINTS,
+    MAX_GENERATOR_SIDES,
+    MIN_GENERATOR_SIDES,
+    PRIMITIVE_KINDS,
+    combine,
+    customOf,
+    loft,
+    revolve
 } from './logic/index.js';
 export type {
     LogicAnswer,
