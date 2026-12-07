@@ -188,12 +188,25 @@ export function createNodeLocale(options: NodeLocaleOptions): NodeLocale {
         return at(overrides, segments) ?? {};
     };
 
-    /** The nearest ancestor of `path` in the store that is a node, with the path below it */
-    const ownerOf = (segments: readonly string[]): { path: string; node: JsonObject; below: string[] } | undefined => {
+    /**
+     * The nearest ancestor of `path` in the store that is a node, with the path below it. The node holds only its
+     * component and the keys that lead down to `value`: the overlay entry at `below` depends on nothing else, and a
+     * copy of the whole node made each value written into a large one (a code editor's lines) cost the whole node
+     */
+    const ownerOf = (
+        segments: readonly string[],
+        value: JsonObject
+    ): { path: string; node: JsonObject; below: string[] } | undefined => {
         for (let depth = segments.length - 1; depth >= 0; depth--) {
             const path = [rootPath, ...segments.slice(0, depth)].join('.');
-            const value = store.get(path);
-            if (isNodeValue(value)) return { path, node: cloneJson(value as JsonObject), below: segments.slice(depth) };
+            const owner = store.get(path);
+            if (!isNodeValue(owner)) continue;
+            const below = segments.slice(depth);
+            // an overlay only reaches through objects: below a list or a text nothing of the node's applies
+            for (let step = 1; step < below.length; step++) {
+                if (!isObject(store.get([path, ...below.slice(0, step)].join('.')))) return undefined;
+            }
+            return { path, node: { component: owner.component, ...wrap(below, cloneJson(value)) }, below };
         }
         return undefined;
     };
@@ -204,7 +217,7 @@ export function createNodeLocale(options: NodeLocaleOptions): NodeLocale {
         if (holdsNode(value)) {
             return buildAppOverlay(code, value, componentOverlays, overrides, { library, composed, instances, path });
         }
-        const owner = ownerOf(segments);
+        const owner = ownerOf(segments, value);
         if (owner === undefined) return overrides;
         const ownerOverlay = buildAppOverlay(code, owner.node, componentOverlays, {}, { instances, path: owner.path });
         const entry = at(ownerOverlay, owner.below) ?? {};

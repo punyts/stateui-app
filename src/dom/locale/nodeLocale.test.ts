@@ -188,6 +188,24 @@ describe('createNodeLocale', () => {
         expect(store.get('$.app.children.pick.options.no._label')).toBe('No');
     });
 
+    it('should translate an option added one at a time to a select that holds thousands without copying the select each time', () => {
+        // Arrange
+        const { store, switchTo } = setup();
+        switchTo('de');
+        for (let index = 0; index < 3000; index++) store.set(`$.app.children.pick.options.o${index}`, { _label: `Option ${index}`, value: `${index}` });
+
+        // Act
+        const started = performance.now();
+        for (let index = 3000; index < 3200; index++) store.set(`$.app.children.pick.options.o${index}`, { _label: `Option ${index}`, value: `${index}` });
+        const elapsed = performance.now() - started;
+        store.set('$.app.children.pick.options.yes', { _label: 'Yes', value: 'yes' });
+
+        // Assert
+        expect(store.get('$.app.children.pick.options.yes._label')).toBe('Ja');
+        expect(store.get('$.app.children.pick.options.o3199._label')).toBe('Option 3199');
+        expect(elapsed).toBeLessThan(500);
+    });
+
     it('should translate nodes inside a children map added to an existing node', () => {
         // Arrange
         const { store } = setup();

@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- **Writing into a large node no longer copies the node for each value.** The node locale watcher works out the language overlay of a value written inside a node from the node's component and the keys down to the value, not from a copy of the whole node. Fix: each line a code editor wrote copied the editor with every line it had, so opening 1,700 lines of JSON froze the page for about a minute; 1,000 lines now load in 0.3 s. Tests: `src/dom/locale/nodeLocale.test.ts`, "should translate an option added one at a time to a select that holds thousands without copying the select each time".
 - **The `bundles` part kind.** A bundle names one subject's parts by kind: `{ title, summary, sources, fits?, parts }`.
   `PART_KINDS`, `VERSIONED_KINDS` and `HASH_KINDS` take it, `ADDRESS_KINDS` takes `bundle`
   (`library.bundle.business.order.bundle`). `readBundle` checks the shape (`SUI-BUNDLE-SHAPE`: an unknown kind, a nested
