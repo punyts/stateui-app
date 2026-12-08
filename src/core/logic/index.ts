@@ -82,6 +82,7 @@ export {
     DEFAULT_REVOLVE_SIDES,
     MAX_GENERATOR_POINTS,
     MAX_GENERATOR_SIDES,
+    MAX_SCATTER_POINTS,
     MESH_FUNCTIONS,
     MIN_GENERATOR_SIDES,
     PRIMITIVE_KINDS,
@@ -90,5 +91,6 @@ export {
     loft,
     mirrorGeometry,
     readCustomGeometry,
-    revolve
+    revolve,
+    scatter
 } from './meshes.js';

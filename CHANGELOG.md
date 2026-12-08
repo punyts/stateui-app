@@ -1,6 +1,13 @@
 # Changelog
 
 ## Unreleased
+- **loft turns its rings, generators take pieces, and scatter places copies on a surface**
+  (docs/design/stateui-mesh-editor.md, V6). `loft` takes `up` (one `[x, y, z]` or one per point) and `twist` (degrees,
+  one or one per point), so an oval can lie flat at one end and stand at the other. `loft` and `revolve` take a list
+  or keyed map of their inputs and make one mesh of them, each piece with an optional `mirror` axis. New
+  `scatter(geometry, count, seed?)` gives up to `MAX_SCATTER_POINTS` (2,000) seeded points `{ at, rotation }` on a
+  custom geometry's surface, the rotation standing a copy's +y on the face. Tests: `src/core/logic/meshes.test.ts`
+  ("loft up and twist", "pieces", "scatter").
 - **Mesh generators as logic functions.** `loft`, `revolve`, `customOf`, `mirror` and `combine` make a `mesh`'s
   `custom` geometry from a few numbers: a tube along a path with a radius or `[width, height]` per point, a profile
   turned about y, a primitive made editable, a half made whole across a plane, several geometries as one. Any logic

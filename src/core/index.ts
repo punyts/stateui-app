@@ -47,12 +47,14 @@ export {
     DEFAULT_REVOLVE_SIDES,
     MAX_GENERATOR_POINTS,
     MAX_GENERATOR_SIDES,
+    MAX_SCATTER_POINTS,
     MIN_GENERATOR_SIDES,
     PRIMITIVE_KINDS,
     combine,
     customOf,
     loft,
-    revolve
+    revolve,
+    scatter
 } from './logic/index.js';
 export type {
     LogicAnswer,

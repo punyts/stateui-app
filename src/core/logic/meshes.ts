@@ -116,16 +116,40 @@ function radiiOf(radii: unknown, count: number): Array<[number, number]> {
     throw new Error('loft needs radii as one number of 0 or more, or one per path point (a number, or [width, height])');
 }
 
+/** One direction for every point, or one per point; undefined where none is given */
+function directionsOf(value: unknown, count: number): Array<MeshPoint | undefined> {
+    if (value === undefined) return Array.from({ length: count }, () => undefined);
+    if (isPoint(value)) return Array.from({ length: count }, () => value);
+    if (Array.isArray(value) && value.length === count && value.every(isPoint)) return value as MeshPoint[];
+    throw new Error('loft takes up as one [x, y, z], or one per path point');
+}
+
+/** One angle in degrees for every point, or one per point; 0 where none is given */
+function twistsOf(value: unknown, count: number): number[] {
+    if (value === undefined) return Array.from({ length: count }, () => 0);
+    if (isNumber(value)) return Array.from({ length: count }, () => value);
+    if (Array.isArray(value) && value.length === count && value.every(isNumber)) return value as number[];
+    throw new Error('loft takes twist as one angle in degrees, or one per path point');
+}
+
 /**
  * A tube along a path: a ring of `sides` points at each point of `path`, at right angles to the path, its size the
  * point's radius (a number, or `[width, height]`: width sideways, height along the ring's up), joined by four-sided
- * faces. Rings keep their turn along the path (no twist), and up starts as +y, or +x for a path that starts along y. A
- * ring of radius 0 is one point, so a radius 0 at an end closes it to a tip; `caps` (true by default) closes an open
- * end with a face. Faces look outwards. Smooth by default.
+ * faces. Rings keep their turn along the path, and up starts as +y, or +x for a path that starts along y. `up` (one
+ * `[x, y, z]`, or one per point) sets the direction the height faces there, so an oval turns with the body; `twist`
+ * (degrees, one or one per point) turns each ring about the path after that. A ring of radius 0 is one point, so a
+ * radius 0 at an end closes it to a tip; `caps` (true by default) closes an open end with a face. Faces look
+ * outwards. Smooth by default. A list or a keyed map of inputs makes one mesh of them all (`pieces`); an input with
+ * `mirror` (x, y or z) adds its mirror image.
  *
- * `loft({ path: [[x, y, z], ...], radii, sides?, caps?, shading? })`
+ * `loft({ path: [[x, y, z], ...], radii, up?, twist?, sides?, caps?, shading?, mirror? })`
  */
 export function loft(input: unknown): CustomGeometry {
+    if (Array.isArray(input) || (isObject(input) && input['path'] === undefined)) return pieces(input, 'loft', loftOne);
+    return mirrored(loftOne(input), input, 'loft');
+}
+
+function loftOne(input: unknown): CustomGeometry {
     const spec = specOf(input, 'loft');
     const path = spec['path'];
     if (!Array.isArray(path) || path.length < 2 || path.length > MAX_GENERATOR_POINTS || !path.every(isPoint)) {
@@ -137,6 +161,8 @@ export function loft(input: unknown): CustomGeometry {
     const caps = spec['caps'] ?? true;
     if (typeof caps !== 'boolean') throw new Error('loft takes caps as true or false');
     const shading = shadingOf(spec, 'loft', 'smooth');
+    const ups = directionsOf(spec['up'], points.length);
+    const twists = twistsOf(spec['twist'], points.length);
 
     const tangents = points.map((point, i) => unit(sub(points[Math.min(i + 1, points.length - 1)] as MeshPoint, points[Math.max(i - 1, 0)] as MeshPoint)));
     if (tangents.some((tangent) => tangent === undefined)) throw new Error('loft needs a path whose neighbouring points differ');
@@ -150,7 +176,12 @@ export function loft(input: unknown): CustomGeometry {
         const tangent = along[i] as MeshPoint;
         // Carry up along the path: take out its part along the new tangent, so rings do not twist
         up = unit(sub(up, scaled(tangent, dot(up, tangent)))) ?? up;
-        const side = cross(tangent, up);
+        const asked = ups[i];
+        if (asked !== undefined) up = unit(sub(asked, scaled(tangent, dot(asked, tangent)))) ?? up;
+        const turn = ((twists[i] as number) * Math.PI) / 180;
+        const flat = cross(tangent, up);
+        const ringUp: MeshPoint = turn === 0 ? up : sub(scaled(up, Math.cos(turn)), scaled(flat, Math.sin(turn)));
+        const side = cross(tangent, ringUp);
         const [width, height] = radii[i] as [number, number];
         if (width === 0 && height === 0) {
             const tip = built.vertex(point);
@@ -162,9 +193,9 @@ export function loft(input: unknown): CustomGeometry {
                 const angle = (2 * Math.PI * j) / sides;
                 const [c, s] = [Math.cos(angle), Math.sin(angle)];
                 return built.vertex([
-                    point[0] + side[0] * width * c + up[0] * height * s,
-                    point[1] + side[1] * width * c + up[1] * height * s,
-                    point[2] + side[2] * width * c + up[2] * height * s
+                    point[0] + side[0] * width * c + ringUp[0] * height * s,
+                    point[1] + side[1] * width * c + ringUp[1] * height * s,
+                    point[2] + side[2] * width * c + ringUp[2] * height * s
                 ]);
             })
         );
@@ -190,9 +221,16 @@ export function loft(input: unknown): CustomGeometry {
  * that starts and ends on the axis is closed. `angle` (degrees, 360 by default) turns less than a full circle, leaving
  * the shape open at its two sides. Smooth by default.
  *
- * `revolve({ profile: [[radius, y], ...], sides?, angle?, shading? })`
+ * A list or a keyed map of inputs makes one mesh of them all; an input with `mirror` (x, y or z) adds its mirror image.
+ *
+ * `revolve({ profile: [[radius, y], ...], sides?, angle?, shading?, mirror? })`
  */
 export function revolve(input: unknown): CustomGeometry {
+    if (Array.isArray(input) || (isObject(input) && input['profile'] === undefined)) return pieces(input, 'revolve', revolveOne);
+    return mirrored(revolveOne(input), input, 'revolve');
+}
+
+function revolveOne(input: unknown): CustomGeometry {
     const spec = specOf(input, 'revolve');
     const profile = spec['profile'];
     const isProfilePoint = (point: unknown): point is [number, number] => Array.isArray(point) && point.length === 2 && point.every(isNumber) && (point[0] as number) >= 0;
@@ -229,6 +267,24 @@ function turned(profile: ReadonlyArray<readonly [number, number]>, sides: number
         }
     }
     return built;
+}
+
+/** The geometry, with its mirror image added when the input names a `mirror` axis */
+function mirrored(geometry: CustomGeometry, input: unknown, name: string): CustomGeometry {
+    const axis = isObject(input) ? input['mirror'] : undefined;
+    if (axis === undefined) return geometry;
+    if (!(MIRROR_AXES as readonly unknown[]).includes(axis)) throw new Error(`${name} takes mirror as x, y or z`);
+    return mirrorGeometry(geometry, axis);
+}
+
+/**
+ * One mesh of a list or a keyed map of a generator's inputs: each made (and mirrored when it says so), then combined.
+ * A keyed map keeps the parameters of a model's pieces by name in data (`$.data.dog.pieces.body`)
+ */
+function pieces(input: unknown, name: string, make: (spec: unknown) => CustomGeometry): CustomGeometry {
+    const list = Array.isArray(input) ? input : Object.values(input as JsonObject);
+    if (list.length === 0) throw new Error(`${name} needs an object of its inputs, or a list or keyed map of them`);
+    return combine(list.map((spec) => mirrored(make(spec), spec, name)));
 }
 
 /**
@@ -398,11 +454,100 @@ export function mirrorGeometry(geometry: unknown, axis: unknown = 'x', weld: unk
     return whole;
 }
 
+/** The most points `scatter` places: a record of each is kept in data */
+export const MAX_SCATTER_POINTS = 2000;
+
+/** A random number from 0 to 1 of a seed: the same seed gives the same numbers (mulberry32) */
+function seeded(seed: number): () => number {
+    let state = seed >>> 0;
+    return () => {
+        state = (state + 0x6d2b79f5) >>> 0;
+        let t = state;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+}
+
+/** The rotation in degrees (three.js's XYZ order) that turns +y to `normal` and then `spin` radians about it */
+function rotationTo(normal: MeshPoint, spin: number): MeshPoint {
+    // The quaternion from +y to the normal, then the spin about the normal
+    const [x, y, z] = normal;
+    let q: [number, number, number, number] = y < -0.999999 ? [1, 0, 0, 0] : (() => {
+        const w = 1 + y;
+        const length = Math.hypot(z, 0, -x, w);
+        return [z / length, 0, -x / length, w / length];
+    })();
+    const [sh, ch] = [Math.sin(spin / 2), Math.cos(spin / 2)];
+    const r: [number, number, number, number] = [x * sh, y * sh, z * sh, ch];
+    q = [
+        r[3] * q[0] + r[0] * q[3] + r[1] * q[2] - r[2] * q[1],
+        r[3] * q[1] - r[0] * q[2] + r[1] * q[3] + r[2] * q[0],
+        r[3] * q[2] + r[0] * q[1] - r[1] * q[0] + r[2] * q[3],
+        r[3] * q[3] - r[0] * q[0] - r[1] * q[1] - r[2] * q[2]
+    ];
+    const [qx, qy, qz, qw] = q;
+    const m11 = 1 - 2 * (qy * qy + qz * qz);
+    const m12 = 2 * (qx * qy - qz * qw);
+    const m13 = 2 * (qx * qz + qy * qw);
+    const m22 = 1 - 2 * (qx * qx + qz * qz);
+    const m23 = 2 * (qy * qz - qx * qw);
+    const m32 = 2 * (qy * qz + qx * qw);
+    const m33 = 1 - 2 * (qx * qx + qy * qy);
+    const ry = Math.asin(Math.max(-1, Math.min(1, m13)));
+    const [rx, rz] = Math.abs(m13) < 0.9999999 ? [Math.atan2(-m23, m33), Math.atan2(-m12, m11)] : [Math.atan2(m32, m22), 0];
+    const degrees = (radians: number): number => {
+        const value = Math.round(((radians * 180) / Math.PI) * 100) / 100;
+        return Object.is(value, -0) ? 0 : value;
+    };
+    return [degrees(rx), degrees(ry), degrees(rz)];
+}
+
+/**
+ * `count` points on the surface of a custom geometry, spread by area and fixed by `seed` (0 by default), each
+ * `{ at, rotation }`: where it is in the geometry's own space and the rotation in degrees that stands a copy's +y on
+ * the surface, turned at random about it. A `repeat3d` in the same place as the mesh draws a small shape at each
+ * (`"<-position": "$row.at"`, `"<-rotation": "$row.rotation"`): curls, fur or leaves.
+ *
+ * `scatter(geometry, count, seed?)`
+ */
+export function scatter(geometry: unknown, count: unknown, seed: unknown = 0): Array<{ at: MeshPoint; rotation: MeshPoint }> {
+    const { vertices, faces } = readCustomGeometry(geometry, 'scatter');
+    if (!Number.isInteger(count) || (count as number) < 1 || (count as number) > MAX_SCATTER_POINTS) {
+        throw new Error(`scatter needs count as a whole number from 1 to ${MAX_SCATTER_POINTS}`);
+    }
+    if (!isNumber(seed)) throw new Error('scatter takes seed as a number');
+    // Each face as a fan of triangles, with its area and normal
+    const triangles: Array<{ a: MeshPoint; b: MeshPoint; c: MeshPoint; normal: MeshPoint; area: number }> = [];
+    for (const face of faces) {
+        for (let k = 1; k + 1 < face.length; k += 1) {
+            const [a, b, c] = [vertices[face[0] as number], vertices[face[k] as number], vertices[face[k + 1] as number]] as MeshPoint[];
+            const normal = cross(sub(b as MeshPoint, a as MeshPoint), sub(c as MeshPoint, a as MeshPoint));
+            const area = Math.hypot(...normal) / 2;
+            const direction = unit(normal);
+            if (area > 0 && direction !== undefined) triangles.push({ a: a as MeshPoint, b: b as MeshPoint, c: c as MeshPoint, normal: direction, area });
+        }
+    }
+    if (triangles.length === 0) throw new Error('scatter needs a geometry with a surface');
+    const total = triangles.reduce((sum, triangle) => sum + triangle.area, 0);
+    const random = seeded(Math.floor(seed * 1000));
+    return Array.from({ length: count as number }, () => {
+        let pick = random() * total;
+        const triangle = triangles.find((item) => (pick -= item.area) <= 0) ?? (triangles[triangles.length - 1] as (typeof triangles)[number]);
+        let [u, v] = [random(), random()];
+        if (u + v > 1) [u, v] = [1 - u, 1 - v];
+        const { a, b, c } = triangle;
+        const at = [0, 1, 2].map((k) => round((a[k] as number) + ((b[k] as number) - (a[k] as number)) * u + ((c[k] as number) - (a[k] as number)) * v)) as MeshPoint;
+        return { at, rotation: rotationTo(triangle.normal, random() * 2 * Math.PI) };
+    });
+}
+
 /** The mesh generators as logic functions, by the names expressions call them */
 export const MESH_FUNCTIONS: Readonly<Record<string, (...args: unknown[]) => JsonValue>> = {
     loft: (input) => loft(input) as unknown as JsonValue,
     revolve: (input) => revolve(input) as unknown as JsonValue,
     mirror: (geometry, axis, weld) => mirrorGeometry(geometry, axis ?? 'x', weld ?? DEFAULT_MIRROR_WELD) as unknown as JsonValue,
     combine: (...inputs) => combine(...inputs) as unknown as JsonValue,
-    customOf: (input) => customOf(input) as unknown as JsonValue
+    customOf: (input) => customOf(input) as unknown as JsonValue,
+    scatter: (geometry, count, seed) => scatter(geometry, count, seed ?? 0) as unknown as JsonValue
 };
