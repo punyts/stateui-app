@@ -1,6 +1,5 @@
 import { report } from '@punyts/core';
 import type { Store } from '@punyts/state';
-import { SYNC_ORIGIN } from '@punyts/state-sync';
 import { LOGIC_FAILED_EVENT, LOGIC_ORIGIN, NOTIFY_PREFIX, createLogicEngine, createLogicIndex, logicFor, readLogic } from '../../core/logic/index.js';
 import type { FunctionLookup, LogicChange, LogicHost, LogicRequestAdapter, LogicSide, LogicWrite } from '../../core/logic/index.js';
 import type { ResolvedTree } from '../../core/on/index.js';
@@ -17,6 +16,11 @@ const WATCHED = ['$.app.$all', '$.data.$all', '$.raised.$all'];
 /** Also watched in an app with screens */
 const SCREEN_WATCHED = ['$.screens.$all', '$.route.$all'];
 const WRITE = { origin: LOGIC_ORIGIN };
+/**
+ * state-sync's `SYNC_ORIGIN`, the origin of a write the sync makes (`logic.test.ts` keeps them equal). It is copied, not
+ * imported: importing state-sync here puts its whole client in the runtime bundle's `core` script, about 46 KB
+ */
+export const SYNC_ORIGIN = 'sync';
 /** A whole top-level branch, which a sync write sets only when it loads the state */
 const BRANCH = /^\$\.[^.]+$/;
 

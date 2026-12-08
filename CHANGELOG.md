@@ -1,6 +1,11 @@
 # Changelog
 
 ## Unreleased
+- **Fix: the runtime core script is back under its size gate.** The browser logic mount imported `SYNC_ORIGIN` from
+  `@punyts/state-sync`, which put the whole sync client (Client, Holding, WriteToken, the IndexedDB store) in the runtime
+  bundle's `core` script: 264.4 KB gzipped against a 252.5 KB gate. `src/dom/mount/logic.ts` now holds a copy of the
+  constant and core is 243.0 KB again. Test: `src/dom/mount/logic.test.ts` (the copy equals state-sync's); the gate in
+  `runtime-bundle/build.ts`.
 - **Browser units of a Full-mode app run on changes synced from the server.** `startBrowserLogic` with a `side` now
   looks up sync writes (origin `sync`) as well as the store's own, not explicit, so a `runs: "browser"` rule can play a
   sound when a server machine reaches a state. A sync write of a whole top-level branch (the load at connect) starts
