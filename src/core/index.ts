@@ -262,3 +262,5 @@ export { assembleApp, declaredDataPaths, nearestNames, validateApp } from './ass
 export type { AppValidation, AppValidationError, AssembleOptions, AssembleResult, PartSource, ValidateAppOptions } from './assemble/index.js';
 export { splitDocument } from './convert/index.js';
 export type { SplitInput, SplitProblem, SplitRename, SplitResult } from './convert/index.js';
+export { FACET_GROUPS, FACET_KINDS, FACET_OVERLAYS, FACET_REASONS, facetError, facetOfPath, facetProblems, isFacet, isFacetKind, namedFacets, resolveTheme } from './theme/facets.js';
+export type { FacetKind, FacetReason, FacetedTheme, ResolvedTheme, ThemeResolution } from './theme/facets.js';

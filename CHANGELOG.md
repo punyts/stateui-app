@@ -1,6 +1,13 @@
 # Changelog
 
 ## Unreleased
+- **Themes are composed of facets.** A theme part with `facet` (palette, typography, spacing, shape, elevation or
+  motion) sets only its kind's token groups (`FACET_GROUPS`, `FACET_OVERLAYS`); a theme names facets in
+  `facets: { <kind>: <name> }`. `resolveTheme` applies them in `FACET_KINDS` order under the theme's own tokens, merges
+  overlays of one name, and keeps a token the theme sets itself over a facet's overlay. `assembleApp` resolves each
+  listed theme, records its facets as used parts, and reports a missing facet on the theme; a facet listed in
+  `uses.themes`, a facet out of its groups, or one of the wrong kind is the new `SUI-THEME-FACET`
+  (docs/design/theme-facets.md). Test: `src/core/theme/facets.test.ts`.
 - **`heading(from, to)` turns a character to where it goes.** A logic built-in: the turn about y in degrees (-180 to 180,
   2 decimals) that points +z from one floor point toward another, y left out; the same point gives 0, and a point that
   is not `[x, y, z]` fails the call. Test: `src/core/logic/meshes.test.ts` ("heading").

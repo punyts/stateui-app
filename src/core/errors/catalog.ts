@@ -135,6 +135,7 @@ export const ERROR_CATALOG = {
         template: 'Token "{name}" at {path} is a primitive token; node "{component}" at {other} may override semantic and component tokens only'
     },
     'SUI-THEME-OVERLAY': { template: 'Theme overlay "{name}" of kind "{other}" at {path} is not allowed: {key}' },
+    'SUI-THEME-FACET': { template: 'Theme "{name}" at {path} is not allowed: {reason}' },
     'SUI-THEME-CONTRAST': {
         template: 'Contrast between {token} and {other} is {actual}:1, below {limit}:1',
         severity: 'warning'

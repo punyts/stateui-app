@@ -4,6 +4,7 @@ import type { LogicDocument } from '../logic/types.js';
 import type { ComponentCategory } from '../shape/categories.js';
 import type { ValidatorOptions } from '../shape/types.js';
 import type { OverlayKind } from '../theme/overlays/types.js';
+import type { FacetKind } from '../theme/facets.js';
 import type { JsonObject, JsonValue, Node } from '../types.js';
 
 /** The roots of the owner tree that hold build-time parts and the owner's data, each keyed by part name */
@@ -137,8 +138,13 @@ export interface ThemePartOverlay {
     tokens: JsonObject;
 }
 
-/** A named theme: base tokens and overlays by name */
+/**
+ * A named theme: base tokens and overlays by name. A facet (`facet` set) holds one group of tokens (`FACET_GROUPS`) and
+ * is never listed in an app's themes; a theme may name one facet of each kind in `facets`, applied under its own tokens
+ */
 export interface ThemePart {
+    facet?: FacetKind;
+    facets?: Partial<Record<FacetKind, string>>;
     tokens: JsonObject;
     overlays?: Record<string, ThemePartOverlay>;
 }

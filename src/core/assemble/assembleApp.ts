@@ -1,5 +1,7 @@
 import { isReported, report } from '@punyts/core';
-import type { AppBlueprint, DataBinding, ModelPart, PartKind, PartRef } from '../blueprint/types.js';
+import type { AppBlueprint, DataBinding, ModelPart, PartKind, PartRef, ThemePart } from '../blueprint/types.js';
+import { facetError, isFacet, namedFacets, resolveTheme } from '../theme/facets.js';
+import type { ResolvedTheme } from '../theme/facets.js';
 import { REPORT, elapsed, reportClock } from '../report.js';
 import { EXPOSES_KEY } from '../convention/index.js';
 import { buildError } from '../errors/index.js';
@@ -233,7 +235,8 @@ function bindModules(blueprint: AppBlueprint, parts: PartSource, assembler: Asse
 /**
  * Builds the document the runtime mounts from a blueprint and the owner's parts. The first theme of `uses.themes`
  * gives `theme.tokens` and `themes` (its overlays), and `appThemes` carries every listed theme by name (tokens and
- * overlays) for switching at run time; every listed theme must exist. Each `uses.data` binding becomes
+ * overlays) for switching at run time; every listed theme must exist. Each theme is given with its facets applied
+ * (`resolveTheme`), and its facets are used parts; a facet listed in `uses.themes` is `SUI-THEME-FACET`. Each `uses.data` binding becomes
  * `data.{binding}`: the dataset's records, an empty map for a person binding, or for a composed binding the records
  * computed from its sources' datasets (each the owner's own), listed in `ephemeral` so they are never stored. No value of
  * a model's `sensitive` field reaches the document: the authority keeps those in `$.server`. Owner components named by a node of
@@ -253,17 +256,31 @@ export function assembleApp(blueprint: AppBlueprint, parts: PartSource, options:
     const document: AppDocument = { app: cloneJson(blueprint.app as unknown as JsonValue) as Node };
 
     const themes = blueprint.uses?.themes ?? [];
-    themes.forEach((name, index) => assembler.require('themes', name, `$.uses.themes.${index}`, parts.themes));
-    const first = themes[0] === undefined ? undefined : parts.themes?.[themes[0]];
-    if (first !== undefined && Object.hasOwn(parts.themes ?? {}, themes[0] as string)) {
-        document.theme = { tokens: cloneJson(first.tokens) as JsonObject };
+    const resolved = new Map<string, ResolvedTheme>();
+    themes.forEach((name, index) => {
+        const at = `$.uses.themes.${index}`;
+        if (!assembler.require('themes', name, at, parts.themes)) return;
+        const part = parts.themes?.[name] as ThemePart;
+        if (isFacet(part)) {
+            assembler.errors.push({ ...facetError('listed', name, at), part: { kind: 'themes', name } });
+            return;
+        }
+        for (const [kind, facet] of Object.entries(namedFacets(part))) {
+            // A missing facet is the theme's error, at the theme's own path
+            if (!assembler.require('themes', facet, `$.facets.${kind}`, parts.themes)) (assembler.errors[assembler.errors.length - 1] as AssembleError).part = { kind: 'themes', name };
+        }
+        const resolution = resolveTheme(name, part, parts.themes ?? {}, '$');
+        for (const facet of resolution.facets) assembler.use('themes', facet);
+        for (const { theme, ...error } of resolution.errors) assembler.errors.push({ ...error, part: { kind: 'themes', name: theme } });
+        resolved.set(name, resolution.theme);
+    });
+    const first = themes[0] === undefined ? undefined : resolved.get(themes[0]);
+    if (first !== undefined) {
+        document.theme = { tokens: first.tokens };
         if (first.overlays !== undefined) document.themes = cloneJson(first.overlays as unknown as JsonValue) as unknown as AppDocument['themes'];
     }
     const listed: NonNullable<AppDocument['appThemes']> = {};
-    for (const name of themes) {
-        const part = Object.hasOwn(parts.themes ?? {}, name) ? parts.themes?.[name] : undefined;
-        if (part !== undefined) listed[name] = cloneJson(part as unknown as JsonValue) as unknown as NonNullable<AppDocument['appThemes']>[string];
-    }
+    for (const [name, theme] of resolved) listed[name] = cloneJson(theme as unknown as JsonValue) as unknown as NonNullable<AppDocument['appThemes']>[string];
     if (Object.keys(listed).length > 0) document.appThemes = listed;
 
     const data: JsonObject = {};
