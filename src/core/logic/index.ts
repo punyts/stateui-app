@@ -97,6 +97,7 @@ export {
     displace,
     loft,
     mirrorGeometry,
+    heading,
     posedBones,
     reach,
     readCustomGeometry,

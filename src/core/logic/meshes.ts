@@ -1034,6 +1034,25 @@ function toEulerExact(m: Rotation): MeshPoint {
     return [rx, ry, rz].map((radians) => (radians * 180) / Math.PI) as MeshPoint;
 }
 
+/**
+ * The turn about y in degrees, from -180 to 180 and to 2 decimals, that points a node's +z from `from` toward `to` on the
+ * floor (their x and z; y is left out): 0 toward +z, 90 toward +x. A rule turns a character to where it goes with it.
+ * The same two points give 0
+ *
+ * `heading(from, to)`
+ */
+export function heading(from: unknown, to: unknown): number {
+    const point = (value: unknown, name: string): MeshPoint => {
+        if (!Array.isArray(value) || value.length !== 3 || !value.every((n) => typeof n === 'number' && Number.isFinite(n))) throw new Error(`heading needs ${name} as [x, y, z]`);
+        return value as unknown as MeshPoint;
+    };
+    const [a, b] = [point(from, 'from'), point(to, 'to')];
+    const dx = b[0] - a[0];
+    const dz = b[2] - a[2];
+    if (dx === 0 && dz === 0) return 0;
+    return Math.round(((Math.atan2(dx, dz) * 180) / Math.PI) * 100) / 100 + 0;
+}
+
 /** The mesh generators as logic functions, by the names expressions call them */
 export const MESH_FUNCTIONS: Readonly<Record<string, (...args: unknown[]) => JsonValue>> = {
     loft: (input) => loft(input) as unknown as JsonValue,
@@ -1046,5 +1065,6 @@ export const MESH_FUNCTIONS: Readonly<Record<string, (...args: unknown[]) => Jso
     displace: (geometry, amount, scale, seed) => displace(geometry, amount, scale ?? 0.5, seed ?? 0) as unknown as JsonValue,
     blend: (pieces, options) => blend(pieces, options ?? {}) as unknown as JsonValue,
     posedBones: (skin, pose) => posedBones(skin, pose ?? {}) as unknown as JsonValue,
-    reach: (skin, pose, chain, target, iterations) => reach(skin, pose, chain, target, iterations ?? DEFAULT_REACH_ITERATIONS) as unknown as JsonValue
+    reach: (skin, pose, chain, target, iterations) => reach(skin, pose, chain, target, iterations ?? DEFAULT_REACH_ITERATIONS) as unknown as JsonValue,
+    heading: (from, to) => heading(from, to)
 };

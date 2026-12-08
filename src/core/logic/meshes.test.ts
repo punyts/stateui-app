@@ -1,7 +1,7 @@
 import { isPolyMesh } from '../shape/validators.js';
 import type { JsonValue } from '../types.js';
 import { LOGIC_FUNCTIONS } from './values.js';
-import { blend, combine, customOf, displace, loft, MAX_BLEND_PIECES, MAX_SCATTER_POINTS, MAX_SCULPT_DABS, mirrorGeometry as mirror, posedBones, PRIMITIVE_KINDS, reach, revolve, scatter, sculpt } from './meshes.js';
+import { blend, combine, customOf, displace, loft, MAX_BLEND_PIECES, MAX_SCATTER_POINTS, MAX_SCULPT_DABS, heading, mirrorGeometry as mirror, posedBones, PRIMITIVE_KINDS, reach, revolve, scatter, sculpt } from './meshes.js';
 import type { CustomGeometry, MeshPoint } from './meshes.js';
 
 /** True when the polyMesh validator takes the geometry */
@@ -624,9 +624,27 @@ describe('mesh generators', () => {
         });
     });
 
+    describe('heading', () => {
+        it('should turn +z toward the target on the floor, leaving y out', () => {
+            // Act
+            const angles = [heading([0, 0, 0], [0, 5, 2]), heading([1, 0, 1], [3, 0, 1]), heading([0, 0, 0], [-1, 0, -1]), heading([0, 0, 0], [0, 0, -1]), heading([2, 0, 2], [2, 1, 2])];
+
+            // Assert
+            expect(angles).toEqual([0, 90, -135, 180, 0]);
+        });
+
+        it('should refuse a point that is not [x, y, z]', () => {
+            // Act
+            const call = () => heading([0, 0], [1, 0, 1]);
+
+            // Assert
+            expect(call).toThrow('heading needs from as [x, y, z]');
+        });
+    });
+
     it('should be logic functions an expression calls by name', () => {
         // Arrange
-        const names = ['loft', 'revolve', 'mirror', 'combine', 'customOf', 'scatter', 'sculpt', 'displace', 'blend', 'posedBones', 'reach'];
+        const names = ['loft', 'revolve', 'mirror', 'combine', 'customOf', 'scatter', 'sculpt', 'displace', 'blend', 'posedBones', 'reach', 'heading'];
 
         // Act
         const missing = names.filter((name) => typeof LOGIC_FUNCTIONS[name] !== 'function');

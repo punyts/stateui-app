@@ -60,6 +60,7 @@ export {
     customOf,
     displace,
     loft,
+    heading,
     posedBones,
     reach,
     revolve,

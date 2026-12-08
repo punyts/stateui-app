@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+- **`heading(from, to)` turns a character to where it goes.** A logic built-in: the turn about y in degrees (-180 to 180,
+  2 decimals) that points +z from one floor point toward another, y left out; the same point gives 0, and a point that
+  is not `[x, y, z]` fails the call. Test: `src/core/logic/meshes.test.ts` ("heading").
 - **`blend` puts its vertices on the smooth surface.** Fix: each surface-nets vertex is moved onto the surface by a few gradient steps (at most half a cell each), so a blended body is smooth rather than rippled. Test: `src/core/logic/meshes.test.ts` ("should melt two spheres", now within 0.002).
 - **Texture coordinates, sculpting, noise, the smooth merge and skeletons for meshes**
   (docs/design/stateui-mesh-editor.md, V7). A `custom` geometry takes optional `uvs`, one `[u, v]` per vertex;
