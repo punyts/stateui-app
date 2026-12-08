@@ -100,6 +100,16 @@ export interface ValidatorOptions {
      * `string` (the `text` component's `_text`), and a language overlay gives the forms its own language uses
      */
     pluralForms?: true;
+    /**
+     * The value, when it is an object, is a skeleton (`isSkin`): `bones`, at most `MAX_SKIN_BONES` by name, each
+     * `{ parent?, head: [x, y, z], tail: [x, y, z] }`, every parent a bone of the skin and no cycles. The option is `true`
+     */
+    skin?: true;
+    /**
+     * The value, when it is an object, is a pose (`isPose`): at most `MAX_SKIN_BONES` bone names, each `[rx, ry, rz]`
+     * in degrees. The option is `true`
+     */
+    pose?: true;
 }
 
 /** A property that is required only while a sibling property holds (or does not hold) a value */
@@ -251,3 +261,6 @@ export const MAX_EDIT_FACES = 4000;
 
 /** Most vertices of one face of a custom mesh geometry (the `polyMesh` validator); a face has at least 3 */
 export const MAX_FACE_SIDES = 32;
+
+/** Most bones of a skeleton (the `skin` and `pose` validators) */
+export const MAX_SKIN_BONES = 32;

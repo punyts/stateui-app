@@ -31,6 +31,7 @@ export {
     MAX_PATTERN_INPUT,
     MAX_PATTERN_LENGTH,
     MAX_POINTS,
+    MAX_SKIN_BONES,
     MAX_PURPOSES,
     MAX_PURPOSE_LENGTH,
     MAX_SUMMARY_LENGTH,
@@ -45,6 +46,10 @@ export {
     PROPERTY_TYPES,
     SHAPE_KEYS,
     VALIDATORS,
+    BONE_NAME,
+    isPolyMesh,
+    isPose,
+    isSkin,
     buildDefaults,
     colorForm,
     compileSafePattern,
@@ -320,9 +325,12 @@ export {
     transformPath,
     DEFAULT_MIRROR_WELD,
     MIRROR_AXES,
-    mirror
+    SCULPT_BRUSHES,
+    mirror,
+    sculptDab,
+    vertexNormals
 } from './geometry/index.js';
-export type { CustomGeometry, FlatSubpath, Matrix, MeshPoint, MirrorAxis, PathBounds, PathCommand, PathCommandType, PathDataResult, PathPoint } from './geometry/index.js';
+export type { CustomGeometry, FlatSubpath, Matrix, MeshPoint, MeshUv, MirrorAxis, SculptBrush, SculptDab, PathBounds, PathCommand, PathCommandType, PathDataResult, PathPoint } from './geometry/index.js';
 export {
     MAX_SVG_ATTRIBUTES,
     MAX_SVG_DEPTH,

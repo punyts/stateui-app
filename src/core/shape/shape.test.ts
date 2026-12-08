@@ -326,7 +326,7 @@ describe('parseShape', () => {
         });
 
         it('should hold exactly the closed set of validator names', () => {
-            expect(Object.keys(VALIDATORS)).toEqual(['oneOf', 'eachOf', 'pattern', 'regex', 'range', 'length', 'color', 'pathData', 'points', 'vector', 'fields', 'stream', 'polyMesh', 'vectorImage', 'pluralForms']);
+            expect(Object.keys(VALIDATORS)).toEqual(['oneOf', 'eachOf', 'pattern', 'regex', 'range', 'length', 'color', 'pathData', 'points', 'vector', 'fields', 'stream', 'polyMesh', 'vectorImage', 'pluralForms', 'skin', 'pose']);
         });
 
         it.each([

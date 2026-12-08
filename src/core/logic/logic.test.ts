@@ -631,8 +631,9 @@ describe('createLogicEngine', () => {
         const geometry = memory.get('$.data.dog.geometry') as { kind: string; vertices: unknown[]; faces: unknown[]; shading: string };
         expect(memory.failures).toEqual([]);
         expect(geometry.kind).toBe('custom');
-        // The loft: two tips and a ring of 10; the sphere: two poles and two rings of 6, its image sharing only the poles
-        expect(geometry.vertices.length).toBe(2 + 10 + (2 + 2 * 6) + 2 * 6);
+        // The loft: two tips and a ring of 10 and its seam; the sphere: two poles and two rings of 6 and their seams, its
+        // image sharing only the poles
+        expect(geometry.vertices.length).toBe(2 + 11 + (2 + 2 * 7) + 2 * 7);
         expect(geometry.shading).toBe('smooth');
     });
 

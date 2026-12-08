@@ -21,6 +21,7 @@ export {
     MAX_PATTERN_INPUT,
     MAX_PATTERN_LENGTH,
     MAX_POINTS,
+    MAX_SKIN_BONES,
     MAX_SUMMARY_LENGTH,
     OBJECT_FIELD_TYPES,
     PROPERTY_TYPES
@@ -40,7 +41,7 @@ export type {
     ValidatorOptions
 } from './types.js';
 export { isSafeUrl } from './url.js';
-export { VALIDATORS, colorForm } from './validators.js';
+export { BONE_NAME, VALIDATORS, colorForm, isPolyMesh, isPose, isSkin } from './validators.js';
 export { MAX_BRANCH_POINTS, MAX_UNBOUNDED_QUANTIFIERS, compileSafePattern, isSafePattern } from './safePattern.js';
 export type { ColorForm } from './validators.js';
 export { validateNode } from './validate.js';

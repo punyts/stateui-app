@@ -77,20 +77,31 @@ export type { Scope } from './values.js';
 export { CHECK_DIGIT_SCHEMES, MAX_ANCESTORS, MAX_MATCHES_INPUT } from './hostFunctions.js';
 export { WorkingCopy, covers, placed, within } from './working.js';
 export {
+    BLEND_KINDS,
     CUSTOM_OF_SEGMENTS,
     DEFAULT_LOFT_SIDES,
+    DEFAULT_REACH_ITERATIONS,
     DEFAULT_REVOLVE_SIDES,
+    MAX_BLEND_PIECES,
     MAX_GENERATOR_POINTS,
     MAX_GENERATOR_SIDES,
+    MAX_REACH_ITERATIONS,
     MAX_SCATTER_POINTS,
+    MAX_SCULPT_DABS,
     MESH_FUNCTIONS,
     MIN_GENERATOR_SIDES,
     PRIMITIVE_KINDS,
+    blend,
     combine,
     customOf,
+    displace,
     loft,
     mirrorGeometry,
+    posedBones,
+    reach,
     readCustomGeometry,
     revolve,
-    scatter
+    scatter,
+    sculpt
 } from './meshes.js';
+export type { PosedBone, Skin, SkinBone } from './meshes.js';

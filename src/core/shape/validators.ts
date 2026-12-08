@@ -13,6 +13,7 @@ import {
     MAX_PATTERN_INPUT,
     MAX_PATTERN_LENGTH,
     MAX_POINTS,
+    MAX_SKIN_BONES,
     OBJECT_FIELD_TYPES
 } from './types.js';
 import { isStreamRecord } from '../streams/index.js';
@@ -133,7 +134,50 @@ export function isPolyMesh(value: JsonValue): boolean {
     if (!Array.isArray(vertices) || vertices.length > MAX_EDIT_VERTICES) return false;
     if (!vertices.every((vertex) => Array.isArray(vertex) && vertex.length === 3 && vertex.every(isFiniteNumber))) return false;
     if (!Array.isArray(faces) || faces.length > MAX_EDIT_FACES) return false;
-    return faces.every((face) => isFace(face, vertices.length));
+    if (!faces.every((face) => isFace(face, vertices.length))) return false;
+    const { uvs } = value;
+    if (uvs === undefined) return true;
+    return Array.isArray(uvs) && uvs.length === vertices.length && uvs.every((uv) => Array.isArray(uv) && uv.length === 2 && uv.every(isFiniteNumber));
+}
+
+/** The names a skeleton's bones take */
+export const BONE_NAME = /^[A-Za-z_][A-Za-z0-9_-]*$/;
+
+const isVector3 = (value: JsonValue | undefined): boolean => Array.isArray(value) && value.length === 3 && value.every(isFiniteNumber);
+
+/**
+ * True for a skeleton `{ bones: { <name>: { parent?, head: [x, y, z], tail: [x, y, z] } } }`: 1 to `MAX_SKIN_BONES`
+ * bones named by `BONE_NAME`, each parent another bone of the skin, and no cycles
+ */
+export function isSkin(value: JsonValue): boolean {
+    if (!isObject(value) || Object.keys(value).some((key) => key !== 'bones')) return false;
+    const { bones } = value;
+    if (!isObject(bones)) return false;
+    const names = Object.keys(bones);
+    if (names.length === 0 || names.length > MAX_SKIN_BONES || !names.every((name) => BONE_NAME.test(name))) return false;
+    for (const name of names) {
+        const bone = bones[name];
+        if (!isObject(bone) || Object.keys(bone).some((key) => key !== 'parent' && key !== 'head' && key !== 'tail')) return false;
+        if (!isVector3(bone.head) || !isVector3(bone.tail)) return false;
+        if (bone.parent !== undefined && (typeof bone.parent !== 'string' || bone.parent === name || !Object.hasOwn(bones, bone.parent))) return false;
+    }
+    // A walk up from any bone reaches a root within as many steps as there are bones
+    return names.every((name) => {
+        let at: string | undefined = name;
+        for (let steps = 0; at !== undefined; steps += 1) {
+            if (steps > names.length) return false;
+            const parent: JsonValue | undefined = (bones[at] as { [key: string]: JsonValue }).parent;
+            at = typeof parent === 'string' ? parent : undefined;
+        }
+        return true;
+    });
+}
+
+/** True for a pose: at most `MAX_SKIN_BONES` bone names, each `[rx, ry, rz]` of finite numbers (degrees) */
+export function isPose(value: JsonValue): boolean {
+    if (!isObject(value)) return false;
+    const names = Object.keys(value);
+    return names.length <= MAX_SKIN_BONES && names.every((name) => BONE_NAME.test(name) && isVector3(value[name]));
 }
 
 function parseStream(options: JsonValue): StreamOptions | undefined {
@@ -333,6 +377,16 @@ export const VALIDATORS: { [K in ValidatorName]: ValidatorRule<K> } = {
         parse: parseTrue,
         applies: (type) => type === 'map',
         check: (value) => !isObject(value) || pluralFormsProblem(value) === undefined
+    },
+    skin: {
+        parse: parseTrue,
+        applies: (type) => type === 'object',
+        check: (value) => !isObject(value) || isSkin(value)
+    },
+    pose: {
+        parse: parseTrue,
+        applies: (type) => type === 'object' || type === 'map',
+        check: (value) => !isObject(value) || isPose(value)
     }
 };
 

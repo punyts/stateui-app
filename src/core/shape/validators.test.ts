@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_COLOR_LENGTH, MAX_EDIT_FACES, MAX_EDIT_VERTICES, MAX_FACE_SIDES, MAX_PATH_COMMANDS, MAX_PATH_DATA_LENGTH, MAX_POINTS, VALIDATORS, colorForm, parseShape, validateNode } from './index.js';
+import { MAX_COLOR_LENGTH, MAX_EDIT_FACES, MAX_EDIT_VERTICES, MAX_FACE_SIDES, MAX_PATH_COMMANDS, MAX_PATH_DATA_LENGTH, MAX_POINTS, MAX_SKIN_BONES, VALIDATORS, colorForm, parseShape, validateNode } from './index.js';
 import type { Shape } from './index.js';
 import type { JsonValue, Node } from '../types.js';
 
@@ -348,6 +348,49 @@ describe('graphics validators', () => {
             expect(passes(shape, { kind: 'custom', vertices, faces: corner(MAX_EDIT_FACES) })).toBe(true);
             expect(passes(shape, { kind: 'custom', vertices: [...vertices, [0, 0, 0]], faces: [] })).toBe(false);
             expect(passes(shape, { kind: 'custom', vertices, faces: corner(MAX_EDIT_FACES + 1) })).toBe(false);
+        });
+    });
+
+    describe('polyMesh uvs', () => {
+        const shape = shapeWith('object', { polyMesh: true });
+        const square = { kind: 'custom', vertices: [[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0]], faces: [[0, 1, 2, 3]] };
+
+        it('should accept one [u, v] per vertex and refuse any other uvs', () => {
+            // Act and assert
+            expect(passes(shape, { ...square, uvs: [[0, 0], [1, 0], [1, 1], [0, 1]] })).toBe(true);
+            expect(passes(shape, { ...square, uvs: [[0, 0], [1, 0], [1, 1]] })).toBe(false);
+            expect(passes(shape, { ...square, uvs: [[0, 0], [1, 0], [1, 1], [0, 1, 0]] })).toBe(false);
+            expect(passes(shape, { ...square, uvs: [[0, 0], [1, 0], [1, 1], [0, 'a']] })).toBe(false);
+            expect(passes(shape, { ...square, uvs: {} })).toBe(false);
+        });
+    });
+
+    describe('skin and pose', () => {
+        const skinShape = shapeWith('object', { skin: true });
+        const poseShape = shapeWith('object', { pose: true });
+        const arm = { bones: { upper: { head: [0, 0, 0], tail: [0, 1, 0] }, lower: { parent: 'upper', head: [0, 1, 0], tail: [0, 2, 0] } } };
+
+        it('should accept a skin of named bones whose parents are bones, and refuse cycles, unknown parents and bad names', () => {
+            // Arrange
+            const many = { bones: Object.fromEntries(Array.from({ length: MAX_SKIN_BONES + 1 }, (_, i) => [`b${i}`, { head: [0, 0, 0], tail: [0, 1, 0] }])) };
+            const cycle = { bones: { a: { parent: 'b', head: [0, 0, 0], tail: [0, 1, 0] }, b: { parent: 'a', head: [0, 1, 0], tail: [0, 2, 0] } } };
+
+            // Act and assert
+            expect(passes(skinShape, arm)).toBe(true);
+            expect(passes(skinShape, cycle)).toBe(false);
+            expect(passes(skinShape, { bones: { a: { parent: 'nope', head: [0, 0, 0], tail: [0, 1, 0] } } })).toBe(false);
+            expect(passes(skinShape, { bones: { '1a': { head: [0, 0, 0], tail: [0, 1, 0] } } })).toBe(false);
+            expect(passes(skinShape, { bones: { a: { head: [0, 0], tail: [0, 1, 0] } } })).toBe(false);
+            expect(passes(skinShape, { bones: {} })).toBe(false);
+            expect(passes(skinShape, many)).toBe(false);
+        });
+
+        it('should accept a pose of bone names to three angles and refuse anything else', () => {
+            // Act and assert
+            expect(passes(poseShape, {})).toBe(true);
+            expect(passes(poseShape, { upper: [0, 45, -10.5] })).toBe(true);
+            expect(passes(poseShape, { upper: [0, 45] })).toBe(false);
+            expect(passes(poseShape, { 'a b': [0, 0, 0] })).toBe(false);
         });
     });
 

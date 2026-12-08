@@ -1,6 +1,19 @@
 # Changelog
 
 ## Unreleased
+- **Texture coordinates, sculpting, noise, the smooth merge and skeletons for meshes**
+  (docs/design/stateui-mesh-editor.md, V7). A `custom` geometry takes optional `uvs`, one `[u, v]` per vertex;
+  `isPolyMesh` checks the count. `loft`, `revolve` and `customOf` give them: a ring repeats its first vertex at its end
+  with u 1 (the seam), so these meshes have one more vertex per ring. Breaking. `mirror` copies uvs to the mirrored
+  vertices; `combine` keeps them only when every input has them. New core `sculptDab(geometry, dab)` with
+  `SCULPT_BRUSHES` (`raise`, `lower`, `smooth`, `pinch`) and `vertexNormals`, shared at seams. New logic functions:
+  `sculpt(geometry, dab | dabs)` (up to `MAX_SCULPT_DABS`, 256), `displace(geometry, amount, scale?, seed?)` (seeded
+  value noise along the normals), `blend(pieces, { smooth?, cell? })` (spheres, boxes and capsules melted together by a
+  smooth minimum and surface nets, up to `MAX_BLEND_PIECES`, 64, coarsened to fit the `polyMesh` limits),
+  `posedBones(skin, pose)` and `reach(skin, pose, chain, target, iterations?)` (inverse kinematics by cyclic coordinate
+  descent). New `skin` and `pose` validators with `isSkin`, `isPose`, `BONE_NAME` and `MAX_SKIN_BONES` (32). Tests:
+  `src/core/logic/meshes.test.ts` ("texture coordinates", "sculpt", "displace", "blend", "skeletons"),
+  `src/core/geometry/sculpt.test.ts`, `src/core/shape/validators.test.ts` ("polyMesh uvs", "skin and pose").
 - **loft turns its rings, generators take pieces, and scatter places copies on a surface**
   (docs/design/stateui-mesh-editor.md, V6). `loft` takes `up` (one `[x, y, z]` or one per point) and `twist` (degrees,
   one or one per point), so an oval can lie flat at one end and stand at the other. `loft` and `revolve` take a list
