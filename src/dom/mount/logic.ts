@@ -1,5 +1,6 @@
 import { report } from '@punyts/core';
 import type { Store } from '@punyts/state';
+import { SYNC_ORIGIN } from '@punyts/state-sync';
 import { LOGIC_FAILED_EVENT, LOGIC_ORIGIN, NOTIFY_PREFIX, createLogicEngine, createLogicIndex, logicFor, readLogic } from '../../core/logic/index.js';
 import type { FunctionLookup, LogicChange, LogicHost, LogicRequestAdapter, LogicSide, LogicWrite } from '../../core/logic/index.js';
 import type { ResolvedTree } from '../../core/on/index.js';
@@ -16,6 +17,8 @@ const WATCHED = ['$.app.$all', '$.data.$all', '$.raised.$all'];
 /** Also watched in an app with screens */
 const SCREEN_WATCHED = ['$.screens.$all', '$.route.$all'];
 const WRITE = { origin: LOGIC_ORIGIN };
+/** A whole top-level branch, which a sync write sets only when it loads the state */
+const BRANCH = /^\$\.[^.]+$/;
 
 export interface BrowserLogicOptions {
     store: Store<unknown>;
@@ -46,10 +49,12 @@ function plain(value: unknown): JsonValue | undefined {
 
 /**
  * Runs the document's logic in the browser: every unit for Standalone and Persisted apps, the browser units for Full
- * ones. Only the store's own writes (untagged:
- * the user, components and `on` commands) are looked up; host and sync writes carry an origin and are skipped, so
- * several open windows of one app run each transition once. The logic's writes carry the origin `logic`, which the
- * runtime's sync capture sends and this capture skips, since the engine runs chains itself.
+ * ones. The store's own writes (untagged: the user, components and `on` commands) are looked up. Sync writes (origin
+ * `sync`: a change the authority accepted, a builder's write) are looked up only with a `side`: the browser units of a
+ * Full-mode app (which has no guards) react to what the server's units did, in every open window. Without a side they
+ * are skipped, so several open windows of one app run each transition once. A sync write of a whole branch (`$.data`
+ * at connect) is a load, not a change, and is skipped. Other origins are skipped. The logic's writes carry the origin
+ * `logic`, which the runtime's sync capture sends and this capture skips, since the engine runs chains itself.
  *
  * A guard that refuses a change undoes it (the value before the turn is written back) and raises `logic.failed`.
  * Writes are batched to a microtask like the sync capture. Timers (`after`, `debounce`) use `setTimeout` and live as
@@ -157,13 +162,15 @@ export function startBrowserLogic(options: BrowserLogicOptions): (() => void) | 
         if (kept.length > 0) engine.changes(kept);
     };
     const listener = (path: string, value: unknown, oldValue: unknown, action: string, origin?: string): void => {
-        if (origin !== undefined || action.endsWith('-child') || action === 'relink') return;
+        const synced = origin === SYNC_ORIGIN && options.side !== undefined;
+        if ((origin !== undefined && !synced) || action.endsWith('-child') || action === 'relink') return;
+        if (synced && BRANCH.test(path)) return;
         if (store.resolve(path) !== path) return;
         const old = plain(oldValue);
         const change: LogicChange = action === 'delete' || value === undefined ? { path } : { path, value: plain(value) as JsonValue };
         if (old !== undefined) change.previous = old;
-        // The app's own writes (a press, a field): the logic's carry an origin and never reach here
-        change.explicit = true;
+        // The app's own writes (a press, a field) are explicit; a synced change is the result of other logic, as the logic's own are
+        if (!synced) change.explicit = true;
         pending.push({ change, old });
         if (!scheduled) {
             scheduled = true;

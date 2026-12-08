@@ -1,6 +1,11 @@
 # Changelog
 
 ## Unreleased
+- **Browser units of a Full-mode app run on changes synced from the server.** `startBrowserLogic` with a `side` now
+  looks up sync writes (origin `sync`) as well as the store's own, not explicit, so a `runs: "browser"` rule can play a
+  sound when a server machine reaches a state. A sync write of a whole top-level branch (the load at connect) starts
+  nothing. Without a `side` (Standalone, Persisted) sync writes are still skipped. Test:
+  `src/dom/mount/logic.browser.test.ts` ("should run a browser rule on a synced change in Full mode…").
 - **Themes are composed of facets.** A theme part with `facet` (palette, typography, spacing, shape, elevation or
   motion) sets only its kind's token groups (`FACET_GROUPS`, `FACET_OVERLAYS`); a theme names facets in
   `facets: { <kind>: <name> }`. `resolveTheme` applies them in `FACET_KINDS` order under the theme's own tokens, merges

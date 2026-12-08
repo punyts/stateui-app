@@ -226,6 +226,29 @@ describe('browser logic', () => {
         expect(mounted.store!.get('$.app.children.count.text')).toBe('');
     });
 
+    it('should run a browser rule on a synced change in Full mode, and skip a synced load of a whole branch', async () => {
+        // Arrange
+        const logic = {
+            rules: {
+                local: { runs: 'browser', when: { path: '$.data.qty', is: 3 }, do: [{ command: 'set', target: '$.data.stats.count', value: 7 }] },
+                loaded: { runs: 'browser', when: { path: '$.data.items' }, do: [{ command: 'set', target: '#count.text', value: 'loaded' }] }
+            }
+        };
+        const mounted = mount(documentWith(logic), 'full');
+        const data = JSON.parse(JSON.stringify(mounted.store!.get('$.data'))) as Record<string, unknown>;
+
+        // Act
+        mounted.store!.set('$.data', data as never, { origin: 'sync' });
+        await flush();
+        mounted.store!.set('$.data.qty', 3, { origin: 'sync' });
+        await flush();
+
+        // Assert
+        expect(mounted.store!.get('$.data.qty')).toBe(3);
+        expect(mounted.store!.get('$.data.stats.count')).toBe(7);
+        expect(mounted.store!.get('$.app.children.count.text')).toBe('');
+    });
+
     it('should run every unit outside Full mode, whatever its runs says', async () => {
         // Arrange
         const logic = {
