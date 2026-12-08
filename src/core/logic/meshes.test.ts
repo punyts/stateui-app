@@ -538,7 +538,8 @@ describe('mesh generators', () => {
             expect(isClosed(lump)).toBe(true);
             expect(lump.shading).toBe('smooth');
             expect(lump.vertices.length).toBeGreaterThan(100);
-            expect(Math.max(...lump.vertices.map((v) => Math.abs(surface(v))))).toBeLessThan(0.05);
+            // Moved onto the surface, not left at the mean of the grid's crossings: a smooth body, not a lumpy one
+            expect(Math.max(...lump.vertices.map((v) => Math.abs(surface(v))))).toBeLessThan(0.002);
         });
 
         it('should make a valid mesh of pieces far apart, a box and a capsule among them', () => {

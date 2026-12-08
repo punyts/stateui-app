@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- **`blend` puts its vertices on the smooth surface.** Fix: each surface-nets vertex is moved onto the surface by a few gradient steps (at most half a cell each), so a blended body is smooth rather than rippled. Test: `src/core/logic/meshes.test.ts` ("should melt two spheres", now within 0.002).
 - **Texture coordinates, sculpting, noise, the smooth merge and skeletons for meshes**
   (docs/design/stateui-mesh-editor.md, V7). A `custom` geometry takes optional `uvs`, one `[u, v]` per vertex;
   `isPolyMesh` checks the count. `loft`, `revolve` and `customOf` give them: a ring repeats its first vertex at its end

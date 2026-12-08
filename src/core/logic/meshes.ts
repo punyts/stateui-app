@@ -766,8 +766,37 @@ export function blend(input: unknown, options: unknown = {}): CustomGeometry {
 }
 
 /**
+ * A point near the surface where a signed distance is 0 moved onto it: a few steps down the distance's gradient (taken
+ * over a tenth of a cell), each step at most half a cell, so a vertex stays by its cube and the mesh does not fold
+ */
+function onSurface(distance: (p: MeshPoint) => number, point: MeshPoint, cell: number): MeshPoint {
+    const h = cell / 10;
+    let p = point;
+    for (let step = 0; step < 3; step += 1) {
+        const d = distance(p);
+        const gradient = [0, 1, 2].map((axis) => {
+            const ahead = [...p] as MeshPoint;
+            const behind = [...p] as MeshPoint;
+            ahead[axis] = (ahead[axis] as number) + h;
+            behind[axis] = (behind[axis] as number) - h;
+            return (distance(ahead) - distance(behind)) / (2 * h);
+        }) as MeshPoint;
+        const length = gradient[0] * gradient[0] + gradient[1] * gradient[1] + gradient[2] * gradient[2];
+        if (length < 1e-12) break;
+        const scale = d / length;
+        const move = gradient.map((g) => g * scale) as MeshPoint;
+        const size = Math.hypot(...move);
+        const fit = size > cell / 2 ? cell / 2 / size : 1;
+        p = [p[0] - move[0] * fit, p[1] - move[1] * fit, p[2] - move[2] * fit];
+        if (Math.abs(d) < cell * 1e-4) break;
+    }
+    return p;
+}
+
+/**
  * The surface where a signed distance is 0, by naive surface nets on a grid of `cell` cubes over the box padded by one
- * cell: a vertex in each cube the surface crosses, at the mean of the crossings on its edges, and a four-sided face for
+ * cell: a vertex in each cube the surface crosses, at the mean of the crossings on its edges moved onto the surface
+ * (`onSurface`), and a four-sided face for
  * each grid edge the surface crosses, joining the four cubes about it. Undefined when it would pass the polyMesh limits
  */
 function surfaceNets(distance: (p: MeshPoint) => number, low: MeshPoint, high: MeshPoint, cell: number): Builder | undefined {
@@ -800,7 +829,8 @@ function surfaceNets(distance: (p: MeshPoint) => number, low: MeshPoint, high: M
                     count += 1;
                 }
                 if (built.vertices.length >= MAX_EDIT_VERTICES) return undefined;
-                vertexAt.set(at(i, j, k), built.vertex([origin[0] + (i + sum[0] / count) * cell, origin[1] + (j + sum[1] / count) * cell, origin[2] + (k + sum[2] / count) * cell]));
+                const mean: MeshPoint = [origin[0] + (i + sum[0] / count) * cell, origin[1] + (j + sum[1] / count) * cell, origin[2] + (k + sum[2] / count) * cell];
+                vertexAt.set(at(i, j, k), built.vertex(onSurface(distance, mean, cell)));
             }
         }
     }
