@@ -3,7 +3,7 @@ export type { DeclarationProblem } from './declaration.js';
 export { isPartName, isScreenName, slugifyName } from './names.js';
 export { readBlueprint } from './read.js';
 export type { ReadBlueprintResult } from './read.js';
-export { FIELD_TYPES, LENS_OPERATIONS, MODEL_FIELD_TYPES, PART_KINDS, PATTERN_KINDS, PATTERN_PARAM_TYPES } from './types.js';
+export { FIELD_TYPES, LENS_OPERATIONS, MODEL_FIELD_TYPES, PACK_LICENCES, PART_KINDS, PATTERN_KINDS, PATTERN_PARAM_TYPES } from './types.js';
 export type {
     AppBlueprint,
     BlueprintScreen,
@@ -13,6 +13,9 @@ export type {
     DataBinding,
     DatasetBinding,
     BundlePart,
+    BundleTerms,
+    PackLicence,
+    PackPrice,
     DatasetPart,
     FieldDeclaration,
     FieldType,

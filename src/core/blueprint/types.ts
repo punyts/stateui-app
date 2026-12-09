@@ -274,7 +274,29 @@ export interface BundlePart {
     sources: string[];
     fits?: ModelFits;
     parts: Partial<Record<Exclude<PartKind, 'bundles'>, string[]>>;
+    /** The terms a taker gets the parts on: a bundle with terms is a pack (docs/design/packs.md) */
+    terms?: BundleTerms;
     '@version'?: PartVersion;
+}
+
+/** How a pack is offered: only `free` can be taken until payments are built */
+export const PACK_LICENCES = ['free', 'sale', 'lease'] as const;
+export type PackLicence = (typeof PACK_LICENCES)[number];
+
+/** A pack's price: an amount in the currency's minor unit (cents), and for a lease the period it pays for */
+export interface PackPrice {
+    amount: number;
+    /** ISO 4217, such as `USD` */
+    currency: string;
+    /** A lease only */
+    period?: 'month' | 'year';
+}
+
+/** A pack's terms: its licence, the attribution its sources ask for, and for a sale or a lease its price */
+export interface BundleTerms {
+    licence: PackLicence;
+    credit?: string;
+    price?: PackPrice;
 }
 
 /** One value of a reference set, keyed by its code */

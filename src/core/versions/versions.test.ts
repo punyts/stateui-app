@@ -220,11 +220,13 @@ describe('versionBump', () => {
         const bumps = [
             versionBump('bundles', bundle, { ...bundle, parts: { models: ['business.order.order'] } }).bump,
             versionBump('bundles', bundle, { ...bundle, parts: { models: ['business.order.order', 'business.order.item'], data: ['business.order.orders'] } }).bump,
-            versionBump('bundles', bundle, { ...bundle, title: 'Sales orders' }).bump
+            versionBump('bundles', bundle, { ...bundle, title: 'Sales orders' }).bump,
+            versionBump('bundles', { ...bundle, terms: { licence: 'free' } }, { ...bundle, terms: { licence: 'free', credit: 'Ours' } }).bump,
+            versionBump('bundles', { ...bundle, terms: { licence: 'free' } }, { ...bundle, terms: { licence: 'sale', price: { amount: 100, currency: 'USD' } } }).bump
         ];
 
         // Assert
-        expect(bumps).toEqual(['major', 'minor', 'patch']);
+        expect(bumps).toEqual(['major', 'minor', 'patch', 'patch', 'minor']);
     });
 });
 

@@ -157,10 +157,17 @@ function lensChanges(before: JsonObject, after: JsonObject): VersionChange[] {
     return changes;
 }
 
-/** A bundle: a part it names added is minor, one removed major; its words and sources are patches, its fits minor */
+/**
+ * A bundle: a part it names added is minor, one removed major; its words and sources are patches, its fits minor; its
+ * terms' credit a patch, its licence or price minor
+ */
 function bundleChanges(before: JsonObject, after: JsonObject): VersionChange[] {
     const changes = textChanges(before, after, '$', ['title', 'summary', 'sources']);
     if (!same(before['fits'], after['fits'])) changes.push({ path: '$.fits', bump: 'minor', reason: 'the fits changed' });
+    const termsWas = objectAt(before['terms']);
+    const termsNow = objectAt(after['terms']);
+    if (!same(termsWas['licence'], termsNow['licence']) || !same(termsWas['price'], termsNow['price'])) changes.push({ path: '$.terms', bump: 'minor', reason: 'the terms changed' });
+    else if (!same(termsWas['credit'], termsNow['credit'])) changes.push({ path: '$.terms.credit', bump: 'patch', reason: 'the credit changed' });
     const was = objectAt(before['parts']);
     const now = objectAt(after['parts']);
     const names = (value: JsonValue | undefined): string[] => (Array.isArray(value) ? value.filter((name): name is string => typeof name === 'string') : []);

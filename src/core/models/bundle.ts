@@ -1,6 +1,6 @@
 import { isPartName } from '../blueprint/names.js';
-import { PART_KINDS } from '../blueprint/types.js';
-import type { BundlePart, PartKind } from '../blueprint/types.js';
+import { PACK_LICENCES, PART_KINDS } from '../blueprint/types.js';
+import type { BundlePart, BundleTerms, PartKind } from '../blueprint/types.js';
 import { buildError } from '../errors/index.js';
 import type { BuildError } from '../errors/index.js';
 import { isObject } from '../resolve/merge.js';
@@ -8,7 +8,9 @@ import type { JsonValue } from '../types.js';
 import { VERSION_KEY, versionProblems } from '../versions/hash.js';
 import { fitsProblems } from './model.js';
 
-const BUNDLE_KEYS = ['title', 'summary', 'sources', 'fits', 'parts', VERSION_KEY];
+const BUNDLE_KEYS = ['title', 'summary', 'sources', 'fits', 'parts', 'terms', VERSION_KEY];
+const TERMS_KEYS = ['licence', 'credit', 'price'];
+const PRICE_KEYS = ['amount', 'currency', 'period'];
 
 /** The kinds a bundle may name: every part kind but `bundles` */
 export type BundledKind = Exclude<PartKind, 'bundles'>;
@@ -43,8 +45,48 @@ function partsProblems(parts: JsonValue | undefined): BuildError[] {
 }
 
 /**
+ * The problems of `terms`: a licence from `PACK_LICENCES`, an optional credit (a non-empty string), and a price for a
+ * sale or a lease only (`{ amount, currency, period? }`: a whole amount in the minor unit, an ISO 4217 code, and a
+ * period for a lease only, which needs one)
+ */
+function termsProblems(terms: JsonValue | undefined): BuildError[] {
+    if (terms === undefined) return [];
+    if (!isObject(terms)) return [shapeError('$.terms', 'must be an object { "licence", "credit"?, "price"? }')];
+    const errors: BuildError[] = [];
+    for (const key of Object.keys(terms)) {
+        if (!TERMS_KEYS.includes(key)) errors.push(shapeError(`$.terms.${key}`, `unknown key "${key}"`));
+    }
+    const licence = terms['licence'];
+    if (typeof licence !== 'string' || !(PACK_LICENCES as readonly string[]).includes(licence)) errors.push(shapeError('$.terms.licence', `must be one of ${PACK_LICENCES.join(', ')}`));
+    if (terms['credit'] !== undefined && !isText(terms['credit'])) errors.push(shapeError('$.terms.credit', 'needs a non-empty string'));
+    const price = terms['price'];
+    if (licence === 'free') {
+        if (price !== undefined) errors.push(shapeError('$.terms.price', 'a free pack has no price'));
+        return errors;
+    }
+    if (licence !== 'sale' && licence !== 'lease') return errors;
+    if (!isObject(price)) return [...errors, shapeError('$.terms.price', `a ${licence} needs a price { "amount", "currency"${licence === 'lease' ? ', "period"' : ''} }`)];
+    for (const key of Object.keys(price)) {
+        if (!PRICE_KEYS.includes(key)) errors.push(shapeError(`$.terms.price.${key}`, `unknown key "${key}"`));
+    }
+    const amount = price['amount'];
+    if (typeof amount !== 'number' || !Number.isInteger(amount) || amount <= 0) errors.push(shapeError('$.terms.price.amount', "must be a whole number above 0, in the currency's minor unit"));
+    if (typeof price['currency'] !== 'string' || !/^[A-Z]{3}$/.test(price['currency'])) errors.push(shapeError('$.terms.price.currency', 'must be an ISO 4217 code such as USD'));
+    const period = price['period'];
+    if (licence === 'lease' && period !== 'month' && period !== 'year') errors.push(shapeError('$.terms.price.period', 'a lease needs a period: month or year'));
+    if (licence === 'sale' && period !== undefined) errors.push(shapeError('$.terms.price.period', 'a sale has no period'));
+    return errors;
+}
+
+/** Whether a bundle can be taken now: one with no terms, or a free pack */
+export function isTakeable(bundle: { terms?: BundleTerms | undefined }): boolean {
+    return bundle.terms === undefined || bundle.terms.licence === 'free';
+}
+
+/**
  * Reads a bundle: a `title` and a `summary` (non-empty strings), `sources` (a list of non-empty strings), an optional
- * `fits` (the model `fits` shape), `parts` (part names by kind, any kind but `bundles`) and a well-formed `@version`.
+ * `fits` (the model `fits` shape), `parts` (part names by kind, any kind but `bundles`), optional `terms` (a pack's
+ * licence, credit and price) and a well-formed `@version`.
  * Each problem is `SUI-BUNDLE-SHAPE` (or `SUI-VERSION-SHAPE`) with its path. Whether the owner has the parts it names
  * is `bundlePartProblems`
  */
@@ -61,6 +103,7 @@ export function readBundle(json: JsonValue): ReadBundleResult {
     if (!Array.isArray(sources) || !sources.every(isText)) errors.push(shapeError('$.sources', 'must be a list of non-empty strings'));
     errors.push(...fitsProblems(json, shapeError));
     errors.push(...partsProblems(json['parts']));
+    errors.push(...termsProblems(json['terms']));
     errors.push(...versionProblems(json, 'bundles'));
     if (errors.length > 0) return { errors };
     return { bundle: json as unknown as BundlePart, errors: [] };

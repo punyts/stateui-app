@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { JsonObject } from '../types.js';
-import { bundlePartProblems, bundleParts, readBundle } from './bundle.js';
+import { bundlePartProblems, bundleParts, isTakeable, readBundle } from './bundle.js';
 
 const BUNDLE: JsonObject = {
     title: 'Orders',
@@ -39,6 +39,47 @@ describe('readBundle', () => {
             'Bundle at $.fits.size is not valid: unknown key "size" (the keys are form, field, jurisdiction)',
             'Bundle at $.parts.widgets is not valid: unknown part kind "widgets" (the kinds are apps, themes, logic, models, references, lenses, data, components, patterns)',
             'Bundle at $.parts.bundles is not valid: a bundle never names a bundle'
+        ]);
+    });
+});
+
+describe('bundle terms', () => {
+    it('should read a free pack with its credit, and a lease and a sale with their prices', () => {
+        // Arrange
+        const free: JsonObject = { ...BUNDLE, terms: { licence: 'free', credit: 'Tabler Icons, MIT' } };
+        const lease: JsonObject = { ...BUNDLE, terms: { licence: 'lease', price: { amount: 500, currency: 'USD', period: 'month' } } };
+        const sale: JsonObject = { ...BUNDLE, terms: { licence: 'sale', credit: 'Ours', price: { amount: 2000, currency: 'EUR' } } };
+
+        // Act
+        const results = [free, lease, sale].map((json) => readBundle(json));
+
+        // Assert
+        expect(results.map((result) => result.errors)).toEqual([[], [], []]);
+        expect(results.map((result) => isTakeable(result.bundle as never))).toEqual([true, false, false]);
+        expect(isTakeable({})).toBe(true);
+    });
+
+    it('should refuse an unknown licence, a price on a free pack, a lease with no period and an empty credit', () => {
+        // Arrange
+        const jsons: JsonObject[] = [
+            { ...BUNDLE, terms: { licence: 'gift' } },
+            { ...BUNDLE, terms: { licence: 'free', price: { amount: 1, currency: 'USD' } } },
+            { ...BUNDLE, terms: { licence: 'lease', credit: '', price: { amount: 1.5, currency: 'usd' } } }
+        ];
+
+        // Act
+        const messages = jsons.map((json) => readBundle(json).errors.map((error) => error.message));
+
+        // Assert
+        expect(messages).toEqual([
+            ['Bundle at $.terms.licence is not valid: must be one of free, sale, lease'],
+            ['Bundle at $.terms.price is not valid: a free pack has no price'],
+            [
+                'Bundle at $.terms.credit is not valid: needs a non-empty string',
+                "Bundle at $.terms.price.amount is not valid: must be a whole number above 0, in the currency's minor unit",
+                'Bundle at $.terms.price.currency is not valid: must be an ISO 4217 code such as USD',
+                'Bundle at $.terms.price.period is not valid: a lease needs a period: month or year'
+            ]
         ]);
     });
 });

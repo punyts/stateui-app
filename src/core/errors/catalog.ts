@@ -233,6 +233,7 @@ export const ERROR_CATALOG = {
     'SUI-LENS-REFERENCE': { template: 'Lens at {path} names {target}, which the owner has no {other} of', severity: 'warning' },
     'SUI-BUNDLE-SHAPE': { template: 'Bundle at {path} is not valid: {reason}' },
     'SUI-BUNDLE-PART': { template: 'Bundle at {path} names {target}, which the owner has no part of in {other}' },
+    'SUI-BUNDLE-TERMS': { template: 'The pack {name} is offered for {other}; only a free pack can be taken until payments are built' },
     'SUI-VERSION-SHAPE': { template: 'Version at {path} is not valid: {reason}' },
     'SUI-VERSION-LINKED': { template: 'The part {name} links a library release and is read-only; take it again as a copy to edit it' },
     'SUI-VERSION-MERGE': { template: 'The edit and the upstream both changed {path}; the edit is kept', severity: 'warning' },
