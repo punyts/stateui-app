@@ -215,7 +215,6 @@ export const ERROR_CATALOG = {
     'SUI-MODEL-SHAPE': { template: 'Model at {path} is not valid: {name}' },
     'SUI-PATTERN-SHAPE': { template: 'Pattern {file} is not valid at {path}: {reason}' },
     'SUI-PATTERN-PARAM': { template: 'Pattern param "{name}" {reason}' },
-    'SUI-PATTERN-FILE': { template: 'Pattern file {file} {reason}' },
     'SUI-MODEL-FIELD': { template: 'Field "{name}" of record "{key}" does not fit its model: {reason}' },
     'SUI-MODEL-REFERENCE': { template: 'Model at {path} names {target}, which the owner has no {other} of', severity: 'warning' },
     'SUI-MODEL-EXTENDS': { template: 'Model at {path} cannot be extended from {target}: {reason}' },

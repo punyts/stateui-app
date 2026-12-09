@@ -1,6 +1,18 @@
 # Changelog
 
 ## Unreleased
+- **Bundles carry pack terms.** A bundle's `terms` is `{ licence, credit?, price? }`: `licence` is `free`, `sale`
+  or `lease` (`PACK_LICENCES`), `credit` the attribution its sources ask for, and `price` (`{ amount, currency,
+  period? }`, the amount a positive integer in the minor unit, the currency ISO 4217) is required for a sale or a lease
+  and refused for a free pack; only a lease takes a `month` or `year` period. `isTakeable` is true for a free pack
+  or a bundle without terms. A licence or price change is a minor release, a credit change a patch. New catalog code
+  `SUI-BUNDLE-TERMS`. Tests: `src/core/models/bundle.test.ts` ("bundle terms"), `src/core/versions/versions.test.ts`.
+- **A composed instance answers to the last segment of its name.** `#confirmDialog` finds an instance of the library
+  part `universal.composed.confirmDialog` as it found the code component `confirmDialog` (`instanceId`), in targets
+  and in the logic document index. Test: `src/core/on/instanceId.test.ts`.
+- **The build no longer reads screen patterns.** Breaking. `buildLibrary` loses the `patternsDir` option, the catalog its
+  `patterns` section, `emitCatalog` its third parameter and the error catalog `SUI-PATTERN-FILE`; the patterns are
+  library parts. Test: `src/build/build.test.ts`.
 - **Rig families, sockets and the material facet.** `RIG_FAMILIES` names six skeletons (biped 21 bones, quadruped
   25, bird 20, chain 12, hand 16, arm 7) with each bone's parent and rest direction; `rigSkinIssues` reports a missing
   bone, a wrong parent, a bone more than 20 degrees from its rest direction or an extra bone without the `x` prefix, and
