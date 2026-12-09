@@ -10,7 +10,7 @@ export { ephemeralProblems, MAX_EPHEMERAL_PATHS, MAX_MARKED_PATHS } from './ephe
 export { metadataPaths, peersPath } from './meta/metadataPaths.js';
 export type { MetadataPaths } from './meta/metadataPaths.js';
 export type { EphemeralProblem } from './ephemeral/ephemeral.js';
-export { MAX_APP_ICONS, MAX_APP_ICON_NAME_LENGTH, MAX_APP_ICON_PATHS, appIconNames, appIconProblems } from './icons/appIcons.js';
+export { MAX_APP_ICONS, MAX_APP_ICON_NAME_LENGTH, MAX_APP_ICON_PATHS, appIconNames, appIconProblems, iconPartProblems, isAppIconName } from './icons/appIcons.js';
 export type { AppIcon, AppIconPath, AppIconProblem } from './icons/appIcons.js';
 export { FUNCTION_KINDS, FUNCTION_PATH, FunctionTable, HOST_GROUP, catalogOf, functionPaths, hostCatalog, isFunctionPath } from './functions/index.js';
 export type { FunctionCatalog, FunctionCode, FunctionEntry, FunctionKind, FunctionPointer, HostFunction, LoadedFunction } from './functions/index.js';

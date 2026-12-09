@@ -1,5 +1,5 @@
 import { isReported, report } from '@punyts/core';
-import type { AppBlueprint, DataBinding, ModelPart, PartKind, PartRef, ThemePart } from '../blueprint/types.js';
+import type { AppBlueprint, DataBinding, IconPart, ModelPart, PartKind, PartRef, ThemePart } from '../blueprint/types.js';
 import { facetError, isFacet, namedFacets, resolveTheme } from '../theme/facets.js';
 import type { ResolvedTheme } from '../theme/facets.js';
 import { REPORT, elapsed, reportClock } from '../report.js';
@@ -30,6 +30,7 @@ const KIND_WORDS: Readonly<Record<PartKind, string>> = {
     data: 'dataset',
     components: 'component',
     patterns: 'pattern',
+    icons: 'icon',
     bundles: 'bundle'
 };
 
@@ -232,6 +233,15 @@ function bindModules(blueprint: AppBlueprint, parts: PartSource, assembler: Asse
     return logic as unknown as LogicDocument;
 }
 
+/** The document's `icons`: each icon part's outline and filled paths, by its name */
+function documentIcons(icons: PartSource['icons']): NonNullable<AppDocument['icons']> {
+    const out: NonNullable<AppDocument['icons']> = {};
+    for (const [name, icon] of Object.entries(icons ?? {})) {
+        out[name] = { outline: cloneJson(icon.outline as unknown as JsonValue) as unknown as IconPart['outline'], ...(icon.filled !== undefined && { filled: cloneJson(icon.filled as unknown as JsonValue) as unknown as IconPart['outline'] }) };
+    }
+    return out;
+}
+
 /**
  * Builds the document the runtime mounts from a blueprint and the owner's parts. The first theme of `uses.themes`
  * gives `theme.tokens` and `themes` (its overlays), and `appThemes` carries every listed theme by name (tokens and
@@ -244,7 +254,7 @@ function bindModules(blueprint: AppBlueprint, parts: PartSource, assembler: Asse
  * search keys; an owner component wins over a library component of the same name, as `composed` does. `app` is the
  * app node. A person binding starts as the model's defaults over an empty map (`applyDefaults(model, {})`), so a model
  * without defaults gives `{}`. `logic` is the app's own units followed by each module of `uses.logic`, instantiated
- * with its params (`instantiateModule`, units named `{module}:{unit}`); `icons` is the app's own icons, when it has any; a module whose needs are not bound under their
+ * with its params (`instantiateModule`, units named `{module}:{unit}`); `icons` holds the owner's icon parts of `parts.icons` (the ones the app names), when there are any; a module whose needs are not bound under their
  * names to data of their models (`SUI-USES-NEEDS`, `SUI-USES-MODEL`) or whose params do not fit (`SUI-MODULE-PARAM`)
  * adds no units, and its errors carry the module as `part`.
  *
@@ -334,7 +344,8 @@ export function assembleApp(blueprint: AppBlueprint, parts: PartSource, options:
     if (marked.noHistory.length > 0) document.noHistory = marked.noHistory;
     if (marked.share.length > 0) document.share = marked.share;
     if (blueprint.uses?.external !== undefined && Object.keys(blueprint.uses.external).length > 0) document.external = cloneJson(blueprint.uses.external as unknown as JsonValue) as unknown as AppDocument['external'];
-    if (blueprint.icons !== undefined && Object.keys(blueprint.icons).length > 0) document.icons = cloneJson(blueprint.icons as unknown as JsonValue) as unknown as AppDocument['icons'];
+    const icons = documentIcons(parts.icons);
+    if (Object.keys(icons).length > 0) document.icons = icons;
     if (blueprint.locale !== undefined) document.locale = blueprint.locale;
     if (blueprint.locales !== undefined) document.locales = cloneJson(blueprint.locales as unknown as JsonValue) as AppDocument['locales'];
 

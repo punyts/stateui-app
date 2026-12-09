@@ -238,6 +238,7 @@ export type {
     BundleTerms,
     PackLicence,
     PackPrice,
+    IconPart,
     DatasetPart,
     DeclarationProblem,
     FieldDeclaration,

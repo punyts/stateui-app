@@ -31,6 +31,7 @@
 - **A raster image may carry metadata beside its blocks.** `readRasterImage` reads `width`, `height`, `block`,
   `pixel` and `pixels` and leaves any other key (`title`, `alt`, `source`), so an image record is itself an image.
   Breaking: another key is no longer `SUI-IMAGE-SHAPE`. Tests: `src/core/images/images.test.ts`.
+- **Icons are a part kind.** `PART_KINDS` has `icons` (seed key `icon`, versioned): an `IconPart` body `{ category?, tags?, outline, filled? }`, checked by `iconPartProblems`. `PartSource.icons` carries the owner's icon parts an app names, and `assembleApp` puts them in the document's `icons` without category, tags or release. Breaking: an app blueprint has no `icons` any more (`readBlueprint` refuses the key). An icon may have up to 32 paths (Tabler's largest has 21), and an app document up to 256 icons, the most a runtime message carries. Tests: `assemble.test.ts`, `blueprint.test.ts`, `versioned.test.ts`, `bundle.test.ts`.
 - **overlaps and hits check meshes against each other in logic.** `overlaps(a, b)` is true when two nodes share
   volume, as boxes along the axes of the space they share: a mesh from its geometry as the 3D library draws it (a custom
   one from its vertices), a group from the meshes in it, each turned, scaled and moved by its `rotation`, `scale` and

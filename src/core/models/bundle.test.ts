@@ -37,7 +37,7 @@ describe('readBundle', () => {
         expect(result.errors.map((error) => error.message)).toEqual([
             'Bundle at $.title is not valid: needs a non-empty string',
             'Bundle at $.fits.size is not valid: unknown key "size" (the keys are form, field, jurisdiction)',
-            'Bundle at $.parts.widgets is not valid: unknown part kind "widgets" (the kinds are apps, themes, logic, models, references, lenses, data, components, patterns)',
+            'Bundle at $.parts.widgets is not valid: unknown part kind "widgets" (the kinds are apps, themes, logic, models, references, lenses, data, components, patterns, icons)',
             'Bundle at $.parts.bundles is not valid: a bundle never names a bundle'
         ]);
     });

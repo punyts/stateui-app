@@ -9,7 +9,7 @@ import type { FacetKind } from '../theme/facets.js';
 import type { JsonObject, JsonValue, Node } from '../types.js';
 
 /** The roots of the owner tree that hold build-time parts and the owner's data, each keyed by part name */
-export const PART_KINDS = ['apps', 'themes', 'logic', 'models', 'references', 'lenses', 'data', 'components', 'patterns', 'bundles'] as const;
+export const PART_KINDS = ['apps', 'themes', 'logic', 'models', 'references', 'lenses', 'data', 'components', 'patterns', 'icons', 'bundles'] as const;
 
 export type PartKind = (typeof PART_KINDS)[number];
 
@@ -126,8 +126,6 @@ export interface AppBlueprint {
     locale?: string;
     /** Overlays of the app node's content by language code, relative to the app node; never one in `locale` */
     locales?: Record<string, JsonObject>;
-    /** The app's own icons by name, each outline path data in a 24×24 view box; a name here wins over the icon set's */
-    icons?: Record<string, AppIcon>;
     /** State paths whose changes reach everyone using the app but are never stored (a pointer, presence); `*` matches one segment */
     ephemeral?: string[];
 }
@@ -298,6 +296,18 @@ export interface BundleTerms {
     licence: PackLicence;
     credit?: string;
     price?: PackPrice;
+}
+
+/**
+ * An icon part (`icons`): its outline paths in a 24×24 view box, a filled variant when it has one, and what a search
+ * finds it by. A node names it by the part's name, as it names any icon; the owner's icon parts win over the icons org's
+ */
+export interface IconPart {
+    category?: string;
+    tags?: string[];
+    outline: AppIcon['outline'];
+    filled?: AppIcon['filled'];
+    '@version'?: PartVersion;
 }
 
 /** One value of a reference set, keyed by its code */

@@ -2,7 +2,6 @@ import { buildError } from '../errors/index.js';
 import type { BuildError } from '../errors/index.js';
 import { isObject } from '../resolve/merge.js';
 import type { JsonObject, JsonValue, Node } from '../types.js';
-import { appIconProblems } from '../icons/appIcons.js';
 import { ephemeralProblems } from '../ephemeral/ephemeral.js';
 import { declarationProblems, isKeyName } from './declaration.js';
 import { isPartName, isScreenName } from './names.js';
@@ -10,7 +9,7 @@ import { isLanguageCode } from '../locale/languageCode.js';
 import type { AppBlueprint } from './types.js';
 import { VERSION_KEY, versionProblems } from '../versions/hash.js';
 
-const BLUEPRINT_KEYS = ['title', 'uses', 'start', 'app', 'screens', 'logic', 'locale', 'locales', 'icons', 'ephemeral', VERSION_KEY];
+const BLUEPRINT_KEYS = ['title', 'uses', 'start', 'app', 'screens', 'logic', 'locale', 'locales', 'ephemeral', VERSION_KEY];
 const USES_KEYS = ['themes', 'data', 'logic', 'external'];
 
 /** The state roots another app's path may be read under */
@@ -77,7 +76,6 @@ class Reader {
         if (json['logic'] !== undefined) this.logic(json['logic'], '$.logic');
         if (json['locale'] !== undefined && !isLanguageCode(json['locale'])) this.shape('$.locale', 'must be a language code such as "en" or "pt-BR"');
         if (json['locales'] !== undefined) this.locales(json['locales'], '$.locales');
-        if (json['icons'] !== undefined) for (const problem of appIconProblems(json['icons'], '$.icons')) this.shape(problem.path, problem.reason);
         if (json['ephemeral'] !== undefined) for (const problem of ephemeralProblems(json['ephemeral'], '$.ephemeral')) this.shape(problem.path, problem.reason);
     }
 
@@ -210,7 +208,7 @@ class Reader {
 
 /**
  * Reads an app blueprint: its keys, the shape of `uses`, the app and screen nodes, typed screen params, `start`, the
- * default language `locale` (`LANGUAGE_CODE`) and the app's own `icons` (`appIconProblems`).
+ * default language `locale` (`LANGUAGE_CODE`). An app's own icons are icon parts of its owner (`readIcon`).
  * The contents of `logic`, the parts `uses` names and the app node are checked when the app is assembled
  */
 export function readBlueprint(json: JsonValue): ReadBlueprintResult {

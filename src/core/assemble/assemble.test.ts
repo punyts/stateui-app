@@ -523,18 +523,16 @@ describe('nearestNames', () => {
 });
 
 describe('assembleApp icons', () => {
-    it("should carry the app's own icons into the document as a copy", () => {
+    it("should carry the owner's icon parts it is given into the document's icons, without their category, tags or release", () => {
         // Arrange
-        const icons = { chat: { outline: ['M4 5h16v11H9l-5 4z'] } };
-        const blueprint: AppBlueprint = { ...copy(STORE_APP), icons };
+        const icons = { chat: { category: 'Shop', tags: ['talk'], outline: ['M4 5h16v11H9l-5 4z'], '@version': { version: '1.0.0', hash: 'sha256:0' } } };
 
         // Act
-        const { document, errors } = assembleApp(blueprint, STORE_PARTS);
+        const { document, errors } = assembleApp(copy(STORE_APP), { ...STORE_PARTS, icons });
 
         // Assert
         expect(errors).toEqual([]);
-        expect(document.icons).toEqual(icons);
-        expect(document.icons).not.toBe(icons);
+        expect(document.icons).toEqual({ chat: { outline: ['M4 5h16v11H9l-5 4z'] } });
     });
 
     it('should leave icons out of the document of an app without any', () => {

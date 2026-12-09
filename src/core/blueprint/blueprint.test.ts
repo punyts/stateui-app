@@ -261,7 +261,7 @@ describe('readBlueprint', () => {
 
 describe('PART_KINDS', () => {
     it('should list the owner roots of build-time parts and data', () => {
-        expect(PART_KINDS).toEqual(['apps', 'themes', 'logic', 'models', 'references', 'lenses', 'data', 'components', 'patterns', 'bundles']);
+        expect(PART_KINDS).toEqual(['apps', 'themes', 'logic', 'models', 'references', 'lenses', 'data', 'components', 'patterns', 'icons', 'bundles']);
     });
 });
 
@@ -294,26 +294,14 @@ describe('readBlueprint external', () => {
 });
 
 describe('readBlueprint icons', () => {
-    it("should read the app's own icons", () => {
+    it("should refuse an app's own icons map, as an owner's icons are icon parts", () => {
         // Arrange
         const json = storeWith('icons', { chat: { outline: ['M4 5h16v11H9l-5 4z'] } });
-
-        // Act
-        const result = readBlueprint(json);
-
-        // Assert
-        expect(result.errors).toEqual([]);
-        expect(result.blueprint?.icons).toEqual({ chat: { outline: ['M4 5h16v11H9l-5 4z'] } });
-    });
-
-    it('should refuse an icon path that is not path data as SUI-BLUEPRINT-SHAPE at its path', () => {
-        // Arrange
-        const json = storeWith('icons', { chat: { outline: ['<path d="M0 0"/>'] } });
 
         // Act
         const errors = errorsOf(json);
 
         // Assert
-        expect(errors).toEqual(['SUI-BLUEPRINT-SHAPE $.icons.chat.outline.0']);
+        expect(errors).toEqual(['SUI-BLUEPRINT-SHAPE $.icons']);
     });
 });

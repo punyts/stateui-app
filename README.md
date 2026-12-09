@@ -644,27 +644,29 @@ see Functions below) for the rest. A cell sets a value in state; listeners (rule
   again when the engine starts and `engine.stop()` cancels them.
 
 ## App icons
-An app may carry icons of its own, for glyphs the icon set does not have: `icons` on the blueprint and on the
-assembled document, a map of name to `{ outline: [paths], filled?: [paths] }` (`AppIcon`). A path is the `d` of an SVG
-path in a 24×24 view box, or `{ d, fill?: true, stroke?: false, opacity? }` for a part the icon fills, draws without a
-stroke or fades; the icon component strokes an outline with the `icon.stroke` token, as it does the set's.
+An owner keeps icons of its own, for glyphs the icons org does not have, as icon parts (`icons`, `IconPart`:
+`{ category?, tags?, outline: [paths], filled?: [paths] }`). The assembled document carries the ones an app names in
+`icons`, a map of name to `{ outline, filled? }` (`AppIcon`). A path is the `d` of an SVG path in a 24×24 view box, or
+`{ d, fill?: true, stroke?: false, opacity? }` for a part the icon fills, draws without a stroke or fades; the icon
+component strokes an outline with the `icon.stroke` token, as it does the org's.
 
-- **Checked as content.** `appIconProblems(value, path)` (`src/core/icons/appIcons.ts`) lists what is wrong: at most
-  `MAX_APP_ICONS` (64) icons named in lower-case words joined by hyphens, 1 to `MAX_APP_ICON_PATHS` (16) paths a
-  variant, and each path SVG path data that parses (the `pathData` validator: at most `MAX_PATH_DATA_LENGTH`
-  characters), so no markup, `url(` or other attribute can ride in one. The blueprint reader reports a problem as
-  `SUI-BLUEPRINT-SHAPE`, the document check as `SUI-DOC-ICON`, each at its path.
-- **The app's first.** A name of the app's own icons is an icon name before the icon set is asked (`validateDocument`
-  wraps `isIconName`), and the runtime draws it in place of a set icon of the same name: `mountApp` starts
+- **Checked as content.** `iconPartProblems(value, path)` checks an icon part and `appIconProblems(value, path)` a
+  document's `icons` (`src/core/icons/appIcons.ts`): at most `MAX_APP_ICONS` (256, the most a runtime message carries) icons named in lower-case words
+  joined by hyphens, 1 to `MAX_APP_ICON_PATHS` (32) paths a variant, and each path SVG path data that parses (the
+  `pathData` validator: at most `MAX_PATH_DATA_LENGTH` characters), so no markup, `url(` or other attribute can ride in
+  one. The document check reports a problem as `SUI-DOC-ICON` at its path. A blueprint has no `icons`.
+- **The owner's first.** A name of the document's icons is an icon name before the icons org is asked (`validateDocument`
+  wraps `isIconName`), and the runtime draws it in place of an org icon of the same name: `mountApp` starts
   `$.runtime.icons` with the document's icons, and the runtime never writes a host icon over one of them. A name that is
   neither is `SUI-STATE-INVALID`, whose message says so.
-- **Assembled as is.** `assembleApp` copies the blueprint's `icons` into the document; an app without any has no key.
+- **Assembled from the parts.** `assembleApp` puts the icon parts of `PartSource.icons` (the ones the app names, loaded
+  by the server) into the document's `icons` without category, tags or release; with none it has no key.
 
 ## App blueprints and owner parts
 The owner tree (`knowledge-base/design/stateui-owner-tree-and-tools.md` in the ai-minion repo) splits an app into a blueprint and
 the owner's parts. `src/core/blueprint/` holds their types and the blueprint reader; `src/core/assemble/` assembles and validates an app.
 
-- **Types.** `AppBlueprint` (`title`, `uses`, `start`, `app`, `screens`, `logic`, `locale`, `locales`, `icons`), `ThemePart`
+- **Types.** `AppBlueprint` (`title`, `uses`, `start`, `app`, `screens`, `logic`, `locale`, `locales`), `ThemePart`
   (base `tokens`, `overlays` by name with a `kind` of `OVERLAY_KINDS`), `LogicModule` (`needs`, `params` and the logic
   units), `ModelPart` (`fields`), `DatasetPart` (`model?`, `records`), `ComposedPart` (a tree, `exposes` and the search
   keys) and `PatternPart` (read and checked under Patterns). `PART_KINDS` lists the owner roots and `PartRef` names a part by kind and name;
