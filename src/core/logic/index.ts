@@ -106,3 +106,5 @@ export {
     sculpt
 } from './meshes.js';
 export type { PosedBone, Skin, SkinBone } from './meshes.js';
+export { MAX_ROUTE_KEYS, MAX_ROUTE_OBSTACLES, ROUTE_DEFAULTS, route } from './route.js';
+export type { Route, RouteKey } from './route.js';

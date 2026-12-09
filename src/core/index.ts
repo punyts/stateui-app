@@ -63,6 +63,8 @@ export {
     displace,
     loft,
     heading,
+    route,
+    ROUTE_DEFAULTS,
     posedBones,
     reach,
     revolve,

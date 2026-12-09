@@ -21,6 +21,12 @@
   listed theme, records its facets as used parts, and reports a missing facet on the theme; a facet listed in
   `uses.themes`, a facet out of its groups, or one of the wrong kind is the new `SUI-THEME-FACET`
   (docs/design/theme-facets.md). Test: `src/core/theme/facets.test.ts`.
+- **`route(from, to, obstacles, options)` runs past obstacles.** A logic built-in: the way between two floor points
+  past obstacles `{ at: [x, y, z], radius, height }` (a list or a keyed map, at most 64). One taller than `jump` (0.4)
+  is gone around `clearance` (0.35) from its edge; a lower one is jumped, the keys rising over it to its height and
+  `lift` (0.25) more. A target inside an obstacle ends at its edge. Gives `{ length, keys, jumps }`: keyframes keys a
+  `step` (0.12) apart, at most 160, each facing the way it goes within 180 degrees of the one before. Test:
+  `src/core/logic/route.test.ts`.
 - **`heading(from, to)` turns a character to where it goes.** A logic built-in: the turn about y in degrees (-180 to 180,
   2 decimals) that points +z from one floor point toward another, y left out; the same point gives 0, and a point that
   is not `[x, y, z]` fails the call. Test: `src/core/logic/meshes.test.ts` ("heading").
