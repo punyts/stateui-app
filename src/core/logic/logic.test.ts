@@ -1672,6 +1672,43 @@ describe('createLogicEngine: timers', () => {
         expect(clock.pending()).toBe(0);
     });
 
+    it('should read an after expression each time its machine enters from, and leave it unarmed when it is no number', () => {
+        // Arrange: a leap starts at a time of the run's own, kept in data
+        const clock = fakeClock();
+        const memory = memoryHost({ data: { wait: 400 } }, { schedule: clock.schedule });
+        const logic = {
+            machines: {
+                run: {
+                    state: '$.app.run',
+                    initial: 'running',
+                    transitions: [
+                        { from: 'running', when: { after: '{{ $.data.wait }}' }, to: 'leaping' },
+                        { from: 'leaping', when: { after: 100 }, to: 'running' }
+                    ]
+                }
+            }
+        } as unknown as LogicDocument;
+        const engine = createLogicEngine(logic, memory.host);
+        engine.start();
+
+        // Act
+        clock.advance(399);
+        const early = memory.get('$.app.run');
+        clock.advance(1);
+        const leaping = memory.get('$.app.run');
+        memory.apply({ path: '$.data.wait', value: 'never' } as LogicWrite);
+        clock.advance(100);
+        const back = memory.get('$.app.run');
+        clock.advance(10000);
+
+        // Assert
+        expect([early, leaping, back]).toEqual(['running', 'leaping', 'running']);
+        expect(memory.get('$.app.run')).toBe('running');
+        expect(clock.pending()).toBe(0);
+        expect(readLogic(logic).errors).toEqual([]);
+        expect(readLogic({ machines: { m: { state: '$.app.m', initial: 'a', transitions: [{ from: 'a', when: { after: '{{ nope( }}' }, to: 'b' }] } } }).errors.map((error) => error.statePath)).toEqual(['$.logic.machines.m.transitions.0.when.after']);
+    });
+
     it('should arm an after timer on start for the state a machine is already in', () => {
         const clock = fakeClock();
         const memory = memoryHost({ app: { toast: { text: 'Old', phase: 'shown' } } }, { schedule: clock.schedule });

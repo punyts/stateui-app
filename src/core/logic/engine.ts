@@ -11,10 +11,10 @@ import { expressionPaths, writeSteps } from './writtenPaths.js';
 import type { PathPattern, PatternMatch } from '@punyts/state';
 import { columnIndex, compileTable, inputObject, lookupRow, tableColumns } from './table.js';
 import type { CompiledTable } from './table.js';
-import { LogicError, condition, resolvePath, resolveValue } from './values.js';
+import { LogicError, condition, evaluate, resolvePath, resolveValue } from './values.js';
 import type { Scope } from './values.js';
 import { WorkingCopy, covers, placed, within } from './working.js';
-import { MAX_CHAIN_DEPTH } from './types.js';
+import { MAX_CHAIN_DEPTH, MAX_DELAY } from './types.js';
 import { ROUTE_PATH } from '../route/index.js';
 import { cloneJson, isObject } from '../resolve/merge.js';
 import type {
@@ -1132,8 +1132,21 @@ export function createLogicEngine(logic: LogicDocument, host: LogicHost): LogicE
             for (const cancel of current?.cancels ?? []) cancel();
             const cancels: (() => void)[] = [];
             unit.transitions.forEach((transition, index) => {
-                const ms = transition.when.after;
-                if (ms === undefined || transition.from !== state) return;
+                const after = transition.when.after;
+                if (after === undefined || transition.from !== state) return;
+                let ms: number;
+                if (typeof after === 'number') ms = after;
+                else {
+                    let value: unknown;
+                    try {
+                        value = evaluate((/^\{\{([\s\S]+)\}\}$/.exec(after.trim())?.[1] ?? after).trim(), { read: (path) => host.get(path), captures: {}, functions, call, resolve });
+                    } catch (error) {
+                        unitFailed(unit, { ...fromOf(state), reason: (error as Error).message });
+                        return;
+                    }
+                    if (typeof value !== 'number' || !Number.isFinite(value) || value > MAX_DELAY) return;
+                    ms = Math.max(0, Math.round(value));
+                }
                 const cancel = host.schedule?.(ms, () => {
                     if (stopped || stateOf(unit) !== state) return;
                     armed.delete(unit.id);

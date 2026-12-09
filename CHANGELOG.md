@@ -21,6 +21,10 @@
   listed theme, records its facets as used parts, and reports a missing facet on the theme; a facet listed in
   `uses.themes`, a facet out of its groups, or one of the wrong kind is the new `SUI-THEME-FACET`
   (docs/design/theme-facets.md). Test: `src/core/theme/facets.test.ts`.
+- **A machine's `after` may be an expression.** `"after": "{{ … }}"` is read each time the machine enters `from`:
+  below 0 is 0, and a value that is not a number or is over 24 hours leaves the timer unarmed; a failing expression
+  fails the unit. A fixed number works as before. Test: `src/core/logic/logic.test.ts` ("should read an after
+  expression each time its machine enters from").
 - **`route(from, to, obstacles, options)` runs past obstacles.** A logic built-in: the way between two floor points
   past obstacles `{ at: [x, y, z], radius, height }` (a list or a keyed map, at most 64). One taller than `jump` (0.4)
   is gone around `clearance` (0.35) from its edge; a lower one is jumped, the keys rising over it to its height and

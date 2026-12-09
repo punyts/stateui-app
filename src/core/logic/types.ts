@@ -98,8 +98,12 @@ export interface LogicTrigger {
     is?: JsonValue;
     /** The value at the path before the change (`$previous`) must equal this, or one of its items when it is a list */
     was?: JsonValue;
-    /** Milliseconds a machine stays in `from` before the transition fires; no `path` or `result` with it */
-    after?: number;
+    /**
+     * Milliseconds a machine stays in `from` before the transition fires, or an expression of them (`{{ }}`) read each time
+     * the machine enters `from` (below 0 is 0; above the longest delay, or not a number, the timer is not armed); no
+     * `path` or `result` with it
+     */
+    after?: number | string;
     /** Milliseconds without another matching change before a `path` trigger fires */
     debounce?: number;
     /** An expression that must be true */

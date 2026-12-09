@@ -311,8 +311,15 @@ class Reader {
         if (hasAfter) {
             if (!place.machine) this.shape(`${path}.after`, 'only a machine transition can wait for a time');
             else if (!place.from) this.shape(`${path}.after`, '"after" needs "from" on its transition');
-            const ms = this.delay(value['after'], `${path}.after`);
-            if (ms !== undefined) trigger.after = ms;
+            const after = value['after'];
+            const whole = typeof after === 'string' ? /^\{\{([\s\S]+)\}\}$/.exec(after.trim()) : null;
+            if (whole) {
+                this.expression((whole[1] as string).trim(), `${path}.after`);
+                trigger.after = after as string;
+            } else {
+                const ms = this.delay(after, `${path}.after`);
+                if (ms !== undefined) trigger.after = ms;
+            }
         }
         if (Object.hasOwn(value, 'debounce')) {
             if (!hasPath) this.shape(`${path}.debounce`, '"debounce" needs "path"');

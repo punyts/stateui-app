@@ -509,7 +509,9 @@ see Functions below) for the rest. A cell sets a value in state; listeners (rule
   before the change (`$previous`); either takes a list, any item of which matches (`"was": ["paid", "packed"]`).
   `if` is an expression. `debounce` (milliseconds) fires a path trigger once the path
   has been quiet that long, with the last change. `after` (milliseconds, a machine transition with `from` only) fires
-  that long after the machine entered the state; an `after` transition that stays in its state repeats.
+  that long after the machine entered the state; an `after` transition that stays in its state repeats. `after` may be an
+  expression (`{{ }}`) of milliseconds, read each time the machine enters `from`: below 0 is 0, and a value that is not
+  a number or is past `MAX_DELAY` leaves the timer unarmed.
 - **A trigger on a node's state.** `path` may be a node reference, `#name.property`: the state of the one node
   whose id (its `@id`, otherwise its key) is `name`, so a rule or a machine transition follows the node when it
   moves in the tree. `{ "when": { "path": "#addBook.pressed" }, "do": [ … ] }` runs on every press of that button, in
