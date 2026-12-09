@@ -22,6 +22,8 @@ export interface RouteKey {
     readonly at: number;
     readonly position: [number, number, number];
     readonly rotation: [number, number, number];
+    /** `takeoff` on the key a jump leaves the floor at, `land` on the one it lands at: a keyframes animation raises them as markers */
+    readonly event?: 'takeoff' | 'land';
 }
 
 /** A route: its keys, its length on the floor, and each jump as the part of it (0 to 1) in the air */
@@ -38,24 +40,122 @@ const floorPoint = (value: unknown, name: string): Point => {
     return [value[0] as number, value[2] as number];
 };
 
-/** The obstacles of a list or a keyed map: each { at: [x, y, z], radius, height } */
-function readObstacles(value: unknown): Obstacle[] {
-    if (value === null || value === undefined) return [];
-    const entries = Array.isArray(value) ? value : typeof value === 'object' ? Object.values(value as Record<string, unknown>) : undefined;
-    if (entries === undefined) throw new Error('route needs obstacles as a list or a map of { at, radius, height }');
-    if (entries.length > MAX_ROUTE_OBSTACLES) throw new Error(`route takes at most ${MAX_ROUTE_OBSTACLES} obstacles`);
-    return entries.map((entry, index) => {
-        const record = (entry ?? {}) as Record<string, unknown>;
-        if (!isNumber(record.radius) || record.radius <= 0 || !isNumber(record.height) || record.height < 0)
-            throw new Error(`route needs obstacle ${index} with a radius above 0 and a height`);
-        return { at: floorPoint(record.at, `obstacle ${index}'s at`), radius: record.radius, height: record.height };
-    });
-}
-
 const minus = (a: Point, b: Point): Point => [a[0] - b[0], a[1] - b[1]];
 const plus = (a: Point, b: Point): Point => [a[0] + b[0], a[1] + b[1]];
 const times = (a: Point, k: number): Point => [a[0] * k, a[1] * k];
 const size = (a: Point): number => Math.hypot(a[0], a[1]);
+
+const sizeOf = (geometry: Record<string, unknown>, name: string, fallback: number): number => {
+    const value = geometry[name];
+    return isNumber(value) && value >= 0 ? value : fallback;
+};
+
+/**
+ * The footprint radius and half height of a primitive geometry as the 3D library draws it (centred on the node, its sizes
+ * and defaults; a missing or unknown kind is a box), or undefined for a custom one
+ */
+export function geometryFootprint(value: unknown): { radius: number; half: number } | undefined {
+    const geometry = (typeof value === 'object' && value !== null ? value : {}) as Record<string, unknown>;
+    switch (geometry.kind) {
+        case 'custom':
+            return undefined;
+        case 'sphere':
+            return { radius: sizeOf(geometry, 'radius', 0.5), half: sizeOf(geometry, 'radius', 0.5) };
+        case 'cylinder': {
+            const radius = sizeOf(geometry, 'radius', 0.5);
+            return { radius: Math.max(sizeOf(geometry, 'radiusTop', radius), sizeOf(geometry, 'radiusBottom', radius)), half: sizeOf(geometry, 'height', 1) / 2 };
+        }
+        case 'cone':
+            return { radius: sizeOf(geometry, 'radius', 0.5), half: sizeOf(geometry, 'height', 1) / 2 };
+        case 'plane':
+            return { radius: sizeOf(geometry, 'width', 1) / 2, half: sizeOf(geometry, 'height', 1) / 2 };
+        case 'torus': {
+            const reach = sizeOf(geometry, 'radius', 0.4) + sizeOf(geometry, 'tube', 0.1);
+            return { radius: reach, half: reach };
+        }
+        case 'capsule':
+            return { radius: sizeOf(geometry, 'radius', 0.25), half: sizeOf(geometry, 'height', 0.5) / 2 + sizeOf(geometry, 'radius', 0.25) };
+        default:
+            // A box, as the 3D library draws a missing or unknown kind: the circle reaches its corners
+            return { radius: Math.hypot(sizeOf(geometry, 'width', 1), sizeOf(geometry, 'depth', 1)) / 2, half: sizeOf(geometry, 'height', 1) / 2 };
+    }
+}
+
+/** The most nodes a group given as an obstacle is read through, its own children and theirs */
+const MAX_GROUP_NODES = 64;
+
+interface Extent {
+    readonly at: Point;
+    readonly radius: number;
+    readonly top: number;
+}
+
+/**
+ * The circle on the floor and the top of a node in its parent's space: a mesh from its primitive `geometry`, a group
+ * from the meshes in it (the circle around theirs), each grown by its `scale` (the larger of x and z for the circle) and
+ * moved by its `position`; rotation is not weighed. Undefined for a node with neither
+ */
+function nodeExtent(record: Record<string, unknown>, index: number, budget: { left: number }): Extent | undefined {
+    budget.left -= 1;
+    if (budget.left < 0) throw new Error(`route reads at most ${MAX_GROUP_NODES} nodes of obstacle ${index}`);
+    const position = record.position === undefined ? [0, 0, 0] : record.position;
+    if (!Array.isArray(position) || position.length !== 3 || !position.every(isNumber)) throw new Error(`route needs the position of obstacle ${index} as [x, y, z]`);
+    const scale = Array.isArray(record.scale) && record.scale.length === 3 && record.scale.every(isNumber) ? (record.scale as number[]) : [1, 1, 1];
+    const wide = Math.max(Math.abs(scale[0]!), Math.abs(scale[2]!));
+    const high = Math.abs(scale[1]!);
+    const at: Point = [position[0] as number, position[2] as number];
+    if (record.geometry !== undefined || record.component === 'mesh') {
+        const footprint = geometryFootprint(record.geometry);
+        if (footprint === undefined) throw new Error(`route needs obstacle ${index} with a primitive geometry, or a radius and height`);
+        return { at, radius: footprint.radius * wide, top: (position[1] as number) + footprint.half * high };
+    }
+    if (typeof record.children !== 'object' || record.children === null) return undefined;
+    const parts = Object.values(record.children as Record<string, unknown>)
+        .map((child) => (typeof child === 'object' && child !== null ? nodeExtent(child as Record<string, unknown>, index, budget) : undefined))
+        .filter((part): part is Extent => part !== undefined);
+    if (parts.length === 0) return undefined;
+    // The circle around the parts: centred on the middle of their x and z, out to the farthest edge
+    const middle: Point = [
+        (Math.min(...parts.map((p) => p.at[0] - p.radius)) + Math.max(...parts.map((p) => p.at[0] + p.radius))) / 2,
+        (Math.min(...parts.map((p) => p.at[1] - p.radius)) + Math.max(...parts.map((p) => p.at[1] + p.radius))) / 2
+    ];
+    const reach = Math.max(...parts.map((p) => size(minus(p.at, middle)) + p.radius));
+    return { at: plus(at, [middle[0] * scale[0]!, middle[1] * scale[2]!]), radius: reach * wide, top: (position[1] as number) + Math.max(...parts.map((p) => p.top)) * high };
+}
+
+/** An obstacle given as a mesh node or a group of them (`nodeExtent`), or undefined for another node */
+function nodeObstacle(record: Record<string, unknown>, index: number): Obstacle | undefined {
+    const extent = nodeExtent(record, index, { left: MAX_GROUP_NODES });
+    if (extent === undefined) return undefined;
+    if (extent.radius <= 0) throw new Error(`route needs obstacle ${index} with a radius above 0 and a height`);
+    return { at: extent.at, radius: extent.radius, height: Math.max(0, extent.top) };
+}
+
+/**
+ * The obstacles of a list or a keyed map: each { at: [x, y, z], radius, height }, or a mesh node (`geometry`,
+ * `position`, `scale`) sized from its shape, or a group sized from the meshes in it. Another node (a light, a
+ * group with no mesh) is left out, so the `children` of a group can be given as they are
+ */
+function readObstacles(value: unknown): Obstacle[] {
+    if (value === null || value === undefined) return [];
+    const entries = Array.isArray(value) ? value : typeof value === 'object' ? Object.values(value as Record<string, unknown>) : undefined;
+    if (entries === undefined) throw new Error('route needs obstacles as a list or a map of { at, radius, height } or mesh nodes');
+    if (entries.length > MAX_ROUTE_OBSTACLES) throw new Error(`route takes at most ${MAX_ROUTE_OBSTACLES} obstacles`);
+    const obstacles: Obstacle[] = [];
+    entries.forEach((entry, index) => {
+        const record = (entry ?? {}) as Record<string, unknown>;
+        if (record.radius === undefined && (record.geometry !== undefined || record.component !== undefined)) {
+            const obstacle = nodeObstacle(record, index);
+            if (obstacle !== undefined) obstacles.push(obstacle);
+        } else {
+            if (!isNumber(record.radius) || record.radius <= 0 || !isNumber(record.height) || record.height < 0)
+                throw new Error(`route needs obstacle ${index} with a radius above 0 and a height`);
+            obstacles.push({ at: floorPoint(record.at, `obstacle ${index}'s at`), radius: record.radius, height: record.height });
+        }
+    });
+    return obstacles;
+}
+
 
 /** Where along a → b (0 to 1) the point nearest `c` is, and how far it is from `c` */
 function nearest(a: Point, b: Point, c: Point): { t: number; distance: number } {
@@ -134,7 +234,7 @@ export function route(from: unknown, to: unknown, obstacles: unknown, options: u
     // Each low obstacle the run passes over: the stretch within its radius and a takeoff of it, an arc above it
     const hurdles = all.filter((obstacle) => obstacle.height <= jump);
     const samples = Math.max(2, Math.min(MAX_ROUTE_KEYS, Math.ceil(length / step) + 1));
-    const jumps: { from: number; to: number }[] = [];
+    const spans: [number, number][] = [];
     const heights = new Array<number>(samples).fill(0);
     for (const hurdle of hurdles) {
         const span = hurdle.radius + clearance;
@@ -149,10 +249,23 @@ export function route(from: unknown, to: unknown, obstacles: unknown, options: u
         }
         if (first < 0) continue;
         const [lo, hi] = [Math.max(0, first - 1), Math.min(samples - 1, last + 1)];
-        jumps.push({ from: lo / (samples - 1), to: hi / (samples - 1) });
+        spans.push([lo, hi]);
         for (let index = lo; index <= hi; index += 1)
             heights[index] = Math.max(heights[index]!, (hurdle.height + lift) * Math.sin((Math.PI * (index - lo)) / Math.max(1, hi - lo)));
     }
+    // Jumps that overlap or meet are one: one takeoff and one landing, none in the air
+    const merged: [number, number][] = [];
+    for (const [lo, hi] of spans.sort((a, b) => a[0] - b[0])) {
+        const before = merged[merged.length - 1];
+        if (before !== undefined && lo <= before[1]) before[1] = Math.max(before[1], hi);
+        else merged.push([lo, hi]);
+    }
+    const events = new Map<number, 'takeoff' | 'land'>();
+    for (const [lo, hi] of merged) {
+        events.set(lo, 'takeoff');
+        events.set(hi, 'land');
+    }
+    const jumps = merged.map(([lo, hi]) => ({ from: lo / (samples - 1), to: hi / (samples - 1) }));
     const round = (n: number, places = 4): number => Math.round(n * 10 ** places) / 10 ** places + 0;
     const keys: RouteKey[] = [];
     let previous: number | undefined;
@@ -163,9 +276,9 @@ export function route(from: unknown, to: unknown, obstacles: unknown, options: u
         // Each facing within 180 degrees of the one before, so keys between them turn the short way
         const yaw = previous === undefined ? facing : previous + ((((facing - previous) % 360) + 540) % 360) - 180;
         previous = yaw;
-        keys.push({ at: round(at), position: [round(point[0]), round(heights[index]!), round(point[1])], rotation: [0, round(yaw, 2), 0] });
+        keys.push({ at: round(at), position: [round(point[0]), round(heights[index]!), round(point[1])], rotation: [0, round(yaw, 2), 0], ...(events.has(index) && { event: events.get(index)! }) });
     }
-    return { length: round(length), keys, jumps: jumps.sort((a, b) => a.from - b.from).map((j) => ({ from: round(j.from), to: round(j.to) })) };
+    return { length: round(length), keys, jumps: jumps.map((j) => ({ from: round(j.from), to: round(j.to) })) };
 }
 
 /** `route` as a logic function */

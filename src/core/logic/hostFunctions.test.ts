@@ -319,3 +319,34 @@ describe('criticalPath', () => {
         expect(path).toEqual(['design', 'build', 'ship']);
     });
 });
+
+describe('math and the clock in logic expressions', () => {
+    const scope = { read, captures: {} };
+
+    it('should take and give angles in degrees, and give null for a square root of a negative number or what is not a number', () => {
+        // Arrange
+        const expressions = ['sin(90)', 'cos(180)', 'atan2(1, 1)', 'sqrt(16)', 'sqrt(-1)', "sin('x')", 'sin(null)'];
+
+        // Act
+        const results = expressions.map((expression) => evaluate(expression, scope) as number | null);
+
+        // Assert
+        expect(results[0]).toBeCloseTo(1);
+        expect(results[1]).toBeCloseTo(-1);
+        expect(results[2]).toBeCloseTo(45);
+        expect(results.slice(3)).toEqual([4, null, null, null]);
+    });
+
+    it('should read nowMs as whole milliseconds since the epoch, from the Performance API', () => {
+        // Arrange
+        const before = Date.now();
+
+        // Act
+        const now = evaluate('nowMs()', scope) as number;
+
+        // Assert
+        expect(Number.isInteger(now)).toBe(true);
+        expect(Math.abs(now - before)).toBeLessThan(1000);
+        expect(LOGIC_FUNCTION_NAMES).toEqual(expect.arrayContaining(['sin', 'cos', 'atan2', 'sqrt', 'nowMs']));
+    });
+});

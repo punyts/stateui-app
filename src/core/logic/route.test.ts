@@ -1,5 +1,5 @@
 import { MESH_FUNCTIONS } from './meshes.js';
-import { MAX_ROUTE_OBSTACLES, ROUTE_DEFAULTS, route } from './route.js';
+import { MAX_ROUTE_OBSTACLES, ROUTE_DEFAULTS, geometryFootprint, route } from './route.js';
 
 /** The least distance on the floor from the keys' positions to a point */
 const closest = (keys: { position: number[] }[], x: number, z: number): number =>
@@ -33,7 +33,7 @@ describe('route', () => {
         expect(run.keys[run.keys.length - 1]!.position).toEqual([0, 0, 4]);
     });
 
-    it('should jump an obstacle as low as jump, rising above its height over it and landing after it', () => {
+    it('should jump an obstacle as low as jump, rising above its height over it and landing after it, its keys marked takeoff and land', () => {
         // Arrange
         const bale = { at: [0, 0, 2], radius: 0.35, height: 0.3 };
 
@@ -49,6 +49,10 @@ describe('route', () => {
         expect(run.jumps[0]!.to).toBeGreaterThan(0.5);
         expect(run.keys[0]!.position[1]).toBe(0);
         expect(run.keys[run.keys.length - 1]!.position[1]).toBe(0);
+        expect(run.keys.filter((key) => key.event !== undefined).map((key) => [key.event, key.at])).toEqual([
+            ['takeoff', run.jumps[0]!.from],
+            ['land', run.jumps[0]!.to]
+        ]);
     });
 
     it('should end at the edge of an obstacle its target is inside, and leave one he stands in alone', () => {
@@ -112,5 +116,70 @@ describe('route facing', () => {
         const yaws = run.keys.map((key) => key.rotation[1]);
         for (let index = 1; index < yaws.length; index += 1) expect(Math.abs(yaws[index]! - yaws[index - 1]!)).toBeLessThanOrEqual(180);
         expect(Math.max(...yaws) - Math.min(...yaws)).toBeLessThan(180);
+    });
+});
+
+describe('route past mesh nodes', () => {
+    it('should size a mesh node from its geometry, position and scale, and leave a node with no geometry out', () => {
+        // Arrange: a crate 0.9 wide and 0.7 high standing on the floor, a bale scaled to half height, and a light
+        const children = {
+            crate: { component: 'mesh', geometry: { kind: 'box', width: 0.9, height: 0.7, depth: 0.9 }, position: [0, 0.35, 2] },
+            bale: { component: 'mesh', geometry: { kind: 'cylinder', radius: 0.35, height: 0.6 }, position: [0, 0.15, 4], scale: [1, 0.5, 1] },
+            lamp: { component: 'light', kind: 'point', position: [0, 2, 3] }
+        };
+
+        // Act
+        const run = route([0, 0, 0], [0, 0, 6], children);
+
+        // Assert: around the crate (0.7 high), over the bale (top at 0.3)
+        expect(closest(run.keys, 0, 2)).toBeGreaterThan(0.45 + ROUTE_DEFAULTS.clearance * 0.8);
+        expect(run.jumps).toHaveLength(1);
+        expect(Math.max(...run.keys.map((key) => key.position[1]))).toBeCloseTo(0.3 + ROUTE_DEFAULTS.lift, 1);
+    });
+
+    it('should give the footprint of each primitive as the 3D library draws it, and none for a custom geometry', () => {
+        // Act
+        const footprints = [{ kind: 'sphere', radius: 2 }, { kind: 'capsule' }, {}, { kind: 'custom' }].map(geometryFootprint);
+
+        // Assert
+        expect(footprints).toEqual([{ radius: 2, half: 2 }, { radius: 0.25, half: 0.5 }, { radius: Math.hypot(1, 1) / 2, half: 0.5 }, undefined]);
+        expect(() => route([0, 0, 0], [0, 0, 1], [{ geometry: { kind: 'custom' }, position: [0, 0, 0.5] }])).toThrow('primitive geometry');
+    });
+});
+
+describe('route past groups of meshes', () => {
+    it('should size a group from the meshes in it, moved by its position, and run around one taller than jump', () => {
+        // Arrange: a stump group at z 2, its body standing on the floor and rings on its top; a tower at z 5
+        const stump = {
+            component: 'group3d',
+            position: [0, 0, 2],
+            children: {
+                body: { component: 'mesh', geometry: { kind: 'cylinder', radiusTop: 0.24, radiusBottom: 0.28, height: 0.25 }, position: [0, 0.125, 0] },
+                top: { component: 'mesh', geometry: { kind: 'cylinder', radius: 0.235, height: 0.01 }, position: [0, 0.255, 0] }
+            }
+        };
+        const tower = { component: 'group3d', position: [0, 0, 5], children: { block: { component: 'mesh', geometry: { kind: 'box', width: 1, height: 2, depth: 1 }, position: [0, 1, 0] } } };
+
+        // Act
+        const run = route([0, 0, 0], [0, 0, 7], { stump, tower });
+
+        // Assert: over the stump (top 0.26) and around the tower
+        expect(run.jumps).toHaveLength(1);
+        expect(Math.max(...run.keys.map((key) => key.position[1]))).toBeCloseTo(0.26 + ROUTE_DEFAULTS.lift, 1);
+        expect(closest(run.keys, 0, 5)).toBeGreaterThan(0.5 + ROUTE_DEFAULTS.clearance * 0.8);
+    });
+});
+
+describe('route jumps that overlap', () => {
+    it('should make one jump of two hurdles whose spans overlap, with one takeoff and one landing', () => {
+        // Arrange: two bales side by side along the way
+        const bales = [{ at: [0, 0, 2], radius: 0.35, height: 0.3 }, { at: [0, 0, 2.6], radius: 0.35, height: 0.3 }];
+
+        // Act
+        const run = route([0, 0, 0], [0, 0, 5], bales);
+
+        // Assert
+        expect(run.jumps).toHaveLength(1);
+        expect(run.keys.filter((key) => key.event !== undefined).map((key) => key.event)).toEqual(['takeoff', 'land']);
     });
 });

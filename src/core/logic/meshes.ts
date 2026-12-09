@@ -4,6 +4,7 @@ import type { CustomGeometry, MeshPoint, MeshUv, MirrorAxis } from '../geometry/
 import { SCULPT_BRUSHES, sculptDab, vertexNormals } from '../geometry/sculpt.js';
 import type { SculptDab } from '../geometry/sculpt.js';
 import { isPose, isSkin } from '../shape/validators.js';
+import { hits, overlaps } from './overlap.js';
 import { routeFunction } from './route.js';
 import type { JsonObject, JsonValue } from '../types.js';
 
@@ -1068,5 +1069,7 @@ export const MESH_FUNCTIONS: Readonly<Record<string, (...args: unknown[]) => Jso
     posedBones: (skin, pose) => posedBones(skin, pose ?? {}) as unknown as JsonValue,
     reach: (skin, pose, chain, target, iterations) => reach(skin, pose, chain, target, iterations ?? DEFAULT_REACH_ITERATIONS) as unknown as JsonValue,
     heading: (from, to) => heading(from, to),
-    route: (from, to, obstacles, options) => routeFunction(from, to, obstacles, options)
+    route: (from, to, obstacles, options) => routeFunction(from, to, obstacles, options),
+    overlaps: (a, b) => overlaps(a, b),
+    hits: (a, nodes) => hits(a, nodes)
 };

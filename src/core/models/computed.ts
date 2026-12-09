@@ -3,7 +3,7 @@ import { LOGIC_FUNCTIONS } from '../logic/values.js';
 import type { JsonObject, JsonValue } from '../types.js';
 
 /** Functions of logic expressions a model or lens compute may not call: their value depends on when they run */
-const TIMED_FUNCTIONS = new Set(['now', 'today']);
+const TIMED_FUNCTIONS = new Set(['now', 'nowMs', 'today']);
 
 /**
  * The pure functions of logic expressions (`abs`, `coalesce`, `slice`, `dateOf`, `sumWhere` and the rest, without

@@ -133,8 +133,21 @@ export function seededRandom(seed: unknown, n?: unknown): number | null {
     return n === undefined || n === null ? unit : Math.floor(unit * (n as number));
 }
 
+/** Degrees to radians, and back */
+const RADIANS = Math.PI / 180;
+
+/** A number a math function returns: a finite one, else null (`sqrt(-1)`, a value that is not a number) */
+const finite = (value: number): number | null => (Number.isFinite(value) ? value : null);
+
+/** A number argument of a math function: a finite number, else NaN (null, '' and a text are not 0) */
+const num = (value: unknown): number => (typeof value === 'number' ? value : NaN);
+
+/** The clock of `nowMs`: the Performance API, in browsers and Node alike, so the core needs neither's types */
+const clock = (globalThis as { performance?: { timeOrigin: number; now(): number } }).performance;
+
 /**
- * The fixed function library of logic expressions. Every function is pure except `now` and `today`; a map is read in key order,
+ * The fixed function library of logic expressions. Every function is pure except `now`, `nowMs` and `today`; angles are in
+ * degrees, as a node's `rotation` is; a map is read in key order,
  * like an array. `random` is pure too: its value depends only on its seed (`seededRandom`)
  */
 export const LOGIC_FUNCTIONS: Readonly<Record<string, (...args: unknown[]) => unknown>> = {
@@ -171,8 +184,13 @@ export const LOGIC_FUNCTIONS: Readonly<Record<string, (...args: unknown[]) => un
         const to = end === undefined || end === null || !Number.isFinite(Number(end)) ? undefined : Number(end);
         return typeof value === 'string' ? value.slice(from, to) : entries(value).slice(from, to);
     },
+    sqrt: (value) => finite(Math.sqrt(num(value))),
+    sin: (degrees) => finite(Math.sin(num(degrees) * RADIANS)),
+    cos: (degrees) => finite(Math.cos(num(degrees) * RADIANS)),
+    atan2: (y, x) => finite(Math.atan2(num(y), num(x)) / RADIANS),
     random: (seed, n) => seededRandom(seed, n),
     now: () => new Date().toISOString(),
+    nowMs: () => Math.round(clock === undefined ? Date.now() : clock.timeOrigin + clock.now()),
     today: () => {
         const date = new Date();
         const pad = (number: number): string => String(number).padStart(2, '0');

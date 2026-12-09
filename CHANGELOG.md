@@ -1,6 +1,24 @@
 # Changelog
 
 ## Unreleased
+- **overlaps and hits check meshes against each other in logic.** `overlaps(a, b)` is true when two nodes share
+  volume, as boxes along the axes of the space they share: a mesh from its geometry as the 3D library draws it (a custom
+  one from its vertices), a group from the meshes in it, each turned, scaled and moved by its `rotation`, `scale` and
+  `position`; a point `[x, y, z]` or a box `{ at, size }` may stand on either side, and touching faces do not
+  overlap. `hits(a, nodes)` gives the keys of a keyed map (or the indexes of a list) of at most `MAX_HIT_NODES` (64)
+  nodes that overlap `a`. Both read nodes as state holds them, not where an animation draws them. Tests:
+  `src/core/logic/overlap.test.ts`.
+- **Math and a millisecond clock in logic expressions.** `sin`, `cos` and `atan2` take and give degrees (as a
+  node's `rotation` does), `sqrt` gives a root, and each gives null for what is not a number. `nowMs()` is the clock
+  in whole milliseconds since the epoch, from the Performance API, so the core needs neither DOM nor Node; a model or
+  lens compute may not call it, as it may not call `now`. Test:
+  `src/core/logic/hostFunctions.test.ts` ("math and the clock").
+- **route reads obstacles from the scene and marks its jumps.** An obstacle may be a mesh node, sized from its primitive
+  `geometry`, `position` and `scale` (a missing or unknown kind is a box, as drawn, and a box's circle reaches its
+  corners), or a group sized from the meshes in it; other nodes are left out, so the `children` of a group can be
+  passed as they are. Jumps that overlap are one jump. The key a jump leaves the floor at carries `event: "takeoff"`
+  and the one it lands at `event: "land"`, which a keyframes animation raises as markers. Tests:
+  `src/core/logic/route.test.ts` ("route past mesh nodes", "route past groups of meshes", "route jumps that overlap", the jump test).
 - **Composed shapes have anchors.** `ComposedPart.anchors` names the points a line attaches to, `[x, y]` in the
   unscaled outline's units; `anchorsProblem` checks a map (key names, finite pairs, at most 32). Covered by
   `src/core/convention/anchors.test.ts`.
