@@ -5,6 +5,8 @@
 export * from './runtimeIndex.js';
 export { applyPattern, checkPattern, checkPatternPurposes, fitsParamType, patternComponents, readPattern } from './convention/index.js';
 export type { AppliedSlot, ApplyPatternResult, PatternPurposes, ReadPatternResult } from './convention/index.js';
+export { anchorsProblem, MAX_ANCHOR_COORDINATE, MAX_ANCHORS } from './convention/index.js';
+export type { ComposedAnchors } from './convention/index.js';
 export type { ExternalUse } from './blueprint/types.js';
 export {
     LOGIC_COMMANDS,

@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+- **Composed shapes have anchors.** `ComposedPart.anchors` names the points a line attaches to, `[x, y]` in the
+  unscaled outline's units; `anchorsProblem` checks a map (key names, finite pairs, at most 32). Covered by
+  `src/core/convention/anchors.test.ts`.
 - **Fix: the runtime core script is back under its size gate.** The browser logic mount imported `SYNC_ORIGIN` from
   `@punyts/state-sync`, which put the whole sync client (Client, Holding, WriteToken, the IndexedDB store) in the runtime
   bundle's `core` script: 264.4 KB gzipped against a 252.5 KB gate. `src/dom/mount/logic.ts` now holds a copy of the

@@ -360,6 +360,8 @@ export interface ComposedPart {
     summary?: string;
     category?: ComponentCategory;
     purposes?: string[];
+    /** A shape's named points a line attaches to, `[x, y]` in its unscaled outline's units (docs/design/shapes-org.md) */
+    anchors?: Record<string, [number, number]>;
 }
 
 /** A place in a pattern where content goes */
