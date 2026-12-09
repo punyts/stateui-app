@@ -1,4 +1,5 @@
 import type { BlockCompressor } from '../../core/images/index.js';
+import { webpCodec } from './webp.js';
 
 /** Reads a stream to its end into one array, refusing more than `maxBytes` (the stream is cancelled past it) */
 async function readAll(stream: ReadableStream<Uint8Array>, maxBytes: number): Promise<Uint8Array> {
@@ -48,9 +49,11 @@ function pipe(bytes: Uint8Array, transform: CompressionStream | DecompressionStr
 
 /**
  * The block compressor of the browser: `deflate` (zlib) through `CompressionStream` and `DecompressionStream`, which
- * Node has as well. A block's inflated bytes are capped at its pixels, so a block never decodes to more
+ * Node has as well, and lossy `webp` blocks through a canvas (`webpCodec`, browser only). A block's inflated bytes are
+ * capped at its pixels, so a block never decodes to more
  */
 export const streamCompressor: BlockCompressor = {
     deflate: (bytes) => pipe(bytes, new CompressionStream('deflate'), Number.MAX_SAFE_INTEGER),
-    inflate: (bytes, maxBytes) => pipe(bytes, new DecompressionStream('deflate'), maxBytes)
+    inflate: (bytes, maxBytes) => pipe(bytes, new DecompressionStream('deflate'), maxBytes),
+    lossy: webpCodec
 };

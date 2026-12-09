@@ -1,6 +1,17 @@
 # Changelog
 
 ## Unreleased
+- **Photos as lossy raster blocks.** A block value may be `webp:<base64url>`, a WebP of that block alone, beside
+  `deflate` and the one-colour value; an image is lossy when any block is (`isLossyImage`). `encodeImage` and
+  `encodeBlocks` take `lossy`: a lossy image's default block is 256 (`LOSSY_BLOCK_SIZE`), its quality 0.85, and it may
+  be up to 4096 on the longer side (`MAX_LOSSY_RASTER_SIDE`); past 2048 a `deflate` block is `SUI-IMAGE-SIZE`. A block
+  that does not shrink as WebP, or a platform with no WebP encoder, is deflated. `BlockCompressor` gains an optional
+  `lossy` codec (`LossyBlockCodec`); the browser's `streamCompressor` carries `webpCodec` (`convertToBlob` to encode,
+  `createImageBitmap` to decode). `decodePicture` makes JPEGs and pictures larger than 2048 lossy. Tests:
+  `src/core/images/lossy.test.ts`, `src/dom/images/webp.browser.test.ts`, `src/dom/images/decode.browser.test.ts`.
+- **A raster image may carry metadata beside its blocks.** `readRasterImage` reads `width`, `height`, `block`,
+  `pixel` and `pixels` and leaves any other key (`title`, `alt`, `source`), so an image record is itself an image.
+  Breaking: another key is no longer `SUI-IMAGE-SHAPE`. Tests: `src/core/images/images.test.ts`.
 - **overlaps and hits check meshes against each other in logic.** `overlaps(a, b)` is true when two nodes share
   volume, as boxes along the axes of the space they share: a mesh from its geometry as the 3D library draws it (a custom
   one from its vertices), a group from the meshes in it, each turned, scaled and moved by its `rotation`, `scale` and

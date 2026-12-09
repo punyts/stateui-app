@@ -2,6 +2,7 @@ import { deflateSync, inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import {
     CLEAR_BLOCK,
+    MAX_LOSSY_RASTER_SIDE,
     MAX_RASTER_SIDE,
     RasterError,
     blockAt,
@@ -15,6 +16,7 @@ import {
     encodingCovers,
     fromBase64Url,
     isClearImage,
+    isLossyImage,
     isRasterImage,
     maxBlockText,
     pickPixelEncoding,
@@ -99,23 +101,50 @@ describe('readRasterImage', () => {
 
     it('should report SUI-IMAGE-SHAPE for a value that is not an image, with the path', () => {
         // Act
-        const results = [readRasterImage('x', '$.data.a'), readRasterImage({ ...clearImage(8, 8), extra: 1 }, '$.data.a'), readRasterImage({ ...clearImage(8, 8), pixel: 'cmyk' }, '$.data.a')];
+        const results = [readRasterImage('x', '$.data.a'), readRasterImage({ ...clearImage(8, 8), pixel: 'cmyk' }, '$.data.a')];
 
         // Assert
-        expect(results.map((result) => result.errors.map((error) => error.code))).toEqual([['SUI-IMAGE-SHAPE'], ['SUI-IMAGE-SHAPE'], ['SUI-IMAGE-SHAPE']]);
-        expect(results[1]?.errors[0]?.message).toContain('$.data.a.extra');
+        expect(results.map((result) => result.errors.map((error) => error.code))).toEqual([['SUI-IMAGE-SHAPE'], ['SUI-IMAGE-SHAPE']]);
+        expect(results[1]?.errors[0]?.message).toContain('$.data.a');
     });
 
-    it('should report SUI-IMAGE-SIZE for an image over the raster limit', () => {
+    it('should read an image with its metadata beside its blocks', () => {
+        // Act
+        const result = readRasterImage({ title: 'Oak wood', alt: 'Light oak grain', licence: 'CC0-1.0', ...clearImage(8, 8) }, '$.data.images.oak');
+
+        // Assert
+        expect(result.errors).toEqual([]);
+        expect(result.image).toMatchObject({ width: 8, height: 8 });
+    });
+
+    it('should report SUI-IMAGE-SIZE for an image over the lossy raster limit', () => {
         // Arrange
-        const image = { width: MAX_RASTER_SIDE + 1, height: 10, block: 64, pixel: 'rgba8', pixels: {} };
+        const image = { width: MAX_LOSSY_RASTER_SIDE + 1, height: 10, block: 64, pixel: 'rgba8', pixels: {} };
 
         // Act
         const result = readRasterImage(image, '$.data.photo');
 
         // Assert
         expect(result.errors.map((error) => error.code)).toEqual(['SUI-IMAGE-SIZE']);
-        expect(result.errors[0]?.message).toContain(String(MAX_RASTER_SIDE));
+        expect(result.errors[0]?.message).toContain(String(MAX_LOSSY_RASTER_SIDE));
+    });
+
+    it('should report SUI-IMAGE-SIZE for an image over the lossless limit with a deflate block, and accept it lossy', () => {
+        // Arrange
+        const width = MAX_RASTER_SIDE + 1;
+        const row = (value: string): Record<string, string> => Object.fromEntries(Array.from({ length: 9 }, (_, col) => [`c${col}`, col === 0 ? value : CLEAR_BLOCK]));
+        const lossless = { width, height: 10, block: 256, pixel: 'rgba8', pixels: { r0: row('deflate:AAAA') } };
+        const lossy = { width, height: 10, block: 256, pixel: 'rgba8', pixels: { r0: row('webp:AAAA') } };
+
+        // Act
+        const results = [readRasterImage(lossless, '$.data.photo'), readRasterImage(lossy, '$.data.photo')];
+
+        // Assert
+        expect(results[0]?.errors.map((error) => error.code)).toEqual(['SUI-IMAGE-SIZE']);
+        expect(results[0]?.errors[0]?.message).toContain(String(MAX_RASTER_SIDE));
+        expect(results[1]?.errors).toEqual([]);
+        expect(isLossyImage(lossy as unknown as RasterImage)).toBe(true);
+        expect(isLossyImage(lossless as unknown as RasterImage)).toBe(false);
     });
 
     it('should report SUI-IMAGE-BLOCK for a missing block, an extra row and a value of another form, never quoting the value', () => {

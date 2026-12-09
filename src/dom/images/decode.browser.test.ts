@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_RASTER_SIDE, RasterError, decodeImage, readRasterImage } from '../../core/index.js';
+import { MAX_LOSSY_RASTER_SIDE, RasterError, decodeImage, readRasterImage } from '../../core/index.js';
 import { streamCompressor } from './compression.js';
 import { decodePicture, pictureToImage } from './decode.js';
 
@@ -41,9 +41,9 @@ describe('decoding a picture in Chromium', () => {
         expect(await decodeImage(image, streamCompressor)).toEqual(decoded.pixels);
     });
 
-    it('should refuse a picture over the raster limit as SUI-IMAGE-SIZE', async () => {
+    it('should refuse a picture over the lossy raster limit as SUI-IMAGE-SIZE', async () => {
         // Arrange
-        const blob = await png(MAX_RASTER_SIDE + 1, 1);
+        const blob = await png(MAX_LOSSY_RASTER_SIDE + 1, 1);
 
         // Act
         const failure = await decodePicture(blob, '$.data.photo').catch((error: unknown) => error);

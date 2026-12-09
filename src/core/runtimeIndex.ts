@@ -270,7 +270,11 @@ export {
     COLOR_BLOCK,
     COMPRESSED_BLOCK,
     DEFAULT_BLOCK_SIZE,
+    LOSSY_BLOCK,
+    LOSSY_BLOCK_SIZE,
+    LOSSY_QUALITY,
     MAX_BLOCK_SIZE,
+    MAX_LOSSY_RASTER_SIDE,
     MAX_RASTER_SIDE,
     MIN_BLOCK_SIZE,
     PIXEL_ENCODINGS,
@@ -295,6 +299,7 @@ export {
     fromBase64Url,
     isBlockValue,
     isClearImage,
+    isLossyImage,
     isPixelEncoding,
     isRasterImage,
     maxBlockText,
@@ -309,7 +314,7 @@ export {
     rowKey,
     toBase64Url
 } from './images/index.js';
-export type { BlockChange, BlockCompression, BlockCompressor, BlockRef, DecodeImageOptions, EncodeImageOptions, PictureSize, PictureType, PixelBuffer, PixelEncoding, RasterHeader, RasterImage, ReadRasterResult } from './images/index.js';
+export type { BlockChange, BlockCompression, BlockCompressor, BlockRef, DecodeImageOptions, EncodeImageOptions, LossyBlockCodec, PictureSize, PictureType, PixelBuffer, PixelEncoding, RasterHeader, RasterImage, ReadRasterResult } from './images/index.js';
 export {
     IDENTITY_MATRIX,
     MAX_FLATTEN_SEGMENTS,

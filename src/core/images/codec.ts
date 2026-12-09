@@ -2,8 +2,8 @@ import { buildError } from '../errors/buildError.js';
 import type { BuildError } from '../errors/types.js';
 import { fromBase64Url, toBase64Url } from './base64url.js';
 import { blockGrid, blockPath, blocksOf, colKey, rowKey } from './grid.js';
-import { COLOR_BLOCK, COMPRESSED_BLOCK, readRasterImage } from './read.js';
-import { BYTES_PER_PIXEL, DEFAULT_BLOCK_SIZE, MAX_BLOCK_SIZE, MAX_RASTER_SIDE, MIN_BLOCK_SIZE, maxPackedBytes } from './types.js';
+import { COLOR_BLOCK, COMPRESSED_BLOCK, DEFLATE_BLOCK, LOSSY_BLOCK, readRasterImage } from './read.js';
+import { BYTES_PER_PIXEL, DEFAULT_BLOCK_SIZE, LOSSY_BLOCK_SIZE, LOSSY_QUALITY, MAX_BLOCK_SIZE, MAX_LOSSY_RASTER_SIDE, MAX_RASTER_SIDE, MIN_BLOCK_SIZE, maxPackedBytes } from './types.js';
 import type { BlockChange, BlockCompressor, BlockRef, PixelBuffer, PixelEncoding, RasterHeader, RasterImage } from './types.js';
 
 /** A failure of the codec, carrying the catalog error (paths and names, never pixels) */
@@ -18,6 +18,7 @@ export class RasterError extends Error {
 }
 
 const DEFLATE_PREFIX = 'deflate:';
+const LOSSY_PREFIX = 'webp:';
 
 /** How many blocks are compressed or inflated at once, so a large image never holds all its blocks' bytes together */
 const BLOCK_CONCURRENCY = 8;
@@ -107,15 +108,52 @@ function singleColor(bytes: Uint8Array, pixel: PixelEncoding): string | undefine
     return `#${hex(bytes[0] as number)}${hex(bytes[1] as number)}${hex(bytes[2] as number)}${hex(alpha)}`;
 }
 
+/** The block's RGBA pixels read out of an RGBA buffer `imageWidth` wide */
+function blockRgba(pixels: PixelBuffer, imageWidth: number, ref: BlockRef): Uint8ClampedArray {
+    const out = new Uint8ClampedArray(ref.width * ref.height * 4);
+    for (let y = 0; y < ref.height; y += 1) {
+        const start = ((ref.y + y) * imageWidth + ref.x) * 4;
+        out.set(pixels.subarray(start, start + ref.width * 4), y * ref.width * 4);
+    }
+    return out;
+}
+
 /**
- * The value of one block of an RGBA buffer `imageWidth` wide: its colour when it has one, else its deflated bytes.
- * Throws `SUI-IMAGE-BLOCK` (with `path`, the image's path) when a pixel does not fit the encoding
+ * The value of one block of an RGBA buffer `imageWidth` wide: its colour when it has one, else its deflated bytes, or
+ * with `lossy` its bytes as a WebP picture through `compressor.lossy` (deflated when there is no lossy codec, the
+ * platform cannot encode WebP, or the picture would be longer than deflate's cap). Throws `SUI-IMAGE-BLOCK` (with
+ * `path`, the image's path) when a pixel does not fit the encoding
  */
-export async function encodeBlock(pixels: PixelBuffer, imageWidth: number, ref: BlockRef, pixel: PixelEncoding, compressor: BlockCompressor, path = '$'): Promise<string> {
+export async function encodeBlock(pixels: PixelBuffer, imageWidth: number, ref: BlockRef, pixel: PixelEncoding, compressor: BlockCompressor, path = '$', lossy = false): Promise<string> {
     const bytes = blockBytes(pixels, imageWidth, ref, pixel, path);
     const color = singleColor(bytes, pixel);
     if (color !== undefined) return color;
+    if (lossy && compressor.lossy !== undefined) {
+        const encoded = await compressor.lossy.encode(blockRgba(pixels, imageWidth, ref), ref.width, ref.height, LOSSY_QUALITY);
+        if (encoded !== undefined && encoded.length > 0 && encoded.length <= maxPackedBytes(bytes.length)) return `${LOSSY_PREFIX}${toBase64Url(encoded)}`;
+    }
     return `${DEFLATE_PREFIX}${toBase64Url(await compressor.deflate(bytes))}`;
+}
+
+/** The RGBA pixels of a lossy block through `compressor.lossy`, made to fit the image's encoding (opaque, grey) */
+async function decodeLossy(value: string, ref: BlockRef, pixel: PixelEncoding, compressor: BlockCompressor, fail: (reason: string) => RasterError): Promise<Uint8ClampedArray> {
+    if (compressor.lossy === undefined) throw fail('there is no lossy codec to decode a webp block');
+    if (Math.floor(((value.length - LOSSY_PREFIX.length) * 3) / 4) > maxPackedBytes(ref.width * ref.height * BYTES_PER_PIXEL[pixel])) throw fail('the compressed block is longer than its pixels can deflate to');
+    const packed = fromBase64Url(value.slice(LOSSY_PREFIX.length));
+    if (packed === undefined) throw fail('the base64url text does not decode');
+    let out: Uint8ClampedArray;
+    try {
+        out = await compressor.lossy.decode(packed, ref.width, ref.height);
+    } catch {
+        throw fail('the webp bytes do not decode to a picture of the block');
+    }
+    if (out.length !== ref.width * ref.height * 4) throw fail('the webp bytes do not decode to a picture of the block');
+    if (pixel === 'rgba8') return out;
+    for (let at = 0; at < out.length; at += 4) {
+        if (pixel === 'gray8') out[at + 1] = out[at + 2] = out[at] as number;
+        out[at + 3] = 255;
+    }
+    return out;
 }
 
 /**
@@ -141,7 +179,8 @@ export async function decodeBlock(value: string, ref: BlockRef, pixel: PixelEnco
         }
         return out;
     }
-    if (!COMPRESSED_BLOCK.test(value)) throw fail('a block is #rrggbbaa or deflate: and base64url');
+    if (LOSSY_BLOCK.test(value)) return decodeLossy(value, ref, pixel, compressor, fail);
+    if (!COMPRESSED_BLOCK.test(value)) throw fail('a block is #rrggbbaa, or deflate: or webp: and base64url');
     const size = BYTES_PER_PIXEL[pixel];
     const expected = ref.width * ref.height * size;
     if (Math.floor(((value.length - DEFLATE_PREFIX.length) * 3) / 4) > maxPackedBytes(expected)) throw fail('the compressed block is longer than its pixels can deflate to');
@@ -185,42 +224,56 @@ export function copyBlock(target: PixelBuffer, source: PixelBuffer, imageWidth: 
     }
 }
 
-/** The options of `encodeImage`: the block side (default 64) and the pixel encoding (default: `pickPixelEncoding`) */
+/**
+ * The options of `encodeImage`: the block side (default 64, 256 for a lossy image), the pixel encoding (default:
+ * `pickPixelEncoding`) and whether the blocks are lossy
+ */
 export interface EncodeImageOptions {
     block?: number;
+    /** Encode the blocks as lossy WebP (`webp:`), for photos; such an image may be up to `MAX_LOSSY_RASTER_SIDE` */
+    lossy?: boolean;
     /** The encoding; a pixel it cannot keep exactly is `SUI-IMAGE-BLOCK` */
     pixel?: PixelEncoding;
     /** The path the image will have, for the errors */
     path?: string;
 }
 
-/** Checks a size against the raster limit; throws `SUI-IMAGE-SIZE` past it and `SUI-IMAGE-SHAPE` for a size that is no size */
-export function checkRasterSize(width: number, height: number, path = '$'): void {
+/**
+ * Checks a size against the raster limit (`MAX_RASTER_SIDE`, or `MAX_LOSSY_RASTER_SIDE` for a lossy image); throws
+ * `SUI-IMAGE-SIZE` past it and `SUI-IMAGE-SHAPE` for a size that is no size
+ */
+export function checkRasterSize(width: number, height: number, path = '$', lossy = false): void {
+    const limit = lossy ? MAX_LOSSY_RASTER_SIDE : MAX_RASTER_SIDE;
     if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1) {
         throw new RasterError(buildError('SUI-IMAGE-SHAPE', { path, reason: 'width and height must be whole numbers of at least 1', statePath: path }));
     }
-    if (width > MAX_RASTER_SIDE || height > MAX_RASTER_SIDE) {
-        throw new RasterError(buildError('SUI-IMAGE-SIZE', { path, actual: Math.max(width, height), limit: MAX_RASTER_SIDE, statePath: path }));
+    if (width > limit || height > limit) {
+        throw new RasterError(buildError('SUI-IMAGE-SIZE', { path, actual: Math.max(width, height), limit, statePath: path }));
     }
 }
 
 /**
- * Encodes an RGBA buffer of `width` by `height` pixels as a raster image: every block, one colour or deflated, a few
- * at a time. Throws `SUI-IMAGE-SIZE` for an image over `MAX_RASTER_SIDE`, `SUI-IMAGE-SHAPE` for a buffer of the wrong
- * length or a block side out of range, and `SUI-IMAGE-BLOCK` for a pixel the named `pixel` cannot keep
+ * Encodes an RGBA buffer of `width` by `height` pixels as a raster image: every block, one colour, deflated or (with
+ * `lossy`) WebP, a few at a time. Throws `SUI-IMAGE-SIZE` for an image over `MAX_RASTER_SIDE` (`MAX_LOSSY_RASTER_SIDE`
+ * when lossy, and past `MAX_RASTER_SIDE` when a block could not be encoded lossy), `SUI-IMAGE-SHAPE` for a buffer of the
+ * wrong length or a block side out of range, and `SUI-IMAGE-BLOCK` for a pixel the named `pixel` cannot keep
  */
 export async function encodeImage(pixels: PixelBuffer, width: number, height: number, compressor: BlockCompressor, options: EncodeImageOptions = {}): Promise<RasterImage> {
     const path = options.path ?? '$';
-    checkRasterSize(width, height, path);
+    const lossy = options.lossy === true;
+    checkRasterSize(width, height, path, lossy);
     if (pixels.length !== width * height * 4) {
         throw new RasterError(buildError('SUI-IMAGE-SHAPE', { path, reason: 'the pixels are not four bytes for each pixel of the size', statePath: path }));
     }
-    const block = options.block ?? DEFAULT_BLOCK_SIZE;
+    const block = options.block ?? (lossy ? LOSSY_BLOCK_SIZE : DEFAULT_BLOCK_SIZE);
     checkBlockSize(block, path);
     const pixel = options.pixel ?? pickPixelEncoding(pixels);
     const header: RasterHeader = { width, height, block, pixel };
     const refs = blocksOf(header);
-    const values = await mapBounded(refs, (ref) => encodeBlock(pixels, width, ref, pixel, compressor, path));
+    const values = await mapBounded(refs, (ref) => encodeBlock(pixels, width, ref, pixel, compressor, path, lossy));
+    if ((width > MAX_RASTER_SIDE || height > MAX_RASTER_SIDE) && values.some((value) => DEFLATE_BLOCK.test(value))) {
+        throw new RasterError(buildError('SUI-IMAGE-SIZE', { path, actual: Math.max(width, height), limit: MAX_RASTER_SIDE, statePath: path }));
+    }
     const blocks: Record<string, Record<string, string>> = {};
     refs.forEach((ref, index) => {
         (blocks[ref.rowKey] ??= {})[ref.colKey] = values[index] as string;
@@ -281,11 +334,12 @@ export function diffPixels(before: PixelBuffer | undefined, after: PixelBuffer, 
 }
 
 /**
- * Encodes the given blocks of an RGBA buffer as changes at `pixels.r<row>.c<col>` below the image, a few at a time.
- * Throws `SUI-IMAGE-BLOCK` for a pixel the header's `pixel` cannot keep
+ * Encodes the given blocks of an RGBA buffer as changes at `pixels.r<row>.c<col>` below the image, a few at a time,
+ * lossy (`webp`) when `lossy`: an edited block is written in its image's own codec. Throws `SUI-IMAGE-BLOCK` for a
+ * pixel the header's `pixel` cannot keep
  */
-export async function encodeBlocks(pixels: PixelBuffer, header: RasterHeader, refs: readonly BlockRef[], compressor: BlockCompressor, path = '$'): Promise<BlockChange[]> {
-    const values = await mapBounded(refs, (ref) => encodeBlock(pixels, header.width, ref, header.pixel, compressor, path));
+export async function encodeBlocks(pixels: PixelBuffer, header: RasterHeader, refs: readonly BlockRef[], compressor: BlockCompressor, path = '$', lossy = false): Promise<BlockChange[]> {
+    const values = await mapBounded(refs, (ref) => encodeBlock(pixels, header.width, ref, header.pixel, compressor, path, lossy));
     return refs.map((ref, index) => ({ ref, path: blockPath(ref), value: values[index] as string }));
 }
 
