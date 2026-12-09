@@ -27,7 +27,8 @@ export const ERROR_PREFIXES = [
     'SUI-RUN',
     'SUI-SYNC',
     'SUI-IMAGE',
-    'SUI-PACKAGE'
+    'SUI-PACKAGE',
+    'SUI-RIG'
 ] as const;
 
 export interface CatalogEntry {
@@ -285,6 +286,8 @@ export const ERROR_CATALOG = {
     'SUI-IMAGE-SVG-ATTRIBUTE': { template: 'Attribute {name} at {path} is refused: {reason}' },
     'SUI-IMAGE-SVG-DROPPED': { template: '{name} at {path} is dropped: {reason}', severity: 'warning' },
     'SUI-IMAGE-VECTOR': { template: 'Vector image at {path} is not valid: {reason}' },
+    'SUI-RIG-BONES': { template: 'Bone {name} of the skin at {path} does not keep to the {other} rig: {reason}' },
+    'SUI-RIG-CLIP': { template: 'The clip at {path} keys the bone {name}, which is not a bone of the {other} rig' },
     'SUI-RUN-UNRESPONSIVE': { template: 'The preview did not answer the heartbeat' },
     'SUI-RUN-ON-SHAPE': { template: 'The "{event}" entry at {path} is not a command or a list of commands' },
     'SUI-RUN-ON-COMMAND': { template: 'Command "{command}" for event "{event}" failed at {path}: {reason}' },

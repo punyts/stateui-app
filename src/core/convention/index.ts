@@ -7,3 +7,5 @@ export { anchorsProblem, MAX_ANCHOR_COORDINATE, MAX_ANCHORS } from './anchors.js
 export type { ComposedAnchors } from './anchors.js';
 export { applyPattern, checkPattern, checkPatternPurposes, fitsParamType, patternComponents, readPattern } from './patterns.js';
 export type { AppliedSlot, ApplyPatternResult, PatternPurposes, ReadPatternResult } from './patterns.js';
+export { MAX_SOCKET_COORDINATE, MAX_SOCKETS, socketsProblem } from './sockets.js';
+export type { ComposedSocket, ComposedSockets } from './sockets.js';

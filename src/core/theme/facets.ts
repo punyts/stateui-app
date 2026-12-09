@@ -6,7 +6,7 @@ import { mergeTokenTrees } from './overlays/catalog.js';
 import type { OverlayKind } from './overlays/types.js';
 
 /** The kinds of facet, in the order a theme applies them; facets own disjoint token groups, so the order changes nothing */
-export const FACET_KINDS = ['palette', 'typography', 'spacing', 'shape', 'elevation', 'motion'] as const;
+export const FACET_KINDS = ['palette', 'typography', 'spacing', 'shape', 'elevation', 'motion', 'material'] as const;
 
 export type FacetKind = (typeof FACET_KINDS)[number];
 
@@ -20,7 +20,8 @@ export const FACET_GROUPS: Readonly<Record<FacetKind, readonly string[]>> = {
     spacing: ['scale', 'space', 'size', 'density'],
     shape: ['radius', 'border', 'focus', 'icon'],
     elevation: ['elevation'],
-    motion: ['motion']
+    motion: ['motion'],
+    material: ['material']
 };
 
 /** The overlay kinds each kind of facet may carry */
@@ -30,12 +31,13 @@ export const FACET_OVERLAYS: Readonly<Record<FacetKind, readonly OverlayKind[]>>
     spacing: [],
     shape: [],
     elevation: ['mode'],
-    motion: ['motion']
+    motion: ['motion'],
+    material: []
 };
 
 /** The reasons `SUI-THEME-FACET` gives; fixed phrases, never content */
 export const FACET_REASONS = {
-    kind: 'facet must be one of palette, typography, spacing, shape, elevation, motion',
+    kind: 'facet must be one of palette, typography, spacing, shape, elevation, motion, material',
     group: 'token outside the facet\'s groups',
     overlay: 'overlay kind the facet may not carry',
     nested: 'a facet names no facets of its own',

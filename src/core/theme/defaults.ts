@@ -17,7 +17,8 @@ const SEMANTIC_GROUPS: readonly string[] = [
     'text',
     'motion',
     'density',
-    'focus'
+    'focus',
+    'material'
 ];
 
 /** The layer of a token, from the first path segment; a group the default tree does not have is a component group */
@@ -58,6 +59,8 @@ export function tokenTypeOf(path: string | readonly string[]): TokenType | undef
             return 'number';
         case 'elevation':
             return third === 'shadow' ? 'shadow' : third === 'layer' ? 'number' : undefined;
+        case 'material':
+            return third === 'color' ? 'color' : third === 'roughness' || third === 'metalness' ? 'number' : undefined;
         case 'motion':
             return second === 'duration' ? 'duration' : second === 'easing' ? 'easing' : undefined;
         default:

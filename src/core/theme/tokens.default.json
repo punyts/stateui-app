@@ -359,5 +359,82 @@
     "focus": {
         "width": "2px",
         "offset": "2px"
+    },
+    "material": {
+        "wood": {
+            "color": "{palette.amber.700}",
+            "roughness": "0.8",
+            "metalness": "0"
+        },
+        "metal": {
+            "color": "{palette.neutral.400}",
+            "roughness": "0.3",
+            "metalness": "1"
+        },
+        "brushedmetal": {
+            "color": "{palette.neutral.300}",
+            "roughness": "0.55",
+            "metalness": "1"
+        },
+        "glass": {
+            "color": "{palette.teal.100}",
+            "roughness": "0.05",
+            "metalness": "0"
+        },
+        "plastic": {
+            "color": "{color.accent.base}",
+            "roughness": "0.4",
+            "metalness": "0"
+        },
+        "rubber": {
+            "color": "{palette.neutral.900}",
+            "roughness": "0.9",
+            "metalness": "0"
+        },
+        "fabric": {
+            "color": "{palette.violet.300}",
+            "roughness": "1",
+            "metalness": "0"
+        },
+        "leather": {
+            "color": "{palette.amber.800}",
+            "roughness": "0.6",
+            "metalness": "0"
+        },
+        "stone": {
+            "color": "{palette.neutral.500}",
+            "roughness": "0.9",
+            "metalness": "0"
+        },
+        "concrete": {
+            "color": "{palette.neutral.400}",
+            "roughness": "0.95",
+            "metalness": "0"
+        },
+        "skin": {
+            "color": "{palette.amber.200}",
+            "roughness": "0.7",
+            "metalness": "0"
+        },
+        "fur": {
+            "color": "{palette.amber.600}",
+            "roughness": "1",
+            "metalness": "0"
+        },
+        "foliage": {
+            "color": "{palette.green.600}",
+            "roughness": "0.8",
+            "metalness": "0"
+        },
+        "water": {
+            "color": "{palette.blue.500}",
+            "roughness": "0.1",
+            "metalness": "0"
+        },
+        "ground": {
+            "color": "{palette.green.800}",
+            "roughness": "1",
+            "metalness": "0"
+        }
     }
 }

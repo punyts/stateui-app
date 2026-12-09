@@ -43,7 +43,7 @@ describe('buildThemeSection', () => {
         const groups = new Set(theme.tokens.map((token) => token.group));
 
         for (const primitive of ['palette', 'scale', 'font']) expect(groups.has(primitive)).toBe(false);
-        expect(groups).toEqual(new Set(['color', 'space', 'size', 'icon', 'radius', 'border', 'elevation', 'text', 'motion', 'density', 'focus']));
+        expect(groups).toEqual(new Set(['color', 'space', 'size', 'icon', 'radius', 'border', 'elevation', 'text', 'motion', 'density', 'focus', 'material']));
     });
 
     it('should describe every token in one line and have no description without a token', () => {

@@ -7,6 +7,11 @@ export { applyPattern, checkPattern, checkPatternPurposes, fitsParamType, patter
 export type { AppliedSlot, ApplyPatternResult, PatternPurposes, ReadPatternResult } from './convention/index.js';
 export { anchorsProblem, MAX_ANCHOR_COORDINATE, MAX_ANCHORS } from './convention/index.js';
 export type { ComposedAnchors } from './convention/index.js';
+export { MAX_SOCKET_COORDINATE, MAX_SOCKETS, socketsProblem } from './convention/index.js';
+export type { ComposedSocket, ComposedSockets } from './convention/index.js';
+export { EXTRA_BONE, MAX_REST_ANGLE, RIG_FAMILIES, RIG_FAMILY_NAMES, isRigFamily, rigClipIssues, rigSkinIssues } from './shape/rigs.js';
+export type { RigBone, RigFamily, RigFamilyName, RigIssue } from './shape/rigs.js';
+export { clipRigErrors, composedRigErrors } from './assemble/rigChecks.js';
 export type { ExternalUse } from './blueprint/types.js';
 export {
     LOGIC_COMMANDS,

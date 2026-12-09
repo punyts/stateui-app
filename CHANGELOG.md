@@ -1,6 +1,13 @@
 # Changelog
 
 ## Unreleased
+- **Rig families, sockets and the material facet.** `RIG_FAMILIES` names six skeletons (biped 21 bones, quadruped
+  25, bird 20, chain 12, hand 16, arm 7) with each bone's parent and rest direction; `rigSkinIssues` reports a missing
+  bone, a wrong parent, a bone more than 20 degrees from its rest direction or an extra bone without the `x` prefix, and
+  `rigClipIssues` a posed bone the family lacks. A composed component's `rig` and `sockets` (`socketsProblem`: at
+  most 32 named `{ at, facing? }`) are part of `ComposedPart`; `validateApp` gives `SUI-RIG-BONES` for a skin of a
+  rigged component and `SUI-RIG-CLIP` for a clip record that keys a bone its family lacks. The theme gains the facet
+  `material` with `material.<name>.color|roughness|metalness` for 15 materials. Test: `src/core/shape/rigs.test.ts`.
 - **Photos as lossy raster blocks.** A block value may be `webp:<base64url>`, a WebP of that block alone, beside
   `deflate` and the one-colour value; an image is lossy when any block is (`isLossyImage`). `encodeImage` and
   `encodeBlocks` take `lossy`: a lossy image's default block is 256 (`LOSSY_BLOCK_SIZE`), its quality 0.85, and it may

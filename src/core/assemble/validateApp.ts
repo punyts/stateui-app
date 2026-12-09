@@ -6,6 +6,7 @@ import type { AppDocument, JsonValue } from '../types.js';
 import { checkSharedData, libraryFromCatalog, validateDocument } from '../validate/index.js';
 import type { CatalogSource, ValidateDocumentOptions } from '../validate/index.js';
 import { assembleApp } from './assembleApp.js';
+import { clipRigErrors, composedRigErrors } from './rigChecks.js';
 import { declaredDataPaths } from './declaredData.js';
 import type { AppValidation, AppValidationError, PartSource } from './types.js';
 
@@ -27,6 +28,26 @@ function partOf(path: string, document: AppDocument, blueprint: AppBlueprint, ap
         if (binding !== undefined && 'dataset' in binding) return { kind: 'data', name: binding.dataset };
     }
     return app;
+}
+
+/**
+ * The rig checks of the parts an app uses (docs/design/scene-org.md): `SUI-RIG-BONES` for a composed component with a
+ * `rig` whose skins break the family, at `$.composed.{name}`, and `SUI-RIG-CLIP` for a bound dataset's clips that key
+ * bones the family lacks, at `$.data.{binding}`
+ */
+function rigErrors(blueprint: AppBlueprint, parts: PartSource, uses: readonly PartRef[]): BuildError[] {
+    const errors: BuildError[] = [];
+    for (const use of uses) {
+        if (use.kind !== 'components') continue;
+        const part = parts.components?.[use.name];
+        if (part?.rig !== undefined) errors.push(...composedRigErrors(part.rig, part.tree as unknown as JsonValue, `$.composed.${use.name}`));
+    }
+    for (const [binding, bound] of Object.entries(blueprint.uses?.data ?? {})) {
+        if (!('dataset' in bound)) continue;
+        const dataset = parts.datasets?.[bound.dataset];
+        if (dataset !== undefined) errors.push(...clipRigErrors(dataset.records as unknown as JsonValue, `$.data.${binding}`));
+    }
+    return errors;
 }
 
 /**
@@ -60,7 +81,8 @@ export function validateApp(
         ...validateDocument(assembled.document, library, {
             declaredData: declaredDataPaths(blueprint, parts, assembled.document.data as JsonValue | undefined),
             ...documentOptions
-        }).errors.filter(reported)
+        }).errors.filter(reported),
+        ...rigErrors(blueprint, parts, assembled.uses)
     ];
 
     const errors: AppValidationError[] = found.map((error) => {

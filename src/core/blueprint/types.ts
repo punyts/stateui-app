@@ -1,3 +1,4 @@
+import type { RigFamilyName } from '../shape/rigs.js';
 import type { ExposedPath } from '../convention/composed.js';
 import type { AppIcon } from '../icons/appIcons.js';
 import type { LogicDocument } from '../logic/types.js';
@@ -384,6 +385,10 @@ export interface ComposedPart {
     purposes?: string[];
     /** A shape's named points a line attaches to, `[x, y]` in its unscaled outline's units (docs/design/shapes-org.md) */
     anchors?: Record<string, [number, number]>;
+    /** A figure's rig family, whose bones its skins keep to (docs/design/scene-org.md) */
+    rig?: RigFamilyName;
+    /** A 3D prop's named points where a figure or another prop meets it, in metres (docs/design/scene-org.md) */
+    sockets?: Record<string, { at: [number, number, number]; facing?: [number, number, number] }>;
 }
 
 /** A place in a pattern where content goes */

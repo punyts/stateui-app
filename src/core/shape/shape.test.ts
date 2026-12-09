@@ -326,7 +326,7 @@ describe('parseShape', () => {
         });
 
         it('should hold exactly the closed set of validator names', () => {
-            expect(Object.keys(VALIDATORS)).toEqual(['oneOf', 'eachOf', 'pattern', 'regex', 'range', 'length', 'color', 'pathData', 'points', 'vector', 'fields', 'stream', 'polyMesh', 'vectorImage', 'pluralForms', 'skin', 'pose']);
+            expect(Object.keys(VALIDATORS)).toEqual(['oneOf', 'eachOf', 'pattern', 'regex', 'range', 'length', 'color', 'token', 'pathData', 'points', 'vector', 'fields', 'stream', 'polyMesh', 'vectorImage', 'pluralForms', 'skin', 'pose']);
         });
 
         it.each([
@@ -410,6 +410,17 @@ describe('parseShape', () => {
             const shape = propertyShape({ type: 'object', validators: { fields } });
 
             expect(shape.properties.value?.validators.fields).toEqual(fields);
+        });
+
+        it('should take a reference to a number token under token and refuse any other string', () => {
+            // Arrange
+            const shape = propertyShape({ type: 'string', validators: { token: true } });
+
+            // Act
+            const results = ['{material.wood.roughness}', '{color.accent.base}', '{material-wood}', '0.5'].map((value) => codes(shape, { value }).length);
+
+            // Assert
+            expect(results).toEqual([0, 1, 1, 1]);
         });
     });
 

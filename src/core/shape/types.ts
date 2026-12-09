@@ -34,7 +34,7 @@ export const OBJECT_FIELD_TYPES = ['number', 'integer', 'string', 'boolean', 'ar
 export type ObjectFieldType = (typeof OBJECT_FIELD_TYPES)[number];
 
 /** The validators a field of the `fields` validator may carry */
-export type FieldValidators = Pick<ValidatorOptions, 'color' | 'pathData' | 'points' | 'vector' | 'fields' | 'stream' | 'range' | 'oneOf'>;
+export type FieldValidators = Pick<ValidatorOptions, 'color' | 'pathData' | 'points' | 'vector' | 'fields' | 'stream' | 'range' | 'oneOf' | 'token'>;
 
 /** One field of an object checked by the `fields` validator */
 export interface ObjectField {
@@ -72,6 +72,8 @@ export interface ValidatorOptions {
     color?: true;
     /** The value is SVG path data that parses, with at most `MAX_PATH_DATA_LENGTH` characters and `MAX_PATH_COMMANDS` commands. The option is `true` */
     pathData?: true;
+    /** The value, when it is a string, is a reference to a number token (`{material.wood.roughness}`): a number field a theme may set. The option is `true` */
+    token?: true;
     /** The value is a list of at most `MAX_POINTS` `[x, y]` pairs of finite numbers. The option is `true` */
     points?: true;
     /** The value is a list of exactly this many (2 or 3) finite numbers */

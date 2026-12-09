@@ -1,4 +1,5 @@
 import { parsePathData } from '../geometry/pathData.js';
+import { tokenTypeOf } from '../theme/defaults.js';
 import { isColor } from '../theme/value.js';
 import type { JsonValue } from '../types.js';
 import { isVectorImage } from '../vector/types.js';
@@ -68,7 +69,7 @@ const PAINT_NAME = /^[a-z][A-Za-z0-9_-]*$/;
 const MEDIA_TYPE = /^[a-z]+\/[a-z0-9][a-z0-9.+-]*$/;
 
 /** The validators a field of `fields` may carry */
-const FIELD_VALIDATOR_NAMES: readonly (keyof FieldValidators)[] = ['color', 'pathData', 'points', 'vector', 'fields', 'stream', 'range', 'oneOf'];
+const FIELD_VALIDATOR_NAMES: readonly (keyof FieldValidators)[] = ['color', 'pathData', 'points', 'vector', 'fields', 'stream', 'range', 'oneOf', 'token'];
 
 /** The keys of one field of `fields` */
 const OBJECT_FIELD_KEYS = ['type', 'values', 'required', 'validators'];
@@ -337,6 +338,11 @@ export const VALIDATORS: { [K in ValidatorName]: ValidatorRule<K> } = {
         parse: parseTrue,
         applies: (type) => type === 'string',
         check: (value) => typeof value !== 'string' || isColorValue(value)
+    },
+    token: {
+        parse: parseTrue,
+        applies: (type) => type === 'string',
+        check: (value) => typeof value !== 'string' || (TOKEN_REFERENCE.test(value) && tokenTypeOf(value.slice(1, -1)) === 'number')
     },
     pathData: {
         parse: parseTrue,

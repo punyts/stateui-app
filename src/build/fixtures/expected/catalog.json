@@ -1134,6 +1134,321 @@
                 "default": "2px",
                 "group": "focus",
                 "description": "Distance between an element and its focus ring"
+            },
+            {
+                "path": "material.wood.color",
+                "type": "color",
+                "default": "{palette.amber.700}",
+                "group": "material",
+                "description": "Wood: planks, furniture, handles: the colour, a palette role by default"
+            },
+            {
+                "path": "material.wood.roughness",
+                "type": "number",
+                "default": "0.8",
+                "group": "material",
+                "description": "Wood: planks, furniture, handles: how rough the surface is, 0 (mirror) to 1 (matte)"
+            },
+            {
+                "path": "material.wood.metalness",
+                "type": "number",
+                "default": "0",
+                "group": "material",
+                "description": "Wood: planks, furniture, handles: how metallic the surface is, 0 to 1"
+            },
+            {
+                "path": "material.metal.color",
+                "type": "color",
+                "default": "{palette.neutral.400}",
+                "group": "material",
+                "description": "Polished metal: fittings, tools, machines: the colour, a palette role by default"
+            },
+            {
+                "path": "material.metal.roughness",
+                "type": "number",
+                "default": "0.3",
+                "group": "material",
+                "description": "Polished metal: fittings, tools, machines: how rough the surface is, 0 (mirror) to 1 (matte)"
+            },
+            {
+                "path": "material.metal.metalness",
+                "type": "number",
+                "default": "1",
+                "group": "material",
+                "description": "Polished metal: fittings, tools, machines: how metallic the surface is, 0 to 1"
+            },
+            {
+                "path": "material.brushedmetal.color",
+                "type": "color",
+                "default": "{palette.neutral.300}",
+                "group": "material",
+                "description": "Brushed metal: appliances, rails, panels: the colour, a palette role by default"
+            },
+            {
+                "path": "material.brushedmetal.roughness",
+                "type": "number",
+                "default": "0.55",
+                "group": "material",
+                "description": "Brushed metal: appliances, rails, panels: how rough the surface is, 0 (mirror) to 1 (matte)"
+            },
+            {
+                "path": "material.brushedmetal.metalness",
+                "type": "number",
+                "default": "1",
+                "group": "material",
+                "description": "Brushed metal: appliances, rails, panels: how metallic the surface is, 0 to 1"
+            },
+            {
+                "path": "material.glass.color",
+                "type": "color",
+                "default": "{palette.teal.100}",
+                "group": "material",
+                "description": "Glass: windows, bottles, screens: the colour, a palette role by default"
+            },
+            {
+                "path": "material.glass.roughness",
+                "type": "number",
+                "default": "0.05",
+                "group": "material",
+                "description": "Glass: windows, bottles, screens: how rough the surface is, 0 (mirror) to 1 (matte)"
+            },
+            {
+                "path": "material.glass.metalness",
+                "type": "number",
+                "default": "0",
+                "group": "material",
+                "description": "Glass: windows, bottles, screens: how metallic the surface is, 0 to 1"
+            },
+            {
+                "path": "material.plastic.color",
+                "type": "color",
+                "default": "{color.accent.base}",
+                "group": "material",
+                "description": "Plastic: toys, casings, chairs: the colour, a palette role by default"
+            },
+            {
+                "path": "material.plastic.roughness",
+                "type": "number",
+                "default": "0.4",
+                "group": "material",
+                "description": "Plastic: toys, casings, chairs: how rough the surface is, 0 (mirror) to 1 (matte)"
+            },
+            {
+                "path": "material.plastic.metalness",
+                "type": "number",
+                "default": "0",
+                "group": "material",
+                "description": "Plastic: toys, casings, chairs: how metallic the surface is, 0 to 1"
+            },
+            {
+                "path": "material.rubber.color",
+                "type": "color",
+                "default": "{palette.neutral.900}",
+                "group": "material",
+                "description": "Rubber: tyres, grips, soles: the colour, a palette role by default"
+            },
+            {
+                "path": "material.rubber.roughness",
+                "type": "number",
+                "default": "0.9",
+                "group": "material",
+                "description": "Rubber: tyres, grips, soles: how rough the surface is, 0 (mirror) to 1 (matte)"
+            },
+            {
+                "path": "material.rubber.metalness",
+                "type": "number",
+                "default": "0",
+                "group": "material",
+                "description": "Rubber: tyres, grips, soles: how metallic the surface is, 0 to 1"
+            },
+            {
+                "path": "material.fabric.color",
+                "type": "color",
+                "default": "{palette.violet.300}",
+                "group": "material",
+                "description": "Fabric: cushions, clothes, curtains: the colour, a palette role by default"
+            },
+            {
+                "path": "material.fabric.roughness",
+                "type": "number",
+                "default": "1",
+                "group": "material",
+                "description": "Fabric: cushions, clothes, curtains: how rough the surface is, 0 (mirror) to 1 (matte)"
+            },
+            {
+                "path": "material.fabric.metalness",
+                "type": "number",
+                "default": "0",
+                "group": "material",
+                "description": "Fabric: cushions, clothes, curtains: how metallic the surface is, 0 to 1"
+            },
+            {
+                "path": "material.leather.color",
+                "type": "color",
+                "default": "{palette.amber.800}",
+                "group": "material",
+                "description": "Leather: sofas, bags, belts: the colour, a palette role by default"
+            },
+            {
+                "path": "material.leather.roughness",
+                "type": "number",
+                "default": "0.6",
+                "group": "material",
+                "description": "Leather: sofas, bags, belts: how rough the surface is, 0 (mirror) to 1 (matte)"
+            },
+            {
+                "path": "material.leather.metalness",
+                "type": "number",
+                "default": "0",
+                "group": "material",
+                "description": "Leather: sofas, bags, belts: how metallic the surface is, 0 to 1"
+            },
+            {
+                "path": "material.stone.color",
+                "type": "color",
+                "default": "{palette.neutral.500}",
+                "group": "material",
+                "description": "Stone: rocks, walls, steps: the colour, a palette role by default"
+            },
+            {
+                "path": "material.stone.roughness",
+                "type": "number",
+                "default": "0.9",
+                "group": "material",
+                "description": "Stone: rocks, walls, steps: how rough the surface is, 0 (mirror) to 1 (matte)"
+            },
+            {
+                "path": "material.stone.metalness",
+                "type": "number",
+                "default": "0",
+                "group": "material",
+                "description": "Stone: rocks, walls, steps: how metallic the surface is, 0 to 1"
+            },
+            {
+                "path": "material.concrete.color",
+                "type": "color",
+                "default": "{palette.neutral.400}",
+                "group": "material",
+                "description": "Concrete: floors, pillars, kerbs: the colour, a palette role by default"
+            },
+            {
+                "path": "material.concrete.roughness",
+                "type": "number",
+                "default": "0.95",
+                "group": "material",
+                "description": "Concrete: floors, pillars, kerbs: how rough the surface is, 0 (mirror) to 1 (matte)"
+            },
+            {
+                "path": "material.concrete.metalness",
+                "type": "number",
+                "default": "0",
+                "group": "material",
+                "description": "Concrete: floors, pillars, kerbs: how metallic the surface is, 0 to 1"
+            },
+            {
+                "path": "material.skin.color",
+                "type": "color",
+                "default": "{palette.amber.200}",
+                "group": "material",
+                "description": "Skin of a figure: the colour, a palette role by default"
+            },
+            {
+                "path": "material.skin.roughness",
+                "type": "number",
+                "default": "0.7",
+                "group": "material",
+                "description": "Skin of a figure: how rough the surface is, 0 (mirror) to 1 (matte)"
+            },
+            {
+                "path": "material.skin.metalness",
+                "type": "number",
+                "default": "0",
+                "group": "material",
+                "description": "Skin of a figure: how metallic the surface is, 0 to 1"
+            },
+            {
+                "path": "material.fur.color",
+                "type": "color",
+                "default": "{palette.amber.600}",
+                "group": "material",
+                "description": "Fur of an animal figure: the colour, a palette role by default"
+            },
+            {
+                "path": "material.fur.roughness",
+                "type": "number",
+                "default": "1",
+                "group": "material",
+                "description": "Fur of an animal figure: how rough the surface is, 0 (mirror) to 1 (matte)"
+            },
+            {
+                "path": "material.fur.metalness",
+                "type": "number",
+                "default": "0",
+                "group": "material",
+                "description": "Fur of an animal figure: how metallic the surface is, 0 to 1"
+            },
+            {
+                "path": "material.foliage.color",
+                "type": "color",
+                "default": "{palette.green.600}",
+                "group": "material",
+                "description": "Leaves, grass and bushes: the colour, a palette role by default"
+            },
+            {
+                "path": "material.foliage.roughness",
+                "type": "number",
+                "default": "0.8",
+                "group": "material",
+                "description": "Leaves, grass and bushes: how rough the surface is, 0 (mirror) to 1 (matte)"
+            },
+            {
+                "path": "material.foliage.metalness",
+                "type": "number",
+                "default": "0",
+                "group": "material",
+                "description": "Leaves, grass and bushes: how metallic the surface is, 0 to 1"
+            },
+            {
+                "path": "material.water.color",
+                "type": "color",
+                "default": "{palette.blue.500}",
+                "group": "material",
+                "description": "Water: ponds, pools, seas: the colour, a palette role by default"
+            },
+            {
+                "path": "material.water.roughness",
+                "type": "number",
+                "default": "0.1",
+                "group": "material",
+                "description": "Water: ponds, pools, seas: how rough the surface is, 0 (mirror) to 1 (matte)"
+            },
+            {
+                "path": "material.water.metalness",
+                "type": "number",
+                "default": "0",
+                "group": "material",
+                "description": "Water: ponds, pools, seas: how metallic the surface is, 0 to 1"
+            },
+            {
+                "path": "material.ground.color",
+                "type": "color",
+                "default": "{palette.green.800}",
+                "group": "material",
+                "description": "The ground: earth, lawns, fields: the colour, a palette role by default"
+            },
+            {
+                "path": "material.ground.roughness",
+                "type": "number",
+                "default": "1",
+                "group": "material",
+                "description": "The ground: earth, lawns, fields: how rough the surface is, 0 (mirror) to 1 (matte)"
+            },
+            {
+                "path": "material.ground.metalness",
+                "type": "number",
+                "default": "0",
+                "group": "material",
+                "description": "The ground: earth, lawns, fields: how metallic the surface is, 0 to 1"
             }
         ],
         "overlays": {
