@@ -18,7 +18,8 @@ function passes(shape: Shape, value: JsonValue): boolean {
 }
 
 const UUID = '3f2b8c1e-9a4d-4e6f-8b7a-1c2d3e4f5a6b';
-const SOURCE = `sha256:${'0123456789abcdef'.repeat(4)}`;
+/** The segments of a small media record: one segment of inline bytes */
+const SEGMENTS = { s0: { at: 0, bytes: 'iVBORw0KGgo' } };
 
 describe('graphics validators', () => {
     it('should report a refused value as SUI-STATE-INVALID at the property state path', () => {
@@ -174,7 +175,7 @@ describe('graphics validators', () => {
                 fit: { type: 'string', values: ['contain', 'cover'] },
                 easing: { type: 'string', validators: { oneOf: ['linear', 'ease'] } },
                 color: { type: 'string', validators: { color: true } },
-                map: { type: 'object', validators: { stream: { types: ['image/png'] } } },
+                map: { type: 'object', validators: { media: { types: ['image/png'] } } },
                 offset: { type: 'array', validators: { vector: 2 } },
                 loop: { type: 'boolean' },
                 inner: { type: 'object', validators: { fields: { a: { type: 'string', required: true } } } }
@@ -190,7 +191,7 @@ describe('graphics validators', () => {
                     fit: 'cover',
                     easing: 'ease',
                     color: '{color.accent.base}',
-                    map: { type: 'image/png', size: 10, source: SOURCE, name: 'wood.png' },
+                    map: { type: 'image/png', codec: '', size: 10, segments: SEGMENTS, name: 'wood.png' },
                     offset: [1, 2],
                     loop: true,
                     inner: { a: 'b' }
@@ -207,7 +208,7 @@ describe('graphics validators', () => {
             ['a field that fails range', { x: 0, width: -1 }],
             ['a field that fails oneOf', { x: 0, width: 1, easing: 'bounce' }],
             ['a field that fails color', { x: 0, width: 1, color: '#12' }],
-            ['a field that fails stream', { x: 0, width: 1, map: { id: UUID, name: 'a', size: 1, type: 'image/png' } }],
+            ['a field that fails media', { x: 0, width: 1, map: { id: UUID, name: 'a', size: 1, type: 'image/png' } }],
             ['a field that fails vector', { x: 0, width: 1, offset: [1] }],
             ['an object field that is an array', { x: 0, width: 1, inner: [] }],
             ['a nested field list that fails', { x: 0, width: 1, inner: {} }]
@@ -261,12 +262,12 @@ describe('graphics validators', () => {
         });
     });
 
-    describe('stream', () => {
-        const images = shapeWith('object', { stream: { types: ['image/png', 'image/jpeg'] } });
-        const any = shapeWith('object', { stream: {} });
-        const record = (fields: Record<string, unknown> = {}) => ({ type: 'image/png', size: 10, source: SOURCE, ...fields });
+    describe('media', () => {
+        const images = shapeWith('object', { media: { types: ['image/png', 'image/jpeg'] } });
+        const any = shapeWith('object', { media: {} });
+        const record = (fields: Record<string, unknown> = {}) => ({ type: 'image/png', codec: '', size: 10, segments: SEGMENTS, ...fields });
 
-        it('should accept a stream record of a listed type, with its optional keys', () => {
+        it('should accept a media record of a listed type, with its optional keys', () => {
             // Act and Assert
             expect(passes(images, record())).toBe(true);
             expect(passes(images, record({ type: 'image/jpeg', name: 'b.jpg', width: 640, height: 480 }))).toBe(true);
@@ -275,22 +276,22 @@ describe('graphics validators', () => {
 
         it.each([
             ['an old file reference', { id: UUID, name: 'a.png', size: 0, type: 'image/png' }],
-            ['an SVG record', { type: 'image/svg+xml', size: 10, source: SOURCE }],
-            ['an HTML record', { type: 'text/html', size: 10, source: SOURCE }],
-            ['a source that is not a sha256 hash', { type: 'image/png', size: 10, source: 'sha256:ABC' }],
-            ['a source with upper-case hex', { type: 'image/png', size: 10, source: `sha256:${'A'.repeat(64)}` }],
-            ['a missing source', { type: 'image/png', size: 10 }],
-            ['a negative size', { type: 'image/png', size: -1, source: SOURCE }],
-            ['a size that is not an integer', { type: 'image/png', size: 1.5, source: SOURCE }],
-            ['a name that is not a string', { type: 'image/png', size: 1, source: SOURCE, name: 5 }],
-            ['an extra key', { type: 'image/png', size: 1, source: SOURCE, url: 'x' }],
+            ['an SVG record', record({ type: 'image/svg+xml' })],
+            ['an HTML record', record({ type: 'text/html' })],
+            ['a missing codec', { type: 'image/png', size: 10, segments: SEGMENTS }],
+            ['missing segments', { type: 'image/png', codec: '', size: 10 }],
+            ['a segment key that is integer-like', record({ segments: { 0: { at: 0, bytes: 'AA' } } })],
+            ['a negative size', record({ size: -1 })],
+            ['a size that is not an integer', record({ size: 1.5 })],
+            ['a name that is not a string', record({ name: 5 })],
+            ['a live flag that is not a boolean', record({ live: 'yes' })],
             ['an imported text record', { type: 'text/plain', size: 1, content: 'x' }]
         ])('should refuse %s', (_, value) => {
             // Act and Assert
             expect(passes(images, value)).toBe(false);
         });
 
-        it('should refuse an SVG or HTML record where the property lists types, and take any stream record without types', () => {
+        it('should refuse an SVG or HTML record where the property lists types, and take any media record without types', () => {
             // Act and Assert
             expect(passes(images, record({ type: 'image/svg+xml' }))).toBe(false);
             expect(passes(any, record({ type: 'text/html' }))).toBe(true);
@@ -299,7 +300,7 @@ describe('graphics validators', () => {
 
         it('should leave a string to the other validators on a property that is a string or an object', () => {
             // Arrange
-            const background = shapeWith(['string', 'object'], { color: true, stream: { types: ['image/png'] } });
+            const background = shapeWith(['string', 'object'], { color: true, media: { types: ['image/png'] } });
 
             // Act and Assert
             expect(passes(background, '#ff0000')).toBe(true);

@@ -1,7 +1,7 @@
 export * from './protocol.js';
-export { StreamError } from './streams.js';
-export type { ReadStream, StreamData, Upload, UploadOptions, UploadProgress, UploadResult } from './streams.js';
-export type { StreamUrl } from './streamUrl.js';
+export { TransferError, isSegmentKey, unionWindow } from './media.js';
+export type { MediaWindow, OpenMediaWindow, SegmentRange, Upload, UploadOptions, UploadProgress, UploadResult } from './media.js';
+export type { MediaUrl } from './mediaUrl.js';
 export type { ExportFile, FileExportSpec } from './fileExport.js';
 export { createChunkLoader, ChunkLoadError, SCENE3D_GLOBAL } from './chunkLoader.js';
 export type { ChunkLoader, ChunkLoaderOptions, Load3d, ChunkLoadErrorCode, Scene3dChunk } from './chunkLoader.js';

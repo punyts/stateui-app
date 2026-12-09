@@ -31,7 +31,7 @@ export type {
     CommandNeed,
     PayloadKind,
     FieldValidators,
-    StreamOptions,
+    MediaOptions,
     ObjectField,
     ObjectFieldType,
     PropertyShape,

@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_STREAM_BYTES, MAX_WRITES, MESSAGE_BYTE_LIMITS, MESSAGE_TYPES, PROTOCOL_VERSION, isIconsMap, isWritablePath, validateMessage } from './protocol.js';
+import { MAX_UPLOAD_BYTES, MAX_WINDOW_SEGMENTS, MAX_WRITES, MESSAGE_BYTE_LIMITS, MESSAGE_TYPES, PROTOCOL_VERSION, isIconsMap, isWritablePath, validateMessage } from './protocol.js';
 
 const base = (type: string, fields: Record<string, unknown> = {}) => ({ v: PROTOCOL_VERSION, nonce: 'n', type, ...fields });
-const SOURCE = `sha256:${'a'.repeat(64)}`;
-const record = (size: number, type = 'image/png') => ({ type, size, source: SOURCE, name: 'a.png' });
+const HASH = 'a'.repeat(64);
+const record = (size: number, type = 'image/png') => ({ type, codec: '', size, segments: { s0: { at: 0, bytes: { '@bytes': HASH, size } } } });
+const SEGMENTS = '$.screens.home.children.player.file.segments';
 
 describe('a write by a node\u2019s id', () => {
     const write = (path: string, more: Record<string, unknown> = {}) => validateMessage({ v: PROTOCOL_VERSION, nonce: 'n', type: 'write', writes: [{ path, value: 1, ...more }] });
@@ -22,7 +23,7 @@ describe('a write by a node\u2019s id', () => {
 describe('runtime message validator', () => {
     it('should list the whole closed set', () => {
         expect([...MESSAGE_TYPES].sort()).toEqual(
-            ['change', 'command', 'decide', 'error', 'event', 'fileExport', 'fileExported', 'grant', 'history', 'inspect', 'inspected', 'key', 'load', 'locale', 'ping', 'pong', 'raised', 'ready', 'streamData', 'streamRead', 'theme', 'upload', 'uploadCancel', 'uploadProgress', 'uploaded', 'watch', 'watched', 'write']
+            ['change', 'command', 'decide', 'error', 'event', 'fileExport', 'fileExported', 'grant', 'history', 'inspect', 'inspected', 'key', 'load', 'locale', 'mediaWindow', 'mediaWindowClose', 'mediaWindowed', 'ping', 'pong', 'raised', 'ready', 'theme', 'upload', 'uploadCancel', 'uploadProgress', 'uploaded', 'watch', 'watched', 'write']
         );
     });
 
@@ -67,9 +68,11 @@ describe('runtime message validator', () => {
         base('uploaded', { requestId: 1, ok: true, path: '$.data.x.notes', record: { type: 'text/markdown', size: 3, name: 'a.md', content: { p1: { _text: 'Hi' } } } }),
         base('uploaded', { requestId: 1, ok: false, code: 'quota', message: 'Full' }),
         base('uploaded', { requestId: 1, ok: false, code: 'refused', message: 'Refused' }),
-        base('streamRead', { requestId: 1, path: '$.screens.home.children.player.file' }),
-        base('streamData', { requestId: 1, ok: true, record: record(3), data: new ArrayBuffer(3) }),
-        base('streamData', { requestId: 1, ok: false, code: 'not_found', message: 'Gone' }),
+        base('uploaded', { requestId: 1, ok: true, path: '$.data.x.clip', record: { ...record(3, 'video/webm'), codec: 'vp9', init: 'GkXfow', duration: 1.5, live: false } }),
+        base('mediaWindow', { requestId: 1, path: SEGMENTS, from: 's4', count: 4 }),
+        base('mediaWindowClose', { path: SEGMENTS }),
+        base('mediaWindowed', { requestId: 1, ok: true }),
+        base('mediaWindowed', { requestId: 1, ok: false, code: 'not_found', message: 'Gone' }),
         base('fileExport', { requestId: 1, source: '$.data.products', name: 'Products.csv', request: { columns: [{ key: 'name', field: 'name', title: 'Name' }] } }),
         base('fileExported', { requestId: 1, ok: true, rows: 0 }),
         base('fileExported', { requestId: 1, ok: false, code: 'too_large', message: 'Too many rows' })
@@ -125,22 +128,22 @@ describe('runtime message validator', () => {
         ['uploaded with an unknown code', base('uploaded', { requestId: 1, ok: false, code: 'nope', message: 'm' })],
         ['uploaded with a file reference', base('uploaded', { requestId: 1, ok: true, path: '$.data.a', record: { id: 'f', name: 'a', size: 3, type: 'image/png' } })],
         ['uploaded without a path', base('uploaded', { requestId: 1, ok: true, record: record(3) })],
-        ['uploaded with a source that is not a hash', base('uploaded', { requestId: 1, ok: true, path: '$.data.a', record: { ...record(3), source: 'sha256:xyz' } })],
+        ['uploaded with a stream record', base('uploaded', { requestId: 1, ok: true, path: '$.data.a', record: { type: 'image/png', size: 3, source: `sha256:${HASH}` } })],
+        ['uploaded with an integer-like segment key', base('uploaded', { requestId: 1, ok: true, path: '$.data.a', record: { ...record(3), segments: { 0: { at: 0, bytes: 'AA' } } } })],
         ['uploaded with an imported record of a binary type', base('uploaded', { requestId: 1, ok: true, path: '$.data.a', record: { type: 'image/png', size: 3, content: 'x' } })],
-        ['uploaded with a record over the stream limit', base('uploaded', { requestId: 1, ok: true, path: '$.data.a', record: record(MAX_STREAM_BYTES + 1) })],
+        ['uploaded with a record over the media limit', base('uploaded', { requestId: 1, ok: true, path: '$.data.a', record: record(MAX_UPLOAD_BYTES + 1) })],
         ['uploadProgress with loaded above total', base('uploadProgress', { requestId: 1, loaded: 4, total: 3 })],
-        ['streamRead without a path', base('streamRead', { requestId: 1 })],
-        ['streamRead with an id', base('streamRead', { requestId: 1, id: 'f' })],
-        ['streamRead of $.runtime', base('streamRead', { requestId: 1, path: '$.runtime.icons' })],
-        ['streamRead of a prototype step', base('streamRead', { requestId: 1, path: '$.data.__proto__' })],
-        ['streamRead with requestId 0', base('streamRead', { requestId: 0, path: '$.data.a' })],
-        ['streamData whose buffer differs from the size', base('streamData', { requestId: 1, ok: true, record: record(4), data: new ArrayBuffer(3) })],
-        ['streamData whose data is a typed array', base('streamData', { requestId: 1, ok: true, record: record(3), data: new Uint8Array(3) })],
-        ['streamData without data', base('streamData', { requestId: 1, ok: true, record: record(3) })],
-        ['streamData with an imported text record', base('streamData', { requestId: 1, ok: true, record: { type: 'text/plain', size: 0, content: '' }, data: new ArrayBuffer(0) })],
-        ['streamData with an extra field', base('streamData', { requestId: 1, ok: true, record: record(3), data: new ArrayBuffer(3), more: 1 })],
-        ['streamData with an unknown code', base('streamData', { requestId: 1, ok: false, code: 'nope', message: 'm' })],
-        ['failed streamData with data', base('streamData', { requestId: 1, ok: false, code: 'internal', message: 'm', data: new ArrayBuffer(1) })],
+        ['mediaWindow without a path', base('mediaWindow', { requestId: 1, from: 's0', count: 1 })],
+        ['mediaWindow of a path that is not segments', base('mediaWindow', { requestId: 1, path: '$.data.a', from: 's0', count: 1 })],
+        ['mediaWindow of $.runtime', base('mediaWindow', { requestId: 1, path: '$.runtime.a.segments', from: 's0', count: 1 })],
+        ['mediaWindow of a prototype step', base('mediaWindow', { requestId: 1, path: '$.data.__proto__.segments', from: 's0', count: 1 })],
+        ['mediaWindow from a key that is not a segment', base('mediaWindow', { requestId: 1, path: SEGMENTS, from: 's01', count: 1 })],
+        ['mediaWindow of no segments', base('mediaWindow', { requestId: 1, path: SEGMENTS, from: 's0', count: 0 })],
+        ['mediaWindow of too many segments', base('mediaWindow', { requestId: 1, path: SEGMENTS, from: 's0', count: MAX_WINDOW_SEGMENTS + 1 })],
+        ['mediaWindow with requestId 0', base('mediaWindow', { requestId: 0, path: SEGMENTS, from: 's0', count: 1 })],
+        ['mediaWindowClose with an extra field', base('mediaWindowClose', { path: SEGMENTS, from: 's0' })],
+        ['mediaWindowed with an extra field', base('mediaWindowed', { requestId: 1, ok: true, data: 'x' })],
+        ['mediaWindowed with an unknown code', base('mediaWindowed', { requestId: 1, ok: false, code: 'nope', message: 'm' })],
         ['decide with an unknown action', base('decide', { action: 'apply', id: 'r-1' })],
         ['decide without an id', base('decide', { action: 'approve' })],
         ['decide with a long id', base('decide', { action: 'approve', id: 'x'.repeat(65) })],
@@ -164,26 +167,26 @@ describe('runtime message validator', () => {
         expect(validateMessage(base('raised', { id: 'a', event: 'press', value: 'x'.repeat(70 * 1024) }))).toEqual({ ok: false, reason: 'oversized' });
     });
 
-    it('should report an upload buffer over MAX_STREAM_BYTES as oversized and a long uploaded message as not valid', () => {
+    it('should report an upload buffer over MAX_UPLOAD_BYTES as oversized and a long uploaded message as not valid', () => {
         // Arrange
-        const data = new ArrayBuffer(MAX_STREAM_BYTES + 1);
+        const data = new ArrayBuffer(MAX_UPLOAD_BYTES + 1);
 
         // Act and Assert
-        expect(MAX_STREAM_BYTES).toBe(100 * 1024 * 1024);
+        expect(MAX_UPLOAD_BYTES).toBe(100 * 1024 * 1024);
         expect(validateMessage(base('upload', { requestId: 1, path: '$.data.a', name: 'a', size: data.byteLength, mediaType: 'text/plain', data }))).toEqual({ ok: false, reason: 'oversized' });
         expect(validateMessage(base('uploaded', { requestId: 1, ok: false, code: 'internal', message: 'x'.repeat(3000) })).ok).toBe(false);
     });
 
-    it('should report a streamData buffer over MAX_STREAM_BYTES and a streamRead over the JSON limit as oversized', () => {
+    it('should report a mediaWindow over the JSON limit as oversized, and take a write of one segment as text', () => {
         // Arrange
-        const data = new ArrayBuffer(MAX_STREAM_BYTES + 1);
+        const segment = 'A'.repeat(Math.ceil((2 * 1024 * 1024 * 4) / 3));
 
         // Act and Assert
-        expect(validateMessage(base('streamData', { requestId: 1, ok: true, record: record(data.byteLength), data }))).toEqual({ ok: false, reason: 'oversized' });
-        expect(validateMessage(base('streamRead', { requestId: 1, path: '$.data.' + 'x'.repeat(5000) }))).toEqual({ ok: false, reason: 'oversized' });
-        expect(MESSAGE_BYTE_LIMITS.streamRead).toBe(4 * 1024);
-        expect(MESSAGE_BYTE_LIMITS.streamData).toBe(4 * 1024);
-        expect(MESSAGE_BYTE_LIMITS.uploaded).toBe(MESSAGE_BYTE_LIMITS.write);
+        expect(validateMessage(base('mediaWindow', { requestId: 1, path: '$.data.' + 'x'.repeat(5000) + '.segments', from: 's0', count: 1 }))).toEqual({ ok: false, reason: 'oversized' });
+        expect(MESSAGE_BYTE_LIMITS.mediaWindow).toBe(4 * 1024);
+        expect(MESSAGE_BYTE_LIMITS.uploaded).toBe(512 * 1024);
+        expect(validateMessage(base('write', { writes: [{ path: `${SEGMENTS}.s0`, value: { at: 0, bytes: segment } }] })).ok).toBe(true);
+        expect(validateMessage(base('change', { change: { id: 'c1', path: `${SEGMENTS}.s0`, op: 'set', value: { at: 0, bytes: segment } } })).ok).toBe(true);
     });
 
     it('should treat a value that cannot be serialised as oversized or invalid, never throw', () => {
@@ -224,18 +227,19 @@ describe('runtime message validator', () => {
         expect(validateMessage(base('key', { key: 'mod+e', extra: 1 })).ok).toBe(false);
     });
 
-    it('should take the streams of a load and a grant only of their shapes', () => {
+    it('should take the paths of a load and a grant only of their shapes', () => {
         // Arrange
         const document = { app: { component: 'panel' } };
         const url = 'https://magnetic.example/paths/1000000001/instance/0b6e8c1a-3f1e-4a52-9a43-2f4f1c8f2d10';
         const grant = 'N3guMGI2ZS4xNzAw.q1w2e3r4t5y6u7i8o9p0-_';
 
         // Act and Assert
-        expect(validateMessage(base('load', { document, streams: { url, grant } })).ok).toBe(true);
-        expect(validateMessage(base('load', { document, streams: { url: 'http://localhost:3000/paths/7/instance/a' } })).ok).toBe(true);
+        expect(validateMessage(base('load', { document, paths: { url, grant } })).ok).toBe(true);
+        expect(validateMessage(base('load', { document, paths: { url: 'http://localhost:3000/paths/7/instance/a' } })).ok).toBe(true);
+        expect(validateMessage(base('load', { document, streams: { url } })).ok).toBe(false);
         expect(validateMessage(base('load', { document, files: { url } })).ok).toBe(false);
         expect(validateMessage(base('grant', { grant })).ok).toBe(true);
-        for (const streams of [
+        for (const paths of [
             { url: '/paths/7/instance/a' },
             { url: 'javascript:alert(1)' },
             { url: 'https://user:pw@magnetic.example/files' },
@@ -247,7 +251,7 @@ describe('runtime message validator', () => {
             { url, extra: 1 },
             'https://magnetic.example/files'
         ]) {
-            expect(validateMessage(base('load', { document, streams })).ok, JSON.stringify(streams)).toBe(false);
+            expect(validateMessage(base('load', { document, paths })).ok, JSON.stringify(paths)).toBe(false);
         }
         expect(validateMessage(base('grant', { grant: 'a.' + 'b'.repeat(4000) })).ok).toBe(true);
         expect(validateMessage(base('grant', { grant: 'x' })).ok).toBe(false);

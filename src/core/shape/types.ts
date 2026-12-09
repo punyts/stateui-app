@@ -34,7 +34,7 @@ export const OBJECT_FIELD_TYPES = ['number', 'integer', 'string', 'boolean', 'ar
 export type ObjectFieldType = (typeof OBJECT_FIELD_TYPES)[number];
 
 /** The validators a field of the `fields` validator may carry */
-export type FieldValidators = Pick<ValidatorOptions, 'color' | 'pathData' | 'points' | 'vector' | 'fields' | 'stream' | 'range' | 'oneOf' | 'token'>;
+export type FieldValidators = Pick<ValidatorOptions, 'color' | 'pathData' | 'points' | 'vector' | 'fields' | 'media' | 'range' | 'oneOf' | 'token'>;
 
 /** One field of an object checked by the `fields` validator */
 export interface ObjectField {
@@ -52,8 +52,8 @@ export interface ObjectField {
     validators?: FieldValidators;
 }
 
-/** The options of the `stream` validator */
-export interface StreamOptions {
+/** The options of the `media` validator */
+export interface MediaOptions {
     /** The media types the record may have (`image/png`), at least one; any type when absent */
     types?: string[];
 }
@@ -81,10 +81,11 @@ export interface ValidatorOptions {
     /** The value is an object whose keys are only these fields, each checked by its type, values and validators */
     fields?: Record<string, ObjectField>;
     /**
-     * The value is a stream record `{ type, size, source, name?, duration?, width?, height? }` (docs/design/statenet-media.md)
-     * whose `type` is one of `types` when they are given; a value that is not an object is left to the other validators
+     * The value is a media record `{ type, codec, size, init?, segments, … }` (docs/design/statenet-media.md, "Every byte
+     * is state") whose `type` is one of `types` when they are given; a value that is not an object is left to the other
+     * validators
      */
-    stream?: StreamOptions;
+    media?: MediaOptions;
     /**
      * The value is a `mesh` geometry whose `custom` kind holds `vertices` (at most `MAX_EDIT_VERTICES` `[x, y, z]` of
      * finite numbers) and `faces` (at most `MAX_EDIT_FACES` lists of 3 to `MAX_FACE_SIDES` distinct indices into

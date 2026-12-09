@@ -1,6 +1,22 @@
 # Changelog
 
 ## Unreleased
+- **Media records replace stream records.** Breaking. A file in state is a media record `{ type, codec, size,
+  duration?, width?, height?, name?, init?, segments: { s0: { at, bytes } … }, live? }` (`src/core/media`): its bytes
+  are base64url text, or the node's byte reference `{ "@bytes", size, prefix? }`. The `stream` shape validator is
+  `media`; `core/streams`, `runtime/streams.ts` and `runtime/streamUrl.ts` are gone. Tests:
+  `src/core/media/*.test.ts`, `src/core/shape/validators.test.ts`.
+- **Components read media through segment windows and upload to /paths.** Breaking. `ui-media-window` opens a window
+  over `<record>.segments` (`hooks.openMediaWindow(path, from, count)` gives `{ ready, move, close }`); the runtime
+  sends the union of a path's windows to the host as `mediaWindow` (`mediaWindowClose` when the last closes) and the host
+  writes each segment's text into the store, answering `mediaWindowed`. `ui-media-upload` uploads to a path
+  (`hooks.upload`), `ui-media-url` gives the record's `/paths` URL with the grant (`load.paths` replaces
+  `load.streams`). `streamRead`/`streamData` are gone; one `write` may be 4 MiB. Tests: `src/runtime/media.test.ts`,
+  `src/runtime/mediaUrl.test.ts`, `src/runtime/validate.test.ts`, `src/dom/on/dispatcher.browser.test.ts`.
+- **publishLive records a MediaStream into state as it plays.** `publishLive(writer, path, stream, { name, signal })`
+  writes a live media record (`live: true`), its `init` once and then `segments.s<n>` each second, and on stop the
+  `duration` and `live: false`; `done` gives the record. `startLiveRecord` and `liveMimeType` are the pure parts. It
+  puts the runtime's core chunk about 700 bytes over its gzip gate. Test: `src/dom/media/live.test.ts`.
 - **Bundles carry pack terms.** A bundle's `terms` is `{ licence, credit?, price? }`: `licence` is `free`, `sale`
   or `lease` (`PACK_LICENCES`), `credit` the attribution its sources ask for, and `price` (`{ amount, currency,
   period? }`, the amount a positive integer in the minor unit, the currency ISO 4217) is required for a sale or a lease

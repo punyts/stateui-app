@@ -1,5 +1,5 @@
 import type { AppInstance, MountLayer } from '../core/snapshot/index.js';
-import type { StreamsSource } from './streamUrl.js';
+import type { PathsSource } from './mediaUrl.js';
 import type { AppDocument, AppEventName, JsonObject, JsonValue } from '../core/types.js';
 
 export { APP_EVENTS } from '../core/types.js';
@@ -9,10 +9,10 @@ export type { AppEventName } from '../core/types.js';
 export const PROTOCOL_VERSION = 1;
 
 /** Messages the host sends to the runtime */
-export const INBOUND_TYPES = ['load', 'write', 'command', 'locale', 'theme', 'grant', 'event', 'ping', 'inspect', 'watch', 'uploadProgress', 'uploaded', 'streamData', 'fileExported'] as const;
+export const INBOUND_TYPES = ['load', 'write', 'command', 'locale', 'theme', 'grant', 'event', 'ping', 'inspect', 'watch', 'uploadProgress', 'uploaded', 'mediaWindowed', 'fileExported'] as const;
 
 /** Messages the runtime sends to the host */
-export const OUTBOUND_TYPES = ['ready', 'change', 'raised', 'error', 'pong', 'upload', 'uploadCancel', 'streamRead', 'fileExport', 'key', 'inspected', 'watched', 'decide', 'history'] as const;
+export const OUTBOUND_TYPES = ['ready', 'change', 'raised', 'error', 'pong', 'upload', 'uploadCancel', 'mediaWindow', 'mediaWindowClose', 'fileExport', 'key', 'inspected', 'watched', 'decide', 'history'] as const;
 
 /** The whole closed set of message types */
 export const MESSAGE_TYPES = [...INBOUND_TYPES, ...OUTBOUND_TYPES] as const;
@@ -59,11 +59,11 @@ export interface ProtocolError {
 }
 
 /**
- * The reasons an upload, a stream read or an export fails: what `uploaded`, `streamData` and `fileExported` carry as
- * `code`, and what `upload`, `readStream` and `exportFile` reject with. `quota` is the owner's storage limit, `refused`
- * the owner's authority refusing the record
+ * The reasons an upload, a media window or an export fails: what `uploaded`, `mediaWindowed` and `fileExported` carry
+ * as `code`, and what `upload`, a media window and `exportFile` reject with. `quota` is the owner's storage limit,
+ * `refused` the owner's authority refusing the record
  */
-export const STREAM_ERROR_CODES = [
+export const TRANSFER_ERROR_CODES = [
     'too_large',
     'unsupported_type',
     'quota',
@@ -75,7 +75,7 @@ export const STREAM_ERROR_CODES = [
     'internal'
 ] as const;
 
-export type StreamErrorCode = (typeof STREAM_ERROR_CODES)[number];
+export type TransferErrorCode = (typeof TRANSFER_ERROR_CODES)[number];
 
 interface Envelope<T extends MessageType> {
     /** The protocol version, `PROTOCOL_VERSION` */
@@ -141,10 +141,10 @@ export interface LoadMessage extends Envelope<'load'> {
     locale?: string;
     open?: { screen: string; params?: JsonValue };
     /**
-     * Where the view's streams are read on `/paths` (the absolute URL of its instance namespace) and the read grant the
-     * frame appends (`StreamsSource`); absent where the host serves none
+     * Where the view's media records are read by URL on `/paths` (the absolute URL of its instance namespace) and the
+     * read grant the frame appends (`PathsSource`); absent where the host serves none
      */
-    streams?: StreamsSource;
+    paths?: PathsSource;
 }
 
 /** Path writes for `$.data` and `$.app`, with the icons the new revision uses for the first time */
@@ -174,7 +174,7 @@ export interface LocaleMessage extends Envelope<'locale'> {
     locale: string;
 }
 
-/** Replace the read grant of `/paths` the runtime appends to stream URLs; the host sends one before the last runs out */
+/** Replace the read grant of `/paths` the runtime appends to media URLs; the host sends one before the last runs out */
 export interface GrantMessage extends Envelope<'grant'> {
     grant: string;
 }
@@ -355,32 +355,36 @@ export interface UploadProgressMessage extends Envelope<'uploadProgress'> {
 
 /**
  * The end of an upload: the path the server wrote the record at (the item's path when the upload's path holds a list)
- * and the record (a stream record, or an imported text record for a text file), or the reason it failed
+ * and the record (a media record, its bytes as references, or an imported text record for a text file), or the reason
+ * it failed. The bytes reach the store through the sync, never through this message
  */
 export type UploadedMessage = Envelope<'uploaded'> &
     (
         | { requestId: number; ok: true; path: string; record: JsonObject }
-        | { requestId: number; ok: false; code: StreamErrorCode; message: string }
+        | { requestId: number; ok: false; code: TransferErrorCode; message: string }
     );
 
 /**
- * A component asks for the bytes of the stream whose record is at `path` (`readStream`). `requestId` is a positive
- * integer the runtime makes. The host answers with `streamData`
+ * Components read segments of the media record whose `segments` map is at `path` (docs/design/statenet-media.md,
+ * "Reading"): the host opens a window of its sync client over `count` segments from the key `from`, writes their
+ * text to the store (each segment in a `write` of its own, and the segments appended later while the window stays
+ * open), then answers with `mediaWindowed`. A later `mediaWindow` for the same path moves the window. `requestId`
+ * is a positive integer the runtime makes
  */
-export interface StreamReadMessage extends Envelope<'streamRead'> {
+export interface MediaWindowMessage extends Envelope<'mediaWindow'> {
     requestId: number;
+    path: string;
+    from: string;
+    count: number;
+}
+
+/** No component reads the segments at `path` any more: the host closes its window, and the segments become references again */
+export interface MediaWindowCloseMessage extends Envelope<'mediaWindowClose'> {
     path: string;
 }
 
-/**
- * The answer to `streamRead`: the stream record at the path and its bytes (`data`, an `ArrayBuffer` of `record.size`
- * bytes that travels in the transfer list), or the reason it could not be read
- */
-export type StreamDataMessage = Envelope<'streamData'> &
-    (
-        | { requestId: number; ok: true; record: JsonObject; data: ArrayBuffer }
-        | { requestId: number; ok: false; code: StreamErrorCode; message: string }
-    );
+/** The answer to `mediaWindow`, sent after the writes of the window's segments, or the reason it could not be opened */
+export type MediaWindowedMessage = Envelope<'mediaWindowed'> & ({ requestId: number; ok: true } | { requestId: number; ok: false; code: TransferErrorCode; message: string });
 
 /**
  * A grid asks for its records as a CSV file the user saves (`exportFile`). `source` is the resolved state path of its
@@ -397,7 +401,7 @@ export interface FileExportMessage extends Envelope<'fileExport'> {
 
 /** The answer to `fileExport`: `ok: true` with the number of rows written once the file is handed to the browser to save, otherwise the reason */
 export type FileExportedMessage = Envelope<'fileExported'> &
-    ({ requestId: number; ok: true; rows: number } | { requestId: number; ok: false; code: StreamErrorCode; message: string });
+    ({ requestId: number; ok: true; rows: number } | { requestId: number; ok: false; code: TransferErrorCode; message: string });
 
 export type InboundMessage =
     | LoadMessage
@@ -412,7 +416,7 @@ export type InboundMessage =
     | WatchMessage
     | UploadProgressMessage
     | UploadedMessage
-    | StreamDataMessage
+    | MediaWindowedMessage
     | FileExportedMessage;
 export type OutboundMessage =
     | ReadyMessage
@@ -424,7 +428,8 @@ export type OutboundMessage =
     | PongMessage
     | UploadMessage
     | UploadCancelMessage
-    | StreamReadMessage
+    | MediaWindowMessage
+    | MediaWindowCloseMessage
     | FileExportMessage
     | KeyMessage
     | InspectedMessage

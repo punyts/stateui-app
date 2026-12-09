@@ -1,7 +1,7 @@
 export { isIconsMap } from './icons.js';
 export { isLanguageCode } from '../core/locale/languageCode.js';
 export * from './limits.js';
-export { APP_EVENTS, CHANGE_OPS, INBOUND_TYPES, MESSAGE_TYPES, OUTBOUND_TYPES, PROTOCOL_VERSION, STREAM_ERROR_CODES } from './messages.js';
+export { APP_EVENTS, CHANGE_OPS, INBOUND_TYPES, MESSAGE_TYPES, OUTBOUND_TYPES, PROTOCOL_VERSION, TRANSFER_ERROR_CODES } from './messages.js';
 export type {
     AppEventName,
     ChangeMessage,
@@ -24,6 +24,9 @@ export type {
     KeyMessage,
     LoadMessage,
     LocaleMessage,
+    MediaWindowCloseMessage,
+    MediaWindowedMessage,
+    MediaWindowMessage,
     MessageType,
     OutboundMessage,
     OutboundType,
@@ -37,10 +40,8 @@ export type {
     RuntimeMessage,
     RuntimeMode,
     StateSnapshotData,
-    StreamDataMessage,
-    StreamErrorCode,
-    StreamReadMessage,
     ThemeMessage,
+    TransferErrorCode,
     UploadCancelMessage,
     UploadedMessage,
     UploadMessage,
@@ -51,7 +52,7 @@ export type {
 } from './messages.js';
 export { isWritablePath, KEY_CHORD, MAX_KEYS, validateMessage } from './validate.js';
 export type { DropReason, ValidationResult } from './validate.js';
-export { isGrant, isStreamPath, isStreamsSource, MAX_GRANT_LENGTH, MAX_STREAMS_URL_LENGTH, streamSteps } from './streamUrl.js';
-export type { StreamsSource } from './streamUrl.js';
+export { isGrant, isMediaPath, isPathsSource, MAX_GRANT_LENGTH, MAX_PATHS_URL_LENGTH, mediaSteps } from './mediaUrl.js';
+export type { PathsSource } from './mediaUrl.js';
 export { isMountPath, isUnder, MAX_MOUNTS, mountedLayers, mountOf, OWN_MOUNT } from '../core/snapshot/mounts.js';
 export type { MountLayer } from '../core/snapshot/mounts.js';

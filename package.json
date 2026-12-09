@@ -27,6 +27,10 @@
             "types": "./dist/runtime/index.d.ts",
             "default": "./dist/runtime/index.js"
         },
+        "./live": {
+            "types": "./dist/dom/media/index.d.ts",
+            "default": "./dist/dom/media/index.js"
+        },
         "./build": {
             "types": "./dist/build/index.d.ts",
             "default": "./dist/build/index.js"

@@ -16,8 +16,8 @@ import { chordOfEvent } from '../../core/keys/index.js';
 import { ROUTE_PATH, screenPath } from '../../core/route/index.js';
 import { createRaisedRecorder } from './raised.js';
 import type { CommandContext } from './commands.js';
-import { FILE_EXPORT_EVENT, LOAD_3D_EVENT, STREAM_READ_EVENT, STREAM_UPLOAD_EVENT, STREAM_URL_EVENT } from './types.js';
-import type { Dispatcher, DispatcherOptions, FileExportRequest, Load3dRequest, StreamReadRequest, StreamUploadRequest, StreamUrlRequest } from './types.js';
+import { FILE_EXPORT_EVENT, LOAD_3D_EVENT, MEDIA_UPLOAD_EVENT, MEDIA_URL_EVENT, MEDIA_WINDOW_EVENT } from './types.js';
+import type { Dispatcher, DispatcherOptions, FileExportRequest, Load3dRequest, MediaUploadRequest, MediaUrlRequest, MediaWindowRequest } from './types.js';
 
 const DEFAULT_ROOT = '$.app';
 const RUNTIME_NODES = '$.runtime.nodes.';
@@ -61,15 +61,17 @@ function hasPath(value: unknown): value is { path: string; respond: unknown } {
     return typeof request.path === 'string' && request.path.length > 0 && typeof request.respond === 'function';
 }
 
-function isStreamUpload(value: unknown): value is StreamUploadRequest {
-    return hasPath(value) && (value as Partial<StreamUploadRequest>).file instanceof File;
+function isMediaUpload(value: unknown): value is MediaUploadRequest {
+    return hasPath(value) && (value as Partial<MediaUploadRequest>).file instanceof File;
 }
 
-function isStreamRead(value: unknown): value is StreamReadRequest {
-    return hasPath(value);
+function isMediaWindow(value: unknown): value is MediaWindowRequest {
+    if (!hasPath(value)) return false;
+    const request = value as Partial<MediaWindowRequest>;
+    return typeof request.from === 'string' && typeof request.count === 'number';
 }
 
-function isStreamUrl(value: unknown): value is StreamUrlRequest {
+function isMediaUrl(value: unknown): value is MediaUrlRequest {
     return hasPath(value);
 }
 
@@ -448,10 +450,10 @@ function jsonOf(value: unknown): JsonValue | undefined {
         return true;
     }
 
-    /** Answers `ui-stream-upload` with the host's `upload` hook; without one the event goes on. Only a request raised in this app is answered: an app inside a component never gets the hooks of the app around it */
+    /** Answers `ui-media-upload` with the host's `upload` hook; without one the event goes on. Only a request raised in this app is answered: an app inside a component never gets the hooks of the app around it */
     function upload(event: Event): void {
         const request: unknown = event instanceof CustomEvent ? event.detail : undefined;
-        if (!isStreamUpload(request) || !hooks?.upload || raisedElsewhere(event, tags, store)) return;
+        if (!isMediaUpload(request) || !hooks?.upload || raisedElsewhere(event, tags, store)) return;
         event.stopPropagation();
         const { path, file, onProgress, signal } = request;
         request.respond(
@@ -462,20 +464,20 @@ function jsonOf(value: unknown): JsonValue | undefined {
         );
     }
 
-    /** Answers `ui-stream-read` with the host's `readStream` hook; without one the event goes on. Only a request raised in this app is answered: an app inside a component never gets the hooks of the app around it */
-    function readStream(event: Event): void {
+    /** Answers `ui-media-window` with the host's `openMediaWindow` hook; without one the event goes on. Only a request raised in this app is answered: an app inside a component never gets the hooks of the app around it */
+    function mediaWindow(event: Event): void {
         const request: unknown = event instanceof CustomEvent ? event.detail : undefined;
-        if (!isStreamRead(request) || !hooks?.readStream || raisedElsewhere(event, tags, store)) return;
+        if (!isMediaWindow(request) || !hooks?.openMediaWindow || raisedElsewhere(event, tags, store)) return;
         event.stopPropagation();
-        request.respond(hooks.readStream(request.path, request.signal));
+        request.respond(hooks.openMediaWindow(request.path, request.from, request.count));
     }
 
-    /** Answers `ui-stream-url` with the host's `streamUrl` hook; without one the event goes on. Only a request raised in this app is answered: an app inside a component never gets the hooks of the app around it */
-    function streamUrl(event: Event): void {
+    /** Answers `ui-media-url` with the host's `mediaUrl` hook; without one the event goes on. Only a request raised in this app is answered: an app inside a component never gets the hooks of the app around it */
+    function mediaUrl(event: Event): void {
         const request: unknown = event instanceof CustomEvent ? event.detail : undefined;
-        if (!isStreamUrl(request) || !hooks?.streamUrl || raisedElsewhere(event, tags, store)) return;
+        if (!isMediaUrl(request) || !hooks?.mediaUrl || raisedElsewhere(event, tags, store)) return;
         event.stopPropagation();
-        request.respond(hooks.streamUrl(request.path));
+        request.respond(hooks.mediaUrl(request.path));
     }
 
     /** Answers `ui-file-export` with the host's `exportFile` hook; without one the event goes on. Only a request raised in this app is answered: an app inside a component never gets the hooks of the app around it */
@@ -495,9 +497,9 @@ function jsonOf(value: unknown): JsonValue | undefined {
     }
 
     for (const name of names) host.addEventListener(name, handle, true);
-    host.addEventListener(STREAM_UPLOAD_EVENT, upload);
-    host.addEventListener(STREAM_READ_EVENT, readStream);
-    host.addEventListener(STREAM_URL_EVENT, streamUrl);
+    host.addEventListener(MEDIA_UPLOAD_EVENT, upload);
+    host.addEventListener(MEDIA_WINDOW_EVENT, mediaWindow);
+    host.addEventListener(MEDIA_URL_EVENT, mediaUrl);
     host.addEventListener(FILE_EXPORT_EVENT, exportFile);
     host.addEventListener(LOAD_3D_EVENT, load3d);
     const stopKeys = listenForKeys(host, { run: runKey, mine: (event) => !raisedElsewhere(event, tags, store) }, options.pageKeys === true);
@@ -523,9 +525,9 @@ function jsonOf(value: unknown): JsonValue | undefined {
             stopKeys();
             recorder.dispose();
             for (const name of names) host.removeEventListener(name, handle, true);
-            host.removeEventListener(STREAM_UPLOAD_EVENT, upload);
-            host.removeEventListener(STREAM_READ_EVENT, readStream);
-            host.removeEventListener(STREAM_URL_EVENT, streamUrl);
+            host.removeEventListener(MEDIA_UPLOAD_EVENT, upload);
+            host.removeEventListener(MEDIA_WINDOW_EVENT, mediaWindow);
+            host.removeEventListener(MEDIA_URL_EVENT, mediaUrl);
             host.removeEventListener(FILE_EXPORT_EVENT, exportFile);
             host.removeEventListener(LOAD_3D_EVENT, load3d);
         }

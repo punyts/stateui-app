@@ -71,7 +71,7 @@ export type {
     ComponentCategory,
     RuntimePackageName,
     FieldValidators,
-    StreamOptions,
+    MediaOptions,
     KeyRule,
     NodeChild,
     ObjectField,
@@ -352,8 +352,12 @@ export {
     isVectorImage
 } from './vector/index.js';
 export type { ConvertSvgOptions, ConvertSvgResult, VectorImage, VectorViewBox } from './vector/index.js';
-export { IMPORTED_TEXT_TYPES, MAX_RECORD_NAME_LENGTH, MAX_RECORD_TYPE_LENGTH, STREAM_SOURCE_PATTERN, isImportedTextRecord, isMediaType, isStreamRecord } from './streams/index.js';
-export type { ImportedTextRecord, StreamRecord } from './streams/index.js';
+// by file, not the media barrel, so the upload parsers (mp4, webm, mp3) stay out of the runtime's core package
+export { MAX_MEDIA_BYTES } from './media/types.js';
+export type { ByteReference, MediaRecord, MediaRecordSegment } from './media/types.js';
+export { base64UrlDecode, base64UrlEncode, isByteReference, isMediaRecord, segmentIndex, segmentKey, segmentKeys } from './media/record.js';
+export { isImportedTextRecord } from './media/imports.js';
+export type { ImportedTextRecord } from './media/imports.js';
 export { checkSharedData } from './validate/index.js';
 export { MAX_PAGE_PATH, isPageTarget, pageHref, pagePathProblem } from './route/index.js';
 export type { LeaveAdapter } from './route/index.js';

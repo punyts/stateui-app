@@ -170,15 +170,12 @@ function slotsOf(properties: Record<string, PropertyShape>): CatalogSlot[] {
     return slots;
 }
 
-/** The source of a sample stream record, which the `stream` validator accepts */
-const SAMPLE_SOURCE = `sha256:${'0'.repeat(64)}`;
-
 /**
  * A value of the type that passes the graphics validators (`color`, `pathData`, `points`, `vector`, `fields`,
- * `stream`) set on it; undefined when none of them is set for the type
+ * `media`) set on it; undefined when none of them is set for the type
  */
 function graphicsSample(type: string, validators: ValidatorOptions): JsonValue | undefined {
-    const { color, pathData, points, vector, fields, stream, length } = validators;
+    const { color, pathData, points, vector, fields, media, length } = validators;
     if (type === 'string') {
         if (color !== undefined) return '#000000';
         if (pathData !== undefined) return 'M0 0';
@@ -188,7 +185,7 @@ function graphicsSample(type: string, validators: ValidatorOptions): JsonValue |
         if (points !== undefined) return Array.from({ length: length?.min ?? 0 }, () => [0, 0]);
     }
     if (type === 'object') {
-        if (stream !== undefined) return { type: stream.types?.[0] ?? 'application/octet-stream', size: 0, source: SAMPLE_SOURCE };
+        if (media !== undefined) return { type: media.types?.[0] ?? 'application/octet-stream', codec: '', size: 0, segments: {} };
         if (fields !== undefined) {
             const sample: JsonObject = {};
             for (const [name, field] of Object.entries(fields)) {

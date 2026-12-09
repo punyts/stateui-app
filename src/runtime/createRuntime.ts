@@ -23,8 +23,8 @@ import type { AppHost } from '../dom/embed/types.js';
 import type { CommandContext } from '../dom/on/commands.js';
 import { applyOverlay } from '../dom/theme/index.js';
 import type { ThemeStore } from '../dom/theme/index.js';
-import { createStreamReads, createUploads } from './streams.js';
-import { createStreamUrls } from './streamUrl.js';
+import { createMediaWindows, createUploads } from './media.js';
+import { createMediaUrls } from './mediaUrl.js';
 import { createFileExports } from './fileExport.js';
 import { describeNode, nodesAt, nodesOf, rectOf } from './inspect.js';
 import { MAX_ERROR_TEXT, MAX_ERRORS } from './limits.js';
@@ -36,7 +36,7 @@ import type {
     InspectRect,
     EventMessage,
     FileExportedMessage,
-    StreamDataMessage,
+    MediaWindowedMessage,
     UploadedMessage,
     UploadProgressMessage,
     IconsMap,
@@ -67,12 +67,8 @@ const DATA_ROOT = '$.data';
 const MAX_POSTED_ERRORS = 200;
 /** Window errors that report no failure: a ResizeObserver whose callback changed layout leaves notifications for the next frame */
 const BENIGN_ERROR = /^ResizeObserver loop (completed with undelivered notifications|limit exceeded)/;
-/** How long after a change the runtime looks for read streams no value holds any more, in milliseconds */
-const STREAM_RELEASE_DELAY_MS = 1000;
 /** A key Shift makes of another, named by the key it is on in a host's chord (`mod+shift+=` for Ctrl+Shift+=) */
 const SHIFTED: Readonly<Record<string, string>> = { '+': '=', _: '-' };
-/** The branches whose values can hold a stream record: the app node, the screens and the data */
-const STREAM_USE_ROOTS = ['$.app', '$.screens', DATA_ROOT];
 /** A frame's request effects without a host adapter: the frame's origin is the runtime's, not the browser edge's */
 const FRAME_REQUESTS = noRequests('a runtime frame calls no route until its host gives a request adapter');
 
@@ -250,13 +246,14 @@ export interface RuntimeCore {
  * It posts `emit`, `decide` (a `request.*` command), `history` (`undo` or `redo`) from the dispatcher hooks and `error` for validation and
  * runtime errors.
  *
- * Streams (docs/design/statenet-media.md): the dispatcher's `upload` hook posts `upload` with the state path where the
- * record goes (answered by `uploadProgress` and `uploaded`), its `readStream` hook posts `streamRead` with the path of a
- * record (answered by `streamData`), and its `streamUrl` hook gives the URL of the record's path under the `streams` of the
- * `load` with the grant the host gave last; its `exportFile` hook posts `fileExport` (answered by `fileExported`). The
- * bytes of read streams are kept by path and source across loads (`createStreamReads`, at most `STREAM_CACHE_BYTES`),
- * used again while the record at the path keeps its source, and released a moment after a change once no value of the
- * app node, the screens or the data holds the source any more; `dispose` cancels the waiting reads and drops them all.
+ * Media (docs/design/statenet-media.md, "Every byte is state"): a media record is state, its bytes base64url text the
+ * store holds, or byte references for segments outside a window. The dispatcher's `upload` hook posts `upload` with
+ * the state path where the record goes (answered by `uploadProgress` and `uploaded`); its `openMediaWindow` hook posts
+ * `mediaWindow` for the union of the windows open over the same `segments` (answered by `mediaWindowed` after the host
+ * wrote their text to the store) and `mediaWindowClose` once the last one closes (`createMediaWindows`); its `mediaUrl`
+ * hook gives the URL of a record's path under the `paths` of the `load` with the grant the host gave last. A publisher
+ * of live media writes its segments to the store, which posts them as changes. Its `exportFile` hook posts
+ * `fileExport` (answered by `fileExported`). A new `load` and `dispose` close every window and cancel the uploads.
  *
  * Chunks (G3.3): when `load` names a `3d` chunk in `chunks`, the dispatcher gets the `load3d` hook, which a `scene3d`
  * asks with `ui-load-3d`. It adds one `<script src="./<hash>.js">` to the page (`createChunkLoader`), resolves with
@@ -312,33 +309,14 @@ export function createRuntime(options: RuntimeCoreOptions): RuntimeCore {
     });
     const exports = createFileExports({ sendExport: (message) => post({ type: 'fileExport', ...message }) });
 
-    /** The sources a value still holds: a source is used while it appears anywhere in the values of the app node, the screens or the data */
-    function usedSources(sources: readonly string[]): ReadonlySet<string> {
-        const store = mounted?.store;
-        if (!store || sources.length === 0) return new Set();
-        const text = STREAM_USE_ROOTS.map((root) => JSON.stringify(store.get(root as never)) ?? '').join('\n');
-        return new Set(sources.filter((source) => source !== '' && text.includes(source)));
-    }
-
-    /** The `source` of the record at a state path now */
-    function sourceAt(path: string): string | undefined {
-        const value: unknown = mounted?.store?.get(path as never);
-        return isRecord(value) && typeof value['source'] === 'string' ? value['source'] : undefined;
-    }
-
-    const urls = createStreamUrls();
+    const urls = createMediaUrls();
     const chunks = createChunkLoader(doc, options.chunkBase === undefined ? {} : { base: options.chunkBase });
-    const reads = createStreamReads({ sendRead: (requestId, path) => post({ type: 'streamRead', requestId, path }) }, { usedSources, sourceAt });
-    let releaseTimer: ReturnType<typeof setTimeout> | undefined;
-
-    /** Releases the read streams no value holds, a moment after the state changed; nothing to do while none is kept */
-    function scheduleRelease(): void {
-        if (releaseTimer !== undefined || reads.cached().length === 0) return;
-        releaseTimer = setTimeout(() => {
-            releaseTimer = undefined;
-            if (!disposed) reads.release();
-        }, STREAM_RELEASE_DELAY_MS);
-    }
+    const windows = createMediaWindows({
+        sendOpen: (requestId, path, from, count) => post({ type: 'mediaWindow', requestId, path, from, count }),
+        sendClose: (path) => {
+            post({ type: 'mediaWindowClose', path });
+        }
+    });
 
     function postErrors(errors: readonly BuildError[]): void {
         const room = MAX_POSTED_ERRORS - postedErrors;
@@ -434,7 +412,6 @@ export function createRuntime(options: RuntimeCoreOptions): RuntimeCore {
             origins: [LOGIC_ORIGIN],
             onChanges(changes) {
                 if (disposed) return;
-                scheduleRelease();
                 for (const change of changes) {
                     const kept = postable(store, change);
                     if (kept) post({ type: 'change', change: kept });
@@ -445,6 +422,7 @@ export function createRuntime(options: RuntimeCoreOptions): RuntimeCore {
 
     function teardown(): void {
         uploads.cancelAll();
+        windows.closeAll();
         capture?.stop();
         capture = undefined;
         mounted?.dispose();
@@ -476,7 +454,7 @@ export function createRuntime(options: RuntimeCoreOptions): RuntimeCore {
         // Lowest first: the org's defaults, then the person's instance among the branches they mounted
         const layers = [message.defaults, ...mountedLayers(message.instance, message.mounts)].filter((layer): layer is AppInstance => layer !== undefined);
         hostKeys = new Set(message.keys ?? []);
-        urls.set(message.streams);
+        urls.set(message.paths);
         documentIcons = appIconNames(message.document.icons);
         passwordData = passwordDataPaths(message.document);
         loadedDocument = message.document;
@@ -502,8 +480,8 @@ export function createRuntime(options: RuntimeCoreOptions): RuntimeCore {
                 library,
                 {
                     upload: uploads.upload,
-                    readStream: reads.readStream,
-                    streamUrl: urls.streamUrl,
+                    openMediaWindow: windows.open,
+                    mediaUrl: urls.mediaUrl,
                     exportFile: exports.exportFile,
                     // Only a host that serves the 3D chunk names it; without the hook a scene shows its fallback
                     ...(message.chunks?.['3d'] !== undefined && { load3d: chunks.load3d(message.chunks['3d']) }),
@@ -550,7 +528,6 @@ export function createRuntime(options: RuntimeCoreOptions): RuntimeCore {
             const { screen, params } = message.open;
             command({ type: 'command', target: screen, command: 'navigate', ...(params !== undefined && { value: params }) } as CommandMessage);
         }
-        scheduleRelease();
         if (packageErrors.length + app.errors.length > 0) postErrors([...packageErrors, ...app.errors]);
         post({ type: 'ready' });
     }
@@ -626,7 +603,6 @@ export function createRuntime(options: RuntimeCoreOptions): RuntimeCore {
             }
         }
         if (refused.length > 0) postErrors(refused);
-        scheduleRelease();
     }
 
     function appEvent(message: EventMessage): void {
@@ -827,8 +803,8 @@ export function createRuntime(options: RuntimeCoreOptions): RuntimeCore {
             case 'uploaded':
                 uploads.uploaded(message as UploadedMessage);
                 return;
-            case 'streamData':
-                reads.data(message as StreamDataMessage);
+            case 'mediaWindowed':
+                windows.windowed(message as MediaWindowedMessage);
                 return;
             case 'fileExported':
                 exports.exported(message as FileExportedMessage);
@@ -957,10 +933,9 @@ export function createRuntime(options: RuntimeCoreOptions): RuntimeCore {
             if (watchFrame !== 0) clearTimeout(watchFrame);
             teardown();
             uploads.cancelAll();
-            reads.cancelAll();
+            windows.closeAll();
             exports.cancelAll();
             chunks.dispose();
-            if (releaseTimer !== undefined) clearTimeout(releaseTimer);
         }
     };
 }

@@ -8,7 +8,7 @@ import { FILE_EXPORT_EVENT } from '../dom/index.js';
 import type { FileExportRequest } from '../dom/index.js';
 import { PROTOCOL_VERSION } from './protocol.js';
 import { FILE_EXPORT_TIMEOUT_MS } from './limits.js';
-import { StreamError, startRuntime } from './index.js';
+import { TransferError, startRuntime } from './index.js';
 import type { FileExportSpec, RuntimeHandle } from './index.js';
 
 const NONCE = 'nonce-exp';
@@ -97,7 +97,7 @@ describe('exportFile in Chromium', () => {
         const error = await raiseExport(SPEC)?.catch((failure: unknown) => failure);
 
         // Assert
-        expect(error).toBeInstanceOf(StreamError);
+        expect(error).toBeInstanceOf(TransferError);
         expect(error).toMatchObject({ code: 'too_large' });
     });
 

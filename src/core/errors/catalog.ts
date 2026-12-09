@@ -27,6 +27,7 @@ export const ERROR_PREFIXES = [
     'SUI-RUN',
     'SUI-SYNC',
     'SUI-IMAGE',
+    'SUI-MEDIA',
     'SUI-PACKAGE',
     'SUI-RIG'
 ] as const;
@@ -287,6 +288,12 @@ export const ERROR_CATALOG = {
     'SUI-IMAGE-VECTOR': { template: 'Vector image at {path} is not valid: {reason}' },
     'SUI-RIG-BONES': { template: 'Bone {name} of the skin at {path} does not keep to the {other} rig: {reason}' },
     'SUI-RIG-CLIP': { template: 'The clip at {path} keys the bone {name}, which is not a bone of the {other} rig' },
+    'SUI-MEDIA-TYPE': { template: 'The upload is not a type that becomes media: {reason}' },
+    'SUI-MEDIA-SIZE': { template: 'The upload is {actual} bytes; the limit is {limit}' },
+    'SUI-MEDIA-PARSE': { template: 'The {name} container is not valid: {reason}' },
+    'SUI-MEDIA-CODEC': { template: 'Track {name} uses the codec {target}, which is not taken without transcoding' },
+    'SUI-MEDIA-SEGMENT': { template: 'A {name} segment is {actual} bytes; the limit is {limit}' },
+    'SUI-MEDIA-SHAPE': { template: 'Media record at {path} is not valid: {reason}' },
     'SUI-RUN-UNRESPONSIVE': { template: 'The preview did not answer the heartbeat' },
     'SUI-RUN-ON-SHAPE': { template: 'The "{event}" entry at {path} is not a command or a list of commands' },
     'SUI-RUN-ON-COMMAND': { template: 'Command "{command}" for event "{event}" failed at {path}: {reason}' },

@@ -17,9 +17,9 @@ import {
     MAX_SKIN_BONES,
     OBJECT_FIELD_TYPES
 } from './types.js';
-import { isStreamRecord } from '../streams/index.js';
+import { isMediaRecord } from '../media/record.js';
 import { pluralFormsProblem } from '../text/fill.js';
-import type { Bounds, FieldValidators, StreamOptions, ObjectField, ObjectFieldType, PropertyType, ValidatorOptions } from './types.js';
+import type { Bounds, FieldValidators, MediaOptions, ObjectField, ObjectFieldType, PropertyType, ValidatorOptions } from './types.js';
 
 type ValidatorName = keyof ValidatorOptions;
 
@@ -69,7 +69,7 @@ const PAINT_NAME = /^[a-z][A-Za-z0-9_-]*$/;
 const MEDIA_TYPE = /^[a-z]+\/[a-z0-9][a-z0-9.+-]*$/;
 
 /** The validators a field of `fields` may carry */
-const FIELD_VALIDATOR_NAMES: readonly (keyof FieldValidators)[] = ['color', 'pathData', 'points', 'vector', 'fields', 'stream', 'range', 'oneOf', 'token'];
+const FIELD_VALIDATOR_NAMES: readonly (keyof FieldValidators)[] = ['color', 'pathData', 'points', 'vector', 'fields', 'media', 'range', 'oneOf', 'token'];
 
 /** The keys of one field of `fields` */
 const OBJECT_FIELD_KEYS = ['type', 'values', 'required', 'validators'];
@@ -181,7 +181,7 @@ export function isPose(value: JsonValue): boolean {
     return names.length <= MAX_SKIN_BONES && names.every((name) => BONE_NAME.test(name) && isVector3(value[name]));
 }
 
-function parseStream(options: JsonValue): StreamOptions | undefined {
+function parseMedia(options: JsonValue): MediaOptions | undefined {
     if (!isObject(options) || Object.keys(options).some((key) => key !== 'types')) return undefined;
     const { types } = options;
     if (types === undefined) return {};
@@ -192,13 +192,13 @@ function parseStream(options: JsonValue): StreamOptions | undefined {
 }
 
 /**
- * True when an object value is a stream record (docs/design/statenet-media.md) whose `type` is one of `types` when they
+ * True when an object value is a media record (docs/design/statenet-media.md) whose `type` is one of `types` when they
  * are given. A value that is not an object is left to the property's other validators (a colour: `color` checks the
- * string, `stream` the record)
+ * string, `media` the record)
  */
-function isStreamValue(value: JsonValue, options: StreamOptions): boolean {
+function isMediaValue(value: JsonValue, options: MediaOptions): boolean {
     if (!isObject(value)) return true;
-    return isStreamRecord(value) && (options.types === undefined || options.types.includes(value.type));
+    return isMediaRecord(value) && (options.types === undefined || options.types.includes(value.type));
 }
 
 function isObjectFieldType(value: JsonValue | undefined): value is ObjectFieldType {
@@ -364,10 +364,10 @@ export const VALIDATORS: { [K in ValidatorName]: ValidatorRule<K> } = {
         applies: (type) => type === 'object',
         check: (value, options) => hasFields(value, options)
     },
-    stream: {
-        parse: parseStream,
+    media: {
+        parse: parseMedia,
         applies: (type) => type === 'object',
-        check: (value, options) => isStreamValue(value, options)
+        check: (value, options) => isMediaValue(value, options)
     },
     polyMesh: {
         parse: parseTrue,

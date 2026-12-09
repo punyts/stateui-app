@@ -1,41 +1,41 @@
 import { MAX_PATH_LENGTH } from './limits.js';
 
 /**
- * The URLs of stored streams on the `/paths` route (docs/design/statenet-media.md, "Stored media are streams"). The
- * host's `load` names the view's instance namespace on `/paths` (`streams.url`) and the read grant the frame appends
- * (`streams.grant`); a `grant` message replaces the grant before it runs out. A stream is read at the path of the
- * record that holds it: `$.data.docs.records.r1.photo` is `<url>/data/docs/records/r1/photo`. The runtime frame's
- * requests carry no cookie, so a stream URL carries the grant as `?g=`
+ * The URLs of media records on the `/paths` route (docs/design/statenet-media.md, "Every byte is state"). The host's
+ * `load` names the view's instance namespace on `/paths` (`paths.url`) and the read grant the frame appends
+ * (`paths.grant`); a `grant` message replaces the grant before it runs out. A record is read at its state path, its
+ * `init` and segments joined by the edge: `$.data.docs.records.r1.photo` is `<url>/data/docs/records/r1/photo`. The
+ * runtime frame's requests carry no cookie, so a media URL carries the grant as `?g=`
  */
 
 /** The longest read grant the runtime holds, the same bound the server checks (a signed grant token) */
 export const MAX_GRANT_LENGTH = 4096;
 
-/** The longest `streams.url` of a `load` */
-export const MAX_STREAMS_URL_LENGTH = 512;
+/** The longest `paths.url` of a `load` */
+export const MAX_PATHS_URL_LENGTH = 512;
 
 /** A read grant: two base64url parts joined by a dot, the signed body and its mac */
 const GRANT = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
 
-/** One step of a stream path: a key or a list index */
+/** One step of a media path: a key or a list index */
 const STEP = /^[A-Za-z0-9_-]+$/;
 
-/** The branches whose records are never streams: the runtime's own state and the authority's */
+/** The branches that never hold media a reader reaches: the runtime's own state and the authority's */
 const PRIVATE_BRANCHES = new Set(['runtime', 'server']);
 
 /** Steps that would reach an object's prototype */
 const FORBIDDEN_STEPS = new Set(['__proto__', 'constructor', 'prototype']);
 
-/** Where the view's streams are read, as a `load` gives it */
-export interface StreamsSource {
+/** Where the view's media records are read, as a `load` gives it */
+export interface PathsSource {
     /** The absolute URL of the view's instance namespace on `/paths`, such as `https://host/paths/<owner>/instance/<app>` */
     url: string;
-    /** The read grant appended to each stream URL; absent where the reader needs none */
+    /** The read grant appended to each media URL; absent where the reader needs none */
     grant?: string;
 }
 
-/** Gives the URL of the stream whose record is at a resolved state path, or undefined when the runtime cannot read it there */
-export type StreamUrl = (path: string) => string | undefined;
+/** Gives the URL of the media record at a resolved state path, or undefined when the runtime cannot read it there */
+export type MediaUrl = (path: string) => string | undefined;
 
 /** True when `value` has the shape of a read grant */
 export function isGrant(value: unknown): value is string {
@@ -43,8 +43,8 @@ export function isGrant(value: unknown): value is string {
 }
 
 /** True when `value` is an `http:` or `https:` URL with no credentials, query or fragment */
-export function isStreamsUrl(value: unknown): value is string {
-    if (typeof value !== 'string' || value.length > MAX_STREAMS_URL_LENGTH) return false;
+export function isPathsUrl(value: unknown): value is string {
+    if (typeof value !== 'string' || value.length > MAX_PATHS_URL_LENGTH) return false;
     let url: URL;
     try {
         url = new URL(value);
@@ -54,45 +54,45 @@ export function isStreamsUrl(value: unknown): value is string {
     return (url.protocol === 'https:' || url.protocol === 'http:') && url.username === '' && url.password === '' && url.search === '' && url.hash === '' && !value.includes('?') && !value.includes('#');
 }
 
-/** True when `value` is a `StreamsSource` the runtime takes: only `url` and `grant`, each of its shape */
-export function isStreamsSource(value: unknown): value is StreamsSource {
+/** True when `value` is a `PathsSource` the runtime takes: only `url` and `grant`, each of its shape */
+export function isPathsSource(value: unknown): value is PathsSource {
     if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
     const entry = value as Record<string, unknown>;
     if (!Object.keys(entry).every((key) => key === 'url' || key === 'grant')) return false;
-    return isStreamsUrl(entry['url']) && (entry['grant'] === undefined || isGrant(entry['grant']));
+    return isPathsUrl(entry['url']) && (entry['grant'] === undefined || isGrant(entry['grant']));
 }
 
 /**
- * The steps of a state path a stream may be read or uploaded at, `$` left out; undefined for `$` itself, a path under
+ * The steps of a state path media may be read or uploaded at, `$` left out; undefined for `$` itself, a path under
  * `$.runtime` or `$.server`, a step that is not letters, digits, `_` and `-` (a list index is plain digits), or one that names a prototype
  */
-export function streamSteps(path: unknown): string[] | undefined {
+export function mediaSteps(path: unknown): string[] | undefined {
     if (typeof path !== 'string' || path.length > MAX_PATH_LENGTH || !path.startsWith('$.')) return undefined;
     const steps = path.slice(2).split('.');
     if (!steps.every((step) => STEP.test(step) && !FORBIDDEN_STEPS.has(step)) || PRIVATE_BRANCHES.has(steps[0] as string)) return undefined;
     return steps;
 }
 
-/** True when `path` is a state path a stream may be read or uploaded at (`streamSteps`) */
-export function isStreamPath(path: unknown): path is string {
-    return streamSteps(path) !== undefined;
+/** True when `path` is a state path media may be read or uploaded at (`mediaSteps`) */
+export function isMediaPath(path: unknown): path is string {
+    return mediaSteps(path) !== undefined;
 }
 
-export interface StreamUrls {
-    streamUrl: StreamUrl;
-    /** Sets where the streams are read, from a `load`; undefined when the host names none */
-    set(source: StreamsSource | undefined): void;
-    /** Replaces the grant, from a `grant` message; ignored while the runtime knows no streams URL */
+export interface MediaUrls {
+    mediaUrl: MediaUrl;
+    /** Sets where media records are read, from a `load`; undefined when the host names none */
+    set(source: PathsSource | undefined): void;
+    /** Replaces the grant, from a `grant` message; ignored while the runtime knows no paths URL */
     grant(grant: string): void;
 }
 
-/** The stream URLs of a runtime: the streams URL and the grant the host gave last */
-export function createStreamUrls(): StreamUrls {
+/** The media URLs of a runtime: the paths URL and the grant the host gave last */
+export function createMediaUrls(): MediaUrls {
     let base: string | undefined;
     let current: string | undefined;
     return {
-        streamUrl(path) {
-            const steps = streamSteps(path);
+        mediaUrl(path) {
+            const steps = mediaSteps(path);
             if (base === undefined || steps === undefined) return undefined;
             return `${base}/${steps.join('/')}${current === undefined ? '' : `?g=${current}`}`;
         },

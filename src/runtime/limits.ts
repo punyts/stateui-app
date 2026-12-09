@@ -12,10 +12,13 @@ export const MAX_CHANGE_ID_LENGTH = 128;
 /** Largest `load`: a document (1 MiB), its data snapshot (512 KiB), articulation and icons, with room for the envelope */
 export const MAX_LOAD_BYTES = 3 * 1024 * 1024;
 
-/** Largest `write` message */
-export const MAX_WRITE_BYTES = 512 * 1024;
+/**
+ * Largest `write` message: one segment of a media record as base64url text (2 MiB of bytes is about 2.7 MiB of text)
+ * with room for the envelope. The host writes each segment of a window in a write of its own
+ */
+export const MAX_WRITE_BYTES = 4 * 1024 * 1024;
 
-/** Largest `change`: one value, as large as a whole `write` */
+/** Largest `change`: one value, as large as a whole `write` (a segment a publisher appends to live media) */
 export const MAX_CHANGE_BYTES = MAX_WRITE_BYTES;
 
 /** Largest `emit`, `error`, `command` and `event` message */
@@ -54,14 +57,20 @@ export const MAX_ICON_PATH_LENGTH = 8 * 1024;
 /** Largest icons map, serialised, in UTF-8 bytes */
 export const MAX_ICONS_BYTES = 256 * 1024;
 
-/** Largest stream a component can upload or read: the `data` buffer of an `upload` or `streamData` message (100 MiB) */
-export const MAX_STREAM_BYTES = 100 * 1024 * 1024;
+/** Largest file a component can upload: the `data` buffer of an `upload` message (100 MiB, a media record's limit) */
+export const MAX_UPLOAD_BYTES = 100 * 1024 * 1024;
 
-/** Largest JSON part of `upload`, `uploadCancel`, `uploadProgress`, `streamRead` and `streamData` (the `data` buffer is not counted) */
-export const MAX_STREAM_JSON_BYTES = 4 * 1024;
+/**
+ * Largest JSON part of `upload`, `uploadCancel`, `uploadProgress`, `mediaWindow`, `mediaWindowClose` and
+ * `mediaWindowed` (the `data` buffer of an upload is not counted)
+ */
+export const MAX_TRANSFER_JSON_BYTES = 4 * 1024;
 
-/** Largest `uploaded`: its record may be an imported text record, whose `content` is state, as large as a `write` */
-export const MAX_UPLOADED_BYTES = MAX_WRITE_BYTES;
+/**
+ * Largest `uploaded`: its record is a media record whose bytes are references (about 100 bytes a segment), or an
+ * imported text record, whose `content` is state
+ */
+export const MAX_UPLOADED_BYTES = 512 * 1024;
 
 /** Longest file name of an upload, in characters */
 export const MAX_FILE_NAME_LENGTH = 255;
@@ -70,16 +79,16 @@ export const MAX_FILE_NAME_LENGTH = 255;
 export const MAX_FILE_TYPE_LENGTH = 127;
 
 /** How long `upload` waits for the host, in milliseconds: with no `uploadProgress` or `uploaded` for this long it rejects with `offline` */
-export const STREAM_IDLE_TIMEOUT_MS = 120_000;
+export const UPLOAD_IDLE_TIMEOUT_MS = 120_000;
 
 /** How long `exportFile` waits for the host's `fileExported`, in milliseconds; then it rejects with `offline` */
 export const FILE_EXPORT_TIMEOUT_MS = 120_000;
 
-/** How long `readStream` waits for the host's `streamData`, in milliseconds; then it rejects with `offline` */
-export const STREAM_READ_TIMEOUT_MS = 30_000;
+/** How long a media window waits for the host's `mediaWindowed`, in milliseconds; then it rejects with `offline` */
+export const MEDIA_WINDOW_TIMEOUT_MS = 30_000;
 
-/** Most bytes of read streams a runtime keeps (50 MiB); past it the streams no value holds go first, then the least recently read */
-export const STREAM_CACHE_BYTES = 50 * 1024 * 1024;
+/** Most segments one media window covers (a 64 MiB document, or minutes of video) */
+export const MAX_WINDOW_SEGMENTS = 64;
 
 /** The names of the scripts a `load` may name in `chunks`: the closed set, today only the 3D renderer */
 export const CHUNK_NAMES = ['3d'] as const;
@@ -118,12 +127,13 @@ export const MESSAGE_BYTE_LIMITS = {
     inspected: MAX_EVENT_BYTES,
     watch: MAX_EVENT_BYTES,
     watched: MAX_EVENT_BYTES,
-    upload: MAX_STREAM_JSON_BYTES,
-    uploadCancel: MAX_STREAM_JSON_BYTES,
-    uploadProgress: MAX_STREAM_JSON_BYTES,
+    upload: MAX_TRANSFER_JSON_BYTES,
+    uploadCancel: MAX_TRANSFER_JSON_BYTES,
+    uploadProgress: MAX_TRANSFER_JSON_BYTES,
     uploaded: MAX_UPLOADED_BYTES,
-    streamRead: MAX_STREAM_JSON_BYTES,
-    streamData: MAX_STREAM_JSON_BYTES,
+    mediaWindow: MAX_TRANSFER_JSON_BYTES,
+    mediaWindowClose: MAX_TRANSFER_JSON_BYTES,
+    mediaWindowed: MAX_TRANSFER_JSON_BYTES,
     fileExport: MAX_EVENT_BYTES,
-    fileExported: MAX_STREAM_JSON_BYTES
+    fileExported: MAX_TRANSFER_JSON_BYTES
 } as const;

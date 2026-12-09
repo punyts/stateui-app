@@ -4,22 +4,22 @@ import type { HistoryStep, RequestDecision } from '../../core/on/index.js';
 import type { ComponentLibrary } from '../../core/resolve/index.js';
 import type { JsonValue } from '../../core/types.js';
 import type { Load3d, Scene3dChunk } from '../../runtime/chunkLoader.js';
-import type { ReadStream, StreamData, Upload, UploadProgress, UploadResult } from '../../runtime/streams.js';
-import type { StreamUrl } from '../../runtime/streamUrl.js';
+import type { MediaWindow, OpenMediaWindow, Upload, UploadProgress, UploadResult } from '../../runtime/media.js';
+import type { MediaUrl } from '../../runtime/mediaUrl.js';
 import type { ExportFile, FileExportSpec } from '../../runtime/fileExport.js';
 
 /**
  * The event a component raises to upload a file through the host's `upload` hook (docs/design/statenet-media.md); a
  * controller cannot reach the hooks, so the dispatcher answers it. Bubbles and is composed
  */
-export const STREAM_UPLOAD_EVENT = 'ui-stream-upload';
+export const MEDIA_UPLOAD_EVENT = 'ui-media-upload';
 
 /**
- * The `detail` of `ui-stream-upload`. The dispatcher calls `respond` once, synchronously, with the promise `hooks.upload`
+ * The `detail` of `ui-media-upload`. The dispatcher calls `respond` once, synchronously, with the promise `hooks.upload`
  * returns, and stops the event. When the host gives no hook `respond` is never called, so a component treats an event
  * that comes back unanswered as an upload that cannot be made
  */
-export interface StreamUploadRequest {
+export interface MediaUploadRequest {
     /** The resolved state path where the record goes; when it holds a list, the server appends the record */
     readonly path: string;
     readonly file: File;
@@ -30,32 +30,37 @@ export interface StreamUploadRequest {
     respond(result: Promise<UploadResult>): void;
 }
 
-/** The event a component raises to read the bytes of a stored stream through the host's `readStream` hook. Bubbles and is composed */
-export const STREAM_READ_EVENT = 'ui-stream-read';
+/**
+ * The event a component raises to open a window over the `segments` of a media record through the host's
+ * `openMediaWindow` hook, so the segments in it are text in the store. Bubbles and is composed
+ */
+export const MEDIA_WINDOW_EVENT = 'ui-media-window';
 
 /**
- * The `detail` of `ui-stream-read`. The dispatcher calls `respond` once, synchronously, with the promise
- * `hooks.readStream` returns, and stops the event. When the host gives no hook `respond` is never called, so a component
- * treats an event that comes back unanswered as the `offline` failure of the read
+ * The `detail` of `ui-media-window`. The dispatcher calls `respond` once, synchronously, with the window
+ * `hooks.openMediaWindow` opens, and stops the event. When the host gives no hook `respond` is never called, so a
+ * component reads what the store holds: inline segments, never the ones held as byte references
  */
-export interface StreamReadRequest {
-    /** The resolved state path of the stream record */
+export interface MediaWindowRequest {
+    /** The resolved state path of the record's `segments` */
     readonly path: string;
-    /** Aborting it cancels the read */
-    readonly signal?: AbortSignal;
-    respond(result: Promise<StreamData>): void;
+    /** The key of the first segment, `s0`, `s1`, … */
+    readonly from: string;
+    /** How many segments, at most `MAX_WINDOW_SEGMENTS` */
+    readonly count: number;
+    respond(window: MediaWindow): void;
 }
 
-/** The event a component raises for the URL of a stored stream through the host's `streamUrl` hook. Bubbles and is composed */
-export const STREAM_URL_EVENT = 'ui-stream-url';
+/** The event a component raises for the `/paths` URL of a media record through the host's `mediaUrl` hook. Bubbles and is composed */
+export const MEDIA_URL_EVENT = 'ui-media-url';
 
 /**
- * The `detail` of `ui-stream-url`. The dispatcher calls `respond` once, synchronously, with the URL `hooks.streamUrl`
+ * The `detail` of `ui-media-url`. The dispatcher calls `respond` once, synchronously, with the URL `hooks.mediaUrl`
  * gives (undefined when it has none for the path), and stops the event. When the host gives no hook `respond` is never
- * called, so a component treats an event that comes back unanswered as a stream it cannot show
+ * called, so a component treats an event that comes back unanswered as a record it has no URL for
  */
-export interface StreamUrlRequest {
-    /** The resolved state path of the stream record */
+export interface MediaUrlRequest {
+    /** The resolved state path of the media record */
     readonly path: string;
     respond(url: string | undefined): void;
 }
@@ -134,15 +139,15 @@ export interface DispatchHooks {
      */
     upload?: Upload;
     /**
-     * Reads the bytes of the stream whose record is at a state path and resolves with the record and the bytes. Set by
-     * the runtime inside the preview frame; absent when the app is mounted without a host that reads streams
+     * Opens a window over the `segments` of a media record, so the segments in it are text in the store. Set by the
+     * runtime; absent when the app is mounted without a host that syncs, where a record's bytes are inline
      */
-    readStream?: ReadStream;
+    openMediaWindow?: OpenMediaWindow;
     /**
-     * Gives the URL the stream whose record is at a state path is read from on `/paths`, with the read grant the frame
-     * holds. Set by the runtime; absent when the app is mounted without a host that serves streams by URL
+     * Gives the URL the media record at a state path is read from on `/paths` (its `init` and segments joined), with
+     * the read grant the frame holds. Set by the runtime; absent when the app is mounted without a host that serves it
      */
-    streamUrl?: StreamUrl;
+    mediaUrl?: MediaUrl;
     /**
      * Has the authority build a CSV file of a grid's records and hands it to the browser to save (C1). Set by the
      * runtime inside the preview frame; absent when the app is mounted without a host that exports

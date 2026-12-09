@@ -429,7 +429,7 @@ describe('on dispatch in Chromium', () => {
     });
 });
 
-describe('ui-stream-upload in Chromium', () => {
+describe('ui-media-upload in Chromium', () => {
     const result = { path: '$.data.photos.0', record: { type: 'text/plain', size: 1, source: `sha256:${'a'.repeat(64)}` } };
 
     afterEach(() => {
@@ -454,7 +454,7 @@ describe('ui-stream-upload in Chromium', () => {
         const { respond, file, detail } = request('$.data.photos', onProgress, controller.signal);
 
         // Act
-        raise(element('$.app.children.b'), 'ui-stream-upload', detail);
+        raise(element('$.app.children.b'), 'ui-media-upload', detail);
 
         // Assert
         expect(upload).toHaveBeenCalledWith('$.data.photos', file, { onProgress, signal: controller.signal });
@@ -470,7 +470,7 @@ describe('ui-stream-upload in Chromium', () => {
         const { respond, detail } = request('$.data.photos');
 
         // Act
-        raise(element('$.app.children.b'), 'ui-stream-upload', detail);
+        raise(element('$.app.children.b'), 'ui-media-upload', detail);
 
         // Assert
         expect(respond).not.toHaveBeenCalled();
@@ -484,10 +484,10 @@ describe('ui-stream-upload in Chromium', () => {
         const { respond, detail } = request('$.data.photos');
 
         // Act
-        raise(element('$.app.children.b'), 'ui-stream-upload', { path: '$.data.photos', file: 'no', respond });
-        raise(element('$.app.children.b'), 'ui-stream-upload', request('').detail);
+        raise(element('$.app.children.b'), 'ui-media-upload', { path: '$.data.photos', file: 'no', respond });
+        raise(element('$.app.children.b'), 'ui-media-upload', request('').detail);
         second.dispose();
-        raise(element('$.app.children.b'), 'ui-stream-upload', detail);
+        raise(element('$.app.children.b'), 'ui-media-upload', detail);
 
         // Assert
         expect(upload).not.toHaveBeenCalled();
@@ -496,48 +496,46 @@ describe('ui-stream-upload in Chromium', () => {
     });
 });
 
-describe('ui-stream-read and ui-stream-url in Chromium', () => {
-    const read = { record: { type: 'image/png', size: 1, source: `sha256:${'a'.repeat(64)}` }, data: new ArrayBuffer(1) };
+describe('ui-media-window and ui-media-url in Chromium', () => {
+    const opened = { ready: Promise.resolve(), move: () => Promise.resolve(), close: () => undefined };
 
     afterEach(() => {
         for (const host of Array.from(document.body.children)) unmount(host);
         document.body.replaceChildren();
     });
 
-    function request(path: unknown, signal?: AbortSignal) {
+    function request(path: unknown, more: Record<string, unknown> = {}) {
         const respond = vi.fn<(result: unknown) => void>();
-        const detail = { path, respond, ...(signal ? { signal } : {}) };
+        const detail = { path, respond, ...more };
         return { respond, detail };
     }
 
-    it('should hand the path and the signal to hooks.readStream and respond with its promise', async () => {
+    it('should hand the segments path and the window to hooks.openMediaWindow and respond with the window', () => {
         // Arrange
         const { host, element, store, dispatcher } = mountApp(panel({ b: { component: 'button' } }));
-        const readStream = vi.fn(() => Promise.resolve(read));
-        const second = createDispatcher({ host, store, library, hooks: { readStream } });
-        const controller = new AbortController();
-        const { respond, detail } = request('$.data.photo', controller.signal);
+        const openMediaWindow = vi.fn(() => opened);
+        const second = createDispatcher({ host, store, library, hooks: { openMediaWindow } });
+        const { respond, detail } = request('$.data.clip.segments', { from: 's4', count: 4 });
 
         // Act
-        raise(element('$.app.children.b'), 'ui-stream-read', detail);
+        raise(element('$.app.children.b'), 'ui-media-window', detail);
 
         // Assert
-        expect(readStream).toHaveBeenCalledWith('$.data.photo', controller.signal);
-        expect(respond).toHaveBeenCalledTimes(1);
-        await expect(respond.mock.calls[0]?.[0]).resolves.toEqual(read);
+        expect(openMediaWindow).toHaveBeenCalledWith('$.data.clip.segments', 's4', 4);
+        expect(respond).toHaveBeenCalledWith(opened);
         second.dispose();
         dispatcher.dispose();
     });
 
-    it('should respond with the URL hooks.streamUrl gives for the path', () => {
+    it('should respond with the URL hooks.mediaUrl gives for the path', () => {
         // Arrange
         const { host, element, store, dispatcher } = mountApp(panel({ b: { component: 'button' } }));
-        const streamUrl = vi.fn((path: string) => `https://host/paths/1/instance/a/${path.slice(2).replaceAll('.', '/')}`);
-        const second = createDispatcher({ host, store, library, hooks: { streamUrl } });
+        const mediaUrl = vi.fn((path: string) => `https://host/paths/1/instance/a/${path.slice(2).replaceAll('.', '/')}`);
+        const second = createDispatcher({ host, store, library, hooks: { mediaUrl } });
         const { respond, detail } = request('$.data.photo');
 
         // Act
-        raise(element('$.app.children.b'), 'ui-stream-url', detail);
+        raise(element('$.app.children.b'), 'ui-media-url', detail);
 
         // Assert
         expect(respond).toHaveBeenCalledWith('https://host/paths/1/instance/a/data/photo');
@@ -545,22 +543,25 @@ describe('ui-stream-read and ui-stream-url in Chromium', () => {
         dispatcher.dispose();
     });
 
-    it('should leave a read or URL request unanswered without the hook, and ignore one without a path', () => {
+    it('should leave a window or URL request unanswered without the hook, and ignore one without a path or a range', () => {
         // Arrange
         const { host, element, store, dispatcher } = mountApp(panel({ b: { component: 'button' } }));
-        const readStream = vi.fn(() => Promise.resolve(read));
+        const openMediaWindow = vi.fn(() => opened);
         const unanswered = request('$.data.photo');
-        const pathless = request(5);
-        const second = createDispatcher({ host, store, library, hooks: { readStream } });
+        const pathless = request(5, { from: 's0', count: 1 });
+        const rangeless = request('$.data.clip.segments');
+        const second = createDispatcher({ host, store, library, hooks: { openMediaWindow } });
 
         // Act
-        raise(element('$.app.children.b'), 'ui-stream-url', unanswered.detail);
-        raise(element('$.app.children.b'), 'ui-stream-read', pathless.detail);
+        raise(element('$.app.children.b'), 'ui-media-url', unanswered.detail);
+        raise(element('$.app.children.b'), 'ui-media-window', pathless.detail);
+        raise(element('$.app.children.b'), 'ui-media-window', rangeless.detail);
 
         // Assert
         expect(unanswered.respond).not.toHaveBeenCalled();
         expect(pathless.respond).not.toHaveBeenCalled();
-        expect(readStream).not.toHaveBeenCalled();
+        expect(rangeless.respond).not.toHaveBeenCalled();
+        expect(openMediaWindow).not.toHaveBeenCalled();
         second.dispose();
         dispatcher.dispose();
     });
