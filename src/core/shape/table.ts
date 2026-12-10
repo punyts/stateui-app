@@ -118,7 +118,7 @@ function isAllowedName(name: string): boolean {
 }
 
 /** The longest a property's `description` may be, in characters */
-export const MAX_DESCRIPTION_LENGTH = 200;
+export const MAX_DESCRIPTION_LENGTH = 400;
 
 /** A property while it is being read: the type may still be unset */
 interface PropertyDraft extends PropertyShape {
