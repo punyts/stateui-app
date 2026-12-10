@@ -84,6 +84,17 @@ export function isTakeable(bundle: { terms?: BundleTerms | undefined }): boolean
 }
 
 /**
+ * Whether an owner may take a pack (docs/design/packs.md, "Sold and leased packs"): a free pack or a bundle without
+ * terms always; a pack for sale once the owner bought it, linked or copied; a leased pack while the owner's lease runs,
+ * linked only, so its links stop resolving when the lease ends. `held` is the licence the owner holds for the pack
+ */
+export function mayTake(terms: BundleTerms | undefined, take: 'link' | 'copy', held: 'sale' | 'lease' | undefined): boolean {
+    if (terms === undefined || terms.licence === 'free') return true;
+    if (terms.licence === 'sale') return held === 'sale';
+    return held === 'lease' && take === 'link';
+}
+
+/**
  * Reads a bundle: a `title` and a `summary` (non-empty strings), `sources` (a list of non-empty strings), an optional
  * `fits` (the model `fits` shape), `parts` (part names by kind, any kind but `bundles`), optional `terms` (a pack's
  * licence, credit and price) and a well-formed `@version`.
@@ -104,6 +115,12 @@ export function readBundle(json: JsonValue): ReadBundleResult {
     errors.push(...fitsProblems(json, shapeError));
     errors.push(...partsProblems(json['parts']));
     errors.push(...termsProblems(json['terms']));
+    const terms = json['terms'];
+    const parts = json['parts'];
+    // a lease is taken as links, which stop resolving when it ends; a dataset is always copied, so a leased pack has none
+    if (isObject(terms) && terms['licence'] === 'lease' && isObject(parts) && Array.isArray(parts['data']) && parts['data'].length > 0) {
+        errors.push(shapeError('$.parts.data', 'a leased pack holds no datasets: they are copied when taken, and a lease is linked'));
+    }
     errors.push(...versionProblems(json, 'bundles'));
     if (errors.length > 0) return { errors };
     return { bundle: json as unknown as BundlePart, errors: [] };

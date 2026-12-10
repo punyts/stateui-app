@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { JsonObject } from '../types.js';
-import { bundlePartProblems, bundleParts, isTakeable, readBundle } from './bundle.js';
+import { bundlePartProblems, bundleParts, isTakeable, mayTake, readBundle } from './bundle.js';
 
 const BUNDLE: JsonObject = {
     title: 'Orders',
@@ -47,7 +47,7 @@ describe('bundle terms', () => {
     it('should read a free pack with its credit, and a lease and a sale with their prices', () => {
         // Arrange
         const free: JsonObject = { ...BUNDLE, terms: { licence: 'free', credit: 'Tabler Icons, MIT' } };
-        const lease: JsonObject = { ...BUNDLE, terms: { licence: 'lease', price: { amount: 500, currency: 'USD', period: 'month' } } };
+        const lease: JsonObject = { ...BUNDLE, parts: { models: ['business.order.order'] }, terms: { licence: 'lease', price: { amount: 500, currency: 'USD', period: 'month' } } };
         const sale: JsonObject = { ...BUNDLE, terms: { licence: 'sale', credit: 'Ours', price: { amount: 2000, currency: 'EUR' } } };
 
         // Act
@@ -64,7 +64,7 @@ describe('bundle terms', () => {
         const jsons: JsonObject[] = [
             { ...BUNDLE, terms: { licence: 'gift' } },
             { ...BUNDLE, terms: { licence: 'free', price: { amount: 1, currency: 'USD' } } },
-            { ...BUNDLE, terms: { licence: 'lease', credit: '', price: { amount: 1.5, currency: 'usd' } } }
+            { ...BUNDLE, parts: { models: ['business.order.order'] }, terms: { licence: 'lease', credit: '', price: { amount: 1.5, currency: 'usd' } } }
         ];
 
         // Act
@@ -97,5 +97,39 @@ describe('bundlePartProblems', () => {
         expect(problems.map((problem) => [problem.code, problem.message])).toEqual([
             ['SUI-BUNDLE-PART', 'Bundle at $.parts.models names "business.order.item", which the owner has no part of in models']
         ]);
+    });
+});
+
+describe('sold and leased packs', () => {
+    it('should let an owner take a pack it bought, and link a pack it leases but never copy it', () => {
+        // Arrange
+        const sale = { licence: 'sale' as const, price: { amount: 900, currency: 'USD' } };
+        const lease = { licence: 'lease' as const, price: { amount: 300, currency: 'USD', period: 'month' as const } };
+
+        // Act
+        const answers = [
+            mayTake(undefined, 'copy', undefined),
+            mayTake({ licence: 'free' }, 'copy', undefined),
+            mayTake(sale, 'copy', undefined),
+            mayTake(sale, 'copy', 'sale'),
+            mayTake(sale, 'link', 'lease'),
+            mayTake(lease, 'link', 'lease'),
+            mayTake(lease, 'copy', 'lease'),
+            mayTake(lease, 'link', 'sale')
+        ];
+
+        // Assert
+        expect(answers).toEqual([true, true, false, true, false, true, false, false]);
+    });
+
+    it('should refuse a leased pack that holds datasets', () => {
+        // Arrange
+        const json: JsonObject = { ...BUNDLE, terms: { licence: 'lease', price: { amount: 300, currency: 'USD', period: 'month' } } };
+
+        // Act
+        const result = readBundle(json);
+
+        // Assert
+        expect(result.errors.map((error) => error.message)).toEqual(['Bundle at $.parts.data is not valid: a leased pack holds no datasets: they are copied when taken, and a lease is linked']);
     });
 });

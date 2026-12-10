@@ -1,6 +1,10 @@
 # Changelog
 
 ## Unreleased
+- **Packs sold and leased can be taken.** `mayTake(terms, take, held)` answers whether an owner may take a pack: a
+  free pack always, a pack sold once held `sale`, a pack leased by link only while held `lease`. `readBundle` refuses a
+  leased pack that names datasets (`SUI-BUNDLE-SHAPE`), since a dataset is always copied. Covered by
+  `src/core/models/bundle.test.ts` ("sold and leased packs").
 - **An instance replaces a record whole.** Breaking. `layValues` and `diffInstance` treat a media record or
   raster image (`isRecordValue`: an object with `segments` or `pixels` objects, or an `init`) as one value, so an
   instance's record never merges its segments or blocks into the definition's. Covered by

@@ -176,6 +176,7 @@ export {
     modelParams,
     modelTargets,
     isTakeable,
+    mayTake,
     readBundle,
     readLens,
     localFields,

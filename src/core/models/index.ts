@@ -10,5 +10,5 @@ export { RESOLVE_FAILURES, baseView, extendedModel, extensionOverrides, isSubsti
 export type { ResolveFailure, ResolveModelResult } from './extension.js';
 export { composeRecords, composedSourceProblems } from './composition.js';
 export type { ComposeResult, ComposedSourceLookup } from './composition.js';
-export { bundleParts, bundlePartProblems, isTakeable, readBundle } from './bundle.js';
+export { bundleParts, bundlePartProblems, isTakeable, mayTake, readBundle } from './bundle.js';
 export type { BundledKind, ReadBundleResult } from './bundle.js';
