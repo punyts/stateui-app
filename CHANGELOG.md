@@ -1,6 +1,10 @@
 # Changelog
 
 ## Unreleased
+- **An instance replaces a record whole.** Breaking. `layValues` and `diffInstance` treat a media record or
+  raster image (`isRecordValue`: an object with `segments` or `pixels` objects, or an `init`) as one value, so an
+  instance's record never merges its segments or blocks into the definition's. Covered by
+  `src/core/snapshot/instance.test.ts` ("records in instances").
 - **Media records replace stream records.** Breaking. A file in state is a media record `{ type, codec, size,
   duration?, width?, height?, name?, init?, segments: { s0: { at, bytes } … }, live? }` (`src/core/media`): its bytes
   are base64url text, or the node's byte reference `{ "@bytes", size, prefix? }`. The `stream` shape validator is

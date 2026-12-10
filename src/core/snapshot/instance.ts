@@ -90,6 +90,14 @@ function layTree(base: JsonObject, overlay: JsonObject, declared: DeclaredProper
 }
 
 /**
+ * Whether a value is a record (docs/design/statenet-media.md, "A record is the unit of media"): an object holding
+ * `segments` or `pixels` objects, or an `init`
+ */
+export function isRecordValue(value: unknown): boolean {
+    return isObject(value) && (isObject(value['segments']) || isObject(value['pixels']) || (value['init'] !== undefined && value['init'] !== null));
+}
+
+/**
  * Lays a sparse overlay over a copy of values: an object recurses, any other value replaces, and new keys are added.
  * Neither input is changed. An instance's data is laid over the definition's with it, and a person's persona over
  * their base settings (docs/design/person-settings.md)
@@ -98,7 +106,8 @@ export function layValues(base: JsonObject, overlay: JsonObject): JsonObject {
     const result = cloneJson(base) as JsonObject;
     for (const [key, value] of Object.entries(overlay)) {
         const own = result[key];
-        result[key] = isObject(own) && isObject(value) ? layValues(own, value) : cloneJson(value);
+        // a record (media or a raster image) is laid whole: an instance never merges its segments or blocks into the definition's
+        result[key] = isObject(own) && isObject(value) && !isRecordValue(own) && !isRecordValue(value) ? layValues(own, value) : cloneJson(value);
     }
     return result;
 }
@@ -194,7 +203,7 @@ export function diffInstance(definition: Readonly<JsonObject>, current: Readonly
     const diff: JsonObject = {};
     for (const [key, value] of Object.entries(current)) {
         const own = definition[key];
-        if (isObject(own) && isObject(value)) {
+        if (isObject(own) && isObject(value) && !isRecordValue(own) && !isRecordValue(value)) {
             const inner = diffInstance(own, value);
             if (Object.keys(inner).length > 0) diff[key] = inner;
         } else if (own === undefined || JSON.stringify(own) !== JSON.stringify(value)) diff[key] = cloneJson(value);

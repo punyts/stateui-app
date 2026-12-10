@@ -311,3 +311,29 @@ describe('layInstances: kept views', () => {
         expect(laid.route).toEqual({ screen: 'home', params: {}, kept: { board: { app: 'shop' } } });
     });
 });
+
+describe('records in instances', () => {
+    it('should lay a record of an instance over the definition whole, never merging its segments', () => {
+        // Arrange
+        const base: JsonObject = { video1: { type: 'video/mp4', size: 6, segments: { s0: { at: 0, bytes: 'aaa' }, s1: { at: 2, bytes: 'bbb' } } } };
+        const overlay: JsonObject = { video1: { type: 'video/webm', size: 3, segments: { s0: { at: 0, bytes: 'ccc' } } } };
+
+        // Act
+        const laid = layValues(base, overlay);
+
+        // Assert
+        expect(laid).toEqual(overlay);
+    });
+
+    it('should diff a changed record whole', () => {
+        // Arrange
+        const definition: JsonObject = { cover: { width: 1, height: 1, pixels: { r0: { c0: 'a' } } }, title: 'x' };
+        const current: JsonObject = { cover: { width: 1, height: 1, pixels: { r0: { c0: 'b' } } }, title: 'x' };
+
+        // Act
+        const diff = diffInstance(definition, current);
+
+        // Assert
+        expect(diff).toEqual({ cover: { width: 1, height: 1, pixels: { r0: { c0: 'b' } } } });
+    });
+});
