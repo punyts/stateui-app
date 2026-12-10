@@ -548,9 +548,6 @@ export function finishShape(shape: Shape, context: RuleContext): void {
         }
     }
     resolveTokenGroup(shape, context);
-    if (shape.layout && shape.placement !== undefined) {
-        context.errors.push(buildError('SUI-BUILD-SHAPE', { file: context.file, name: 'placement' }));
-    }
     for (const [command, property] of Object.entries(shape.commandValues ?? {})) {
         const type = Object.hasOwn(shape.properties, property) ? shape.properties[property]?.type : undefined;
         const isMap = type === 'map' || (Array.isArray(type) && type.includes('map'));

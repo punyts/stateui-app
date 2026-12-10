@@ -119,22 +119,22 @@ function checkLayout(node: Node, path: string, shape: Shape | undefined, errors:
 }
 
 /**
- * Checks each placement field against the parent's declared placement shape, or else the placement of its layout type.
- * A placement links as a whole (`<-placement`); a link to one field (`<-x`) is an unknown field
+ * Checks each placement field against the parent's declared placement shape and the placement of its layout type: a
+ * declared field adds to the layout's (a slide's `build` beside a grid's `span`), and a name in both is the declared
+ * one. A placement links as a whole (`<-placement`); a link to one field (`<-x`) is an unknown field
  */
 function checkFields(placement: JsonObject, at: string, parent: Parent, type: LayoutType | undefined, errors: BuildError[]): void {
     const declared = parent.shape?.placement;
+    const fields = type === undefined ? undefined : LAYOUTS[type].placement;
     for (const [name, value] of Object.entries(placement)) {
         const fieldPath = `${at}.${name}`;
         const details = { name, path: fieldPath, statePath: fieldPath };
-        if (declared !== undefined) {
-            const property = Object.hasOwn(declared, name) ? declared[name] : undefined;
-            if (property === undefined) errors.push(layoutError('SUI-LAYOUT-FIELD', details));
-            else if (!fitsProperty(property, value)) errors.push(layoutError('SUI-LAYOUT-PLACEMENT', details));
+        const property = declared !== undefined && Object.hasOwn(declared, name) ? declared[name] : undefined;
+        if (property !== undefined) {
+            if (!fitsProperty(property, value)) errors.push(layoutError('SUI-LAYOUT-PLACEMENT', details));
             continue;
         }
-        const fields = LAYOUTS[type as LayoutType].placement;
-        const spec = Object.hasOwn(fields, name) ? fields[name] : undefined;
+        const spec = fields !== undefined && Object.hasOwn(fields, name) ? fields[name] : undefined;
         if (spec === undefined) errors.push(layoutError('SUI-LAYOUT-FIELD', details));
         else if (!fitsField(spec, value)) errors.push(layoutError('SUI-LAYOUT-PLACEMENT', details));
     }
@@ -156,7 +156,8 @@ function checkPlacement(node: Node, path: string, parent: Parent | undefined, er
 
     if (parent !== undefined && declared !== undefined) {
         if (linked) return;
-        checkFields(placement, at, parent, undefined, errors);
+        const own = Object.hasOwn(parent.node, RESERVED_KEYS.layout) ? layoutTypeOf(parent.node) : undefined;
+        checkFields(placement, at, parent, own, errors);
         for (const [name, property] of Object.entries(declared)) {
             if (property.required && !Object.hasOwn(placement, name)) {
                 errors.push(layoutError('SUI-LAYOUT-REQUIRED', { name, path: at, statePath: at }));

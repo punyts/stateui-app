@@ -1,6 +1,10 @@
 # Changelog
 
 ## Unreleased
+- **A component may be a layout and declare placement fields of its own.** A shape may now have both `layout` and
+  `placement` (`finishShape` refused it). A child of such a node takes a placement field from the parent's shape
+  first, then from its layout type's fields, so a `slide` child takes `build` beside `span` of its grid layout.
+  `src/core/layout/layout.test.ts` ("should take a placement field from the parent shape or else from its layout").
 - **Packs sold and leased can be taken.** `mayTake(terms, take, held)` answers whether an owner may take a pack: a
   free pack always, a pack sold once held `sale`, a pack leased by link only while held `lease`. `readBundle` refuses a
   leased pack that names datasets (`SUI-BUNDLE-SHAPE`), since a dataset is always copied. Covered by

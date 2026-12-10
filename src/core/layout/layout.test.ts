@@ -14,6 +14,7 @@ function shapeOf(input: Record<string, unknown>): Shape {
 const LIBRARY: ComponentLibrary = {
     text: { tier: 'root', tag: 'ui-text', shape: shapeOf({ properties: { _value: { type: 'string', kind: 'content', default: '' } } }) },
     panel: { tier: 'root', tag: 'ui-panel', shape: shapeOf({ layout: true }) },
+    stage: { tier: 'root', tag: 'ui-stage', shape: shapeOf({ layout: true, placement: { build: { type: 'number' } } }) },
     tabs: {
         tier: 'root',
         tag: 'ui-tabs',
@@ -260,6 +261,22 @@ describe('placement validator', () => {
         expect(tabs()).toEqual(['SUI-LAYOUT-REQUIRED']);
     });
 
+    it('should take a placement field from the parent shape or else from its layout', () => {
+        // Arrange
+        const stage = (placement: Record<string, unknown>): string[] =>
+            codes({ component: 'stage', layout: { type: 'grid', cols: 2 }, children: { a: { component: 'text', placement } } });
+
+        // Act
+        const both = stage({ build: 2, span: 2 });
+        const outside = stage({ region: 'n' });
+        const mistyped = stage({ build: 'later' });
+
+        // Assert
+        expect(both).toEqual([]);
+        expect(outside).toEqual(['SUI-LAYOUT-FIELD']);
+        expect(mistyped).toEqual(['SUI-LAYOUT-PLACEMENT']);
+    });
+
     it('should accept a placement linked as a whole and check only where it sits', () => {
         const linked = { component: 'text', '<-placement': '$.data.spot' };
         const check = (app: Record<string, unknown>): string[] =>
@@ -306,8 +323,12 @@ describe('placement shape in parseShape', () => {
         expect(shapeOf({}).placement).toBeUndefined();
     });
 
-    it('should reject a shape with both layout and placement', () => {
-        expect(parse({ layout: true, placement: { icon: { type: 'icon' } } })).toEqual(['SUI-BUILD-SHAPE']);
+    it('should accept a shape with both layout and placement', () => {
+        // Arrange and Act
+        const errors = parse({ layout: true, placement: { build: { type: 'number' } } });
+
+        // Assert
+        expect(errors).toEqual([]);
     });
 
     it.each([
