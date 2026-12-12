@@ -71,6 +71,11 @@ function shrinkRules(type: LayoutType): string[] {
     return Array.from({ length: 13 }, (_, shrink) => block(item(type, `shrink="${shrink}"`), [`flex-shrink: ${shrink}`]));
 }
 
+/** `order` is a whole number 0 to 12: where a child of a row or column comes along its line */
+function orderRules(type: LayoutType): string[] {
+    return Array.from({ length: 13 }, (_, order) => block(item(type, `order="${order}"`), [`order: ${order}`]));
+}
+
 /**
  * `basis`, `minWidth` and `maxWidth` on a child of a row or column: the size it starts from along the line before it
  * grows or shrinks, and the least and most width it may have, read from the attributes. A region child takes
@@ -208,6 +213,7 @@ export function generateLayoutSheet(type: LayoutType): string {
                 ...gapRules(type),
                 ...growRules(type),
                 ...shrinkRules(type),
+                ...orderRules(type),
                 ...sizeRules(type),
                 ...overflowRules(type),
                 // A growing item may be shorter than its content, so in a column of fixed height it takes what is left
@@ -227,6 +233,7 @@ export function generateLayoutSheet(type: LayoutType): string {
                 ...heightRules(type),
                 ...rowShrinkRules(),
                 ...shrinkRules(type),
+                ...orderRules(type),
                 ...sizeRules(type),
                 ...overflowRules(type),
                 rowNarrowRules()

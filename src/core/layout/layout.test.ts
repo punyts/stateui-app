@@ -53,8 +53,8 @@ describe('layout lists', () => {
         expect(names('grid', 'settings')).toEqual(['cols', 'rows', 'gap', 'collapseBelow']);
         expect(names('region', 'settings')).toEqual(['gap', 'collapseBelow']);
         expect(names('adhoc', 'settings')).toEqual(['clip']);
-        expect(names('column', 'placement')).toEqual(['grow', 'shrink', 'basis', 'minWidth', 'maxWidth', 'height']);
-        expect(names('row', 'placement')).toEqual(['grow', 'shrink', 'basis', 'minWidth', 'maxWidth', 'height']);
+        expect(names('column', 'placement')).toEqual(['grow', 'shrink', 'order', 'basis', 'minWidth', 'maxWidth', 'height']);
+        expect(names('row', 'placement')).toEqual(['grow', 'shrink', 'order', 'basis', 'minWidth', 'maxWidth', 'height']);
         expect(names('grid', 'placement')).toEqual(['col', 'row', 'span', 'rowSpan', 'height']);
         expect(names('region', 'placement')).toEqual(['region', 'minWidth', 'maxWidth']);
         expect(names('adhoc', 'placement')).toEqual(['x', 'y', 'right', 'bottom', 'width', 'height', 'maxWidth', 'maxHeight', 'z', 'center']);

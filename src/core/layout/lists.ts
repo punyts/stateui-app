@@ -35,6 +35,8 @@ const JUSTIFY: FieldSpec = { type: 'enum', values: JUSTIFIES };
 const OVERFLOW: FieldSpec = { type: 'enum', values: OVERFLOWS };
 /** How much a child of a row or column gives up when room runs short, as `grow` is how much it takes; 0 keeps its size */
 const SHRINK: FieldSpec = { type: 'number', min: 0, max: 12 };
+/** Where a child of a row or column comes along its line: children with a lower order come first, equal ones keep their key order */
+const ORDER: FieldSpec = { type: 'integer', min: 0, max: 12 };
 /** The size along the line a child of a row or column starts from before it grows or shrinks, and its bounds; on a region child, the bounds of its width (a side region sizes to its content) */
 const WIDTH: FieldSpec = { type: 'size' };
 /** A length on an `adhoc` area: a dimension, or a math function of dimensions that may follow the viewport */
@@ -48,11 +50,11 @@ const STACK: FieldSpec = { type: 'integer', min: 0, max: 999 };
 export const LAYOUTS: Readonly<Record<LayoutType, LayoutDefinition>> = {
     column: {
         settings: { gap: GAP, align: ALIGN, overflow: OVERFLOW },
-        placement: { grow: GROW, shrink: SHRINK, basis: WIDTH, minWidth: WIDTH, maxWidth: WIDTH, height: HEIGHT }
+        placement: { grow: GROW, shrink: SHRINK, order: ORDER, basis: WIDTH, minWidth: WIDTH, maxWidth: WIDTH, height: HEIGHT }
     },
     row: {
         settings: { gap: GAP, align: ALIGN, justify: JUSTIFY, wrap: WRAP, overflow: OVERFLOW, collapseBelow: COLLAPSE },
-        placement: { grow: GROW, shrink: SHRINK, basis: WIDTH, minWidth: WIDTH, maxWidth: WIDTH, height: HEIGHT }
+        placement: { grow: GROW, shrink: SHRINK, order: ORDER, basis: WIDTH, minWidth: WIDTH, maxWidth: WIDTH, height: HEIGHT }
     },
     grid: {
         settings: { cols: COUNT, rows: COUNT, gap: GAP, collapseBelow: COLLAPSE },

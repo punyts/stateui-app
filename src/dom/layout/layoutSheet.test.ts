@@ -104,6 +104,18 @@ describe('generateLayoutSheet', () => {
         expect(column).toContain('[layout=column] > sui-node > [height]:not([shrink]) {\n        flex-shrink: 0;\n    }');
     });
 
+    it('should put a child of a row or column in its place along the line by order', () => {
+        // Arrange and Act
+        const row = generateLayoutSheet('row');
+        const column = generateLayoutSheet('column');
+
+        // Assert
+        expect(row).toContain('[layout=row] > sui-node > [order="0"] {\n    order: 0;\n}');
+        expect(row).toContain('[layout=row] > sui-node > [order="12"] {\n    order: 12;\n}');
+        expect(column).toContain('[layout=column] > sui-node > [order="3"] {\n    order: 3;\n}');
+        expect(generateLayoutSheet('grid')).not.toContain('\n    order: ');
+    });
+
     it('should size a child of a row or column by basis, minWidth and maxWidth', () => {
         // Arrange and Act
         const sheet = generateLayoutSheet('row');
