@@ -59,10 +59,11 @@ const HASH_LENGTH = 16;
  * `core` for the `logic` package (239,406 bytes), and raised by the row and column sizing, overflow and label truncation
  * rules of the core components, with the property descriptions left out (docs/design/component-behaviour-vocabulary.md;
  * 246,203 bytes), and by `overflow: collapse` on tabs, nav and toolbar, whose more menu each of them draws (250,483 bytes), and by table column truncate, card overflow, drawer width and
- * region child widths (251,890 bytes). Those pages load `core` alone, so `core` stays small: a component
+ * region child widths (251,890 bytes), and by the `order` placement of rows and columns and the panel's measured
+ * width and height (253,731 bytes). Those pages load `core` alone, so `core` stays small: a component
  * that pushes it past the gate belongs in another package
  */
-export const CORE_GZIP_LIMIT = 252_500;
+export const CORE_GZIP_LIMIT = 254_500;
 
 const PACKAGES_GLOBAL = '__stateuiPackages';
 const MODULES_GLOBAL = '__stateuiModules';
