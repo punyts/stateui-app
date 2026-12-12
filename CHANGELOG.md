@@ -1,6 +1,12 @@
 # Changelog
 
 ## Unreleased
+- **Layout `flow` and placement `clear`, so text runs around a floated figure.** A `flow` container is a
+  `flow-root` of blocks one under another, with `gap` and `columns` (1–3, newspaper columns with a rule between); a
+  child's `clear` (`start`, `end`, `both`) starts it below the floats before it. Tests:
+  `src/core/layout/layout.test.ts`, `src/dom/layout/layoutSheet.test.ts`.
+- **`#name` also names the nearest ancestor that is a `name` component.** A footer in any page of a document reads its
+  own page as `#page.position`. Test: `src/core/links/references.test.ts`.
 - **Anchors are a shape property, checked by the `anchors` validator.** `anchorsProblem` moved from
   `convention/anchors.ts` to `shape/anchors.ts` and takes `[x, y]` or `[x, y, angle]`; `ComposedAnchors` is
   `ShapeAnchors`. Breaking: `ComposedPart.anchors` is removed, since a shape's anchors are now the `anchors` of its
