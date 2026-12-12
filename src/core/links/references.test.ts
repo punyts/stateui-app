@@ -109,6 +109,24 @@ describe('extractLinks with node references', () => {
         ]);
     });
 
+    it('should take an enclosing component of that name before a node of that id elsewhere, and never the node itself by its component', () => {
+        // Arrange
+        const app: Node = {
+            component: 'panel',
+            children: {
+                source: { component: 'records', '@id': 'records', children: {} } as Node,
+                other: { component: 'records', children: { foot: { component: 'descriptionList', '<-value': '#records.current.page' } } } as Node,
+                self: { component: 'records', '<-title': '#records.current.name' } as Node
+            }
+        };
+
+        // Act
+        const result = extract(app);
+
+        // Assert
+        expect(result.links.map((link) => link.target)).toEqual(['$.runtime.nodes.app.children.other.current.page', '$.runtime.nodes.app.children.source.current.name']);
+    });
+
     it('should apply a node reference before the runtime branch exists and follow the property once it is re-pointed', () => {
         // Arrange
         const result = extract({

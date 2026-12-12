@@ -8,6 +8,7 @@ import { MAX_SUMMARY_LENGTH, checkPurposes, nodeChildren, normalizePurpose, vali
 import type { Shape } from '../shape/index.js';
 import { RESERVED_KEYS } from '../types.js';
 import type { JsonObject, JsonValue, Node } from '../types.js';
+import { acceptsComponent } from '../validate/tree.js';
 import { exposedPathResolves } from './composed.js';
 import { validateOn } from '../on/validateOn.js';
 import { VERSION_KEY, versionProblems } from '../versions/hash.js';
@@ -224,7 +225,7 @@ export function checkPattern(pattern: PatternPart, library: ComponentLibrary, fi
         if (shape === undefined) return;
         for (const error of validateNode(shape, node, path, { insideRow })) problem(error.statePath ?? path, `${error.code}: ${error.message}`);
         for (const child of nodeChildren(node, path, shape)) {
-            if (child.accepts !== undefined && !child.accepts.includes(child.node.component)) {
+            if (child.accepts !== undefined && !acceptsComponent(library, child.accepts, child.node.component)) {
                 problem(child.path, `component "${child.node.component}" is not accepted here; this slot takes ${quoted([...child.accepts])}`);
             }
             visit(child.node as Node, child.path, insideRow || child.row);

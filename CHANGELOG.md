@@ -8,7 +8,12 @@
   child's `clear` (`start`, `end`, `both`) starts it below the floats before it. Tests:
   `src/core/layout/layout.test.ts`, `src/dom/layout/layoutSheet.test.ts`.
 - **`#name` also names the nearest ancestor that is a `name` component.** A footer in any page of a document reads its
-  own page as `#page.position`. Test: `src/core/links/references.test.ts`.
+  own page as `#page.position`. The order is: an ancestor or the node itself by id, then an ancestor (never the node
+  itself, which would link to itself) by component, then the one node of the tree with that id. Test:
+  `src/core/links/references.test.ts`.
+- **Fix: a pattern's slot that names its components takes a composed component whose root is one of them.** A
+  document's composed pages (`universal.docs.letterPage`) were refused by the pattern check though an app took them
+  (`acceptsComponent` in `src/core/validate/tree.ts`). Test: `src/core/convention/patterns.test.ts`.
 - **Anchors are a shape property, checked by the `anchors` validator.** `anchorsProblem` moved from
   `convention/anchors.ts` to `shape/anchors.ts` and takes `[x, y]` or `[x, y, angle]`; `ComposedAnchors` is
   `ShapeAnchors`. Breaking: `ComposedPart.anchors` is removed, since a shape's anchors are now the `anchors` of its

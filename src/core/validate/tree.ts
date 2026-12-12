@@ -53,8 +53,25 @@ export function isShapeComponent(library: ComponentLibrary, component: string): 
 }
 
 /**
+ * True when a slot that takes `accepts` (its `childComponents`) takes a node of `component`: one it names, or a
+ * composed component whose tree's root is one it takes (a composed page in a document)
+ */
+export function acceptsComponent(library: ComponentLibrary, accepts: readonly string[], component: string): boolean {
+    const seen = new Set<string>();
+    let name = component;
+    while (!seen.has(name)) {
+        if (accepts.includes(name)) return true;
+        seen.add(name);
+        const entry = library[name];
+        if (entry?.tier !== 'composed') return false;
+        name = entry.tree.component;
+    }
+    return false;
+}
+
+/**
  * Why a slot refuses a node of `component`, as a `SUI-NODE-CHILD` error for a state path, or undefined when it takes
- * it. `accepts` is the slot's `childComponents`. A slot that lists them takes only those; a slot that lists none
+ * it. `accepts` is the slot's `childComponents`. A slot that lists them takes only those (`acceptsComponent`); a slot that lists none
  * takes any root or composed component but no shape component, since nothing there would draw it
  */
 export function childRefusal(
@@ -62,7 +79,7 @@ export function childRefusal(
     component: string,
     accepts: readonly string[] | undefined
 ): ((path: string) => BuildError) | undefined {
-    if (accepts === undefined ? !isShapeComponent(library, component) : accepts.includes(component)) return undefined;
+    if (accepts === undefined ? !isShapeComponent(library, component) : acceptsComponent(library, accepts, component)) return undefined;
     const other = accepts === undefined ? 'no shapes' : accepts.join(', ');
     return (path) => buildError('SUI-NODE-CHILD', { component, path, statePath: path, other });
 }

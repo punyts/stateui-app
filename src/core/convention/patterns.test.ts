@@ -20,7 +20,8 @@ const LIBRARY: ComponentLibrary = Object.freeze({
     app: { tier: 'root', tag: 'ui-app', shape: shapeOf({ properties: {}, layout: true }) },
     grid: { tier: 'root', tag: 'ui-grid', shape: shapeOf({ properties: { records: { type: 'object' }, row: { type: 'node', row: true } } }) },
     menu: { tier: 'root', tag: 'ui-menu', shape: shapeOf({ properties: {}, layout: true, childComponents: ['button'] }) },
-    card: { tier: 'composed', tree: { component: 'panel', children: { body: { component: 'text' } } } }
+    card: { tier: 'composed', tree: { component: 'panel', children: { body: { component: 'text' } } } },
+    primary: { tier: 'composed', tree: { component: 'button', _title: 'Save' } }
 });
 
 const FILE = 'patterns/screen/product-grid/product-grid.pattern.json';
@@ -176,6 +177,19 @@ describe('checkPattern', () => {
         expect(messages).toHaveLength(1);
         expect(messages[0]).toContain('$.tree.children.save');
         expect(messages[0]).toContain('SUI-ON-TARGET');
+    });
+
+    it('should accept in a slot that names its components a composed component whose root is one of them, and refuse another', () => {
+        // Arrange
+        const json = plainJson();
+        (json.tree as JsonObject).children = { actions: { component: 'menu', children: { save: { component: 'primary' }, info: { component: 'card' } } } };
+
+        // Act
+        const messages = check(json);
+
+        // Assert
+        expect(messages).toHaveLength(1);
+        expect(messages[0]).toContain('$.tree.children.actions.children.info');
     });
 
     it('should refuse a node whose component is not in the library', () => {
