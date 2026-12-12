@@ -243,6 +243,21 @@ describe('generateLayoutSheet', () => {
     });
 });
 
+describe('generateLayoutSheet for flow', () => {
+    it('should run its children as blocks with the gap above each but the first, clear floats and set columns', () => {
+        // Arrange and Act
+        const sheet = generateLayoutSheet('flow');
+
+        // Assert
+        expect(sheet).toContain('[layout-host][layout=flow] {\n    display: flow-root;\n}');
+        expect(sheet).toContain('[layout-host][layout=flow][layout-gap="lg"] > sui-node ~ sui-node > * {\n    margin-block-start: var(--ui-space-gap-lg);\n}');
+        expect(sheet).toContain('[layout=flow] > sui-node > [clear="both"] {\n    clear: both;\n}');
+        expect(sheet).toContain('[layout=flow] > sui-node > [clear="start"] {\n    clear: inline-start;\n}');
+        expect(sheet).toContain('[layout-host][layout=flow][layout-columns="2"] {\n    column-count: 2;');
+        expect(sheet).not.toContain('@container');
+    });
+});
+
 describe('generateLayoutSheets', () => {
     it('should hold the base sheet and every layout type', () => {
         // Arrange and Act

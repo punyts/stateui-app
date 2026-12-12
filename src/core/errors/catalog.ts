@@ -108,6 +108,11 @@ export const ERROR_CATALOG = {
         template: 'Interactive shape "{component}" at {path} has no {name}, so keyboard and screen reader users cannot name it',
         severity: 'warning'
     },
+    'SUI-STATE-CONNECT': { template: 'Connector at {path} cannot join by {name}: {reason}' },
+    'SUI-STATE-ARRANGE': {
+        template: 'Shape at {path} is draggable, but its group arranges its children, so it stays where the arrangement puts it',
+        severity: 'warning'
+    },
     'SUI-LINK-ROW': { template: 'Reference {target} at {path} uses $row outside a row template' },
     'SUI-LINK-MISSING': {
         template: 'Link target {target} at {path} does not exist, or is content or a runtime property its component does not expose'

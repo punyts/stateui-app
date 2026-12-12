@@ -393,8 +393,6 @@ export interface ComposedPart {
     summary?: string;
     category?: ComponentCategory;
     purposes?: string[];
-    /** A shape's named points a line attaches to, `[x, y]` in its unscaled outline's units (docs/design/shapes-org.md) */
-    anchors?: Record<string, [number, number]>;
     /** A figure's rig family, whose bones its skins keep to (docs/design/scene-org.md) */
     rig?: RigFamilyName;
     /** A 3D prop's named points where a figure or another prop meets it, in metres (docs/design/scene-org.md) */

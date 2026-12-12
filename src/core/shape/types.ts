@@ -92,6 +92,8 @@ export interface ValidatorOptions {
      * `vertices`); any other kind passes. The option is `true`
      */
     polyMesh?: true;
+    /** The value is a map of anchor names to `[x, y]` or `[x, y, angle]` (`anchorsProblem`). The option is `true` */
+    anchors?: true;
     /**
      * The value is a vector image (`isVectorImage`): `children`, an object of shape nodes, and an optional `viewBox`.
      * The option is `true`; the `vector` document validator checks the shapes against the catalog

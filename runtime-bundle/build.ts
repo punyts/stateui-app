@@ -63,7 +63,7 @@ const HASH_LENGTH = 16;
  * width and height (253,731 bytes). Those pages load `core` alone, so `core` stays small: a component
  * that pushes it past the gate belongs in another package
  */
-export const CORE_GZIP_LIMIT = 254_500;
+export const CORE_GZIP_LIMIT = 256_000;
 
 const PACKAGES_GLOBAL = '__stateuiPackages';
 const MODULES_GLOBAL = '__stateuiModules';

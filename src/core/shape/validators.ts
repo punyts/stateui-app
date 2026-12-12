@@ -18,6 +18,7 @@ import {
     OBJECT_FIELD_TYPES
 } from './types.js';
 import { isMediaRecord } from '../media/record.js';
+import { anchorsProblem } from './anchors.js';
 import { pluralFormsProblem } from '../text/fill.js';
 import type { Bounds, FieldValidators, MediaOptions, ObjectField, ObjectFieldType, PropertyType, ValidatorOptions } from './types.js';
 
@@ -368,6 +369,11 @@ export const VALIDATORS: { [K in ValidatorName]: ValidatorRule<K> } = {
         parse: parseMedia,
         applies: (type) => type === 'object',
         check: (value, options) => isMediaValue(value, options)
+    },
+    anchors: {
+        parse: parseTrue,
+        applies: (type) => type === 'object',
+        check: (value) => anchorsProblem(value) === undefined
     },
     polyMesh: {
         parse: parseTrue,

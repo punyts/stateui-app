@@ -2,6 +2,7 @@ import { validateLayouts, validatePlacements } from '../layout/index.js';
 import { validateOn } from '../on/index.js';
 import { validateAppRoot, validateRoutes } from './route.js';
 import { validatePaints, validateShapeLabels } from './paint.js';
+import { validateConnectors } from './connectors.js';
 import { validateFunctions } from './functions.js';
 import { validateSceneCount } from './scenes.js';
 import { validateVectorImages } from './vector.js';
@@ -37,6 +38,7 @@ registerDocumentValidator('placement', validatePlacements);
 registerDocumentValidator('step', validateSteps);
 registerDocumentValidator('paint', validatePaints);
 registerDocumentValidator('label', validateShapeLabels);
+registerDocumentValidator('connectors', validateConnectors);
 registerDocumentValidator('scenes', validateSceneCount);
 registerDocumentValidator('vector', validateVectorImages);
 // Keeps the logic validator's place in the order: the logic code registers it (core/logic/validator.ts), which the

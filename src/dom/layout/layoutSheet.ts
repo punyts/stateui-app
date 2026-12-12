@@ -1,5 +1,5 @@
 import { BREAKPOINTS } from '../../core/layout/breakpoints.js';
-import { ALIGNS, COLLAPSE_BELOW, GAPS, JUSTIFIES, LAYOUTS, LAYOUT_TYPES, REGIONS } from '../../core/layout/lists.js';
+import { ALIGNS, CLEARS, COLLAPSE_BELOW, GAPS, JUSTIFIES, LAYOUTS, LAYOUT_TYPES, REGIONS } from '../../core/layout/lists.js';
 import type { LayoutType } from '../../core/layout/lists.js';
 
 /** The flex keyword each `align` value stands for */
@@ -306,6 +306,29 @@ export function generateLayoutSheet(type: LayoutType): string {
                 block(item(type, 'center="x"'), ['left: 50%', 'translate: -50% 0']),
                 block(item(type, 'center="y"'), ['top: 50%', 'translate: 0 -50%']),
                 block(item(type, 'center="both"'), ['left: 50%', 'top: 50%', 'translate: -50% -50%'])
+            );
+            break;
+        }
+        case 'flow': {
+            // Block flow: the children stack as blocks one under another, so a child that floats (a figure with a
+            // wrap) has the text of the blocks after it run around it. `flow-root` keeps a float inside the container.
+            // The gap is the space above every child but the first; `columns` runs the flow in newspaper columns
+            const between = (gap: string): string => (gap === 'none' ? '0' : `var(--ui-space-gap-${gap})`);
+            const sides: Readonly<Record<(typeof CLEARS)[number], string>> = { start: 'inline-start', end: 'inline-end', both: 'both' };
+            rules.push(
+                block(container(type), ['display: flow-root']),
+                block(item(type), ['margin-block: 0']),
+                block(`[layout=${type}] > sui-node ~ sui-node > *`, [`margin-block-start: ${DEFAULT_GAP}`]),
+                ...GAPS.map((gap) => block(`${container(type, 'gap', gap)} > sui-node ~ sui-node > *`, [`margin-block-start: ${between(gap)}`])),
+                ...[2, 3].map((count) =>
+                    block(container(type, 'columns', String(count)), [
+                        `column-count: ${count}`,
+                        'column-gap: var(--ui-space-gap-lg)',
+                        'column-rule: 1px solid color-mix(in srgb, currentColor 20%, transparent)'
+                    ])
+                ),
+                ...CLEARS.map((side) => block(item(type, `clear="${side}"`), [`clear: ${sides[side]}`])),
+                ...heightRules(type)
             );
             break;
         }

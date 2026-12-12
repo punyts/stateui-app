@@ -563,7 +563,7 @@ describe('validateDocument', () => {
 
         const errors = validateDocument(doc({ component: 'panel' }), LIBRARY).errors;
 
-        expect(documentValidators().map(([name]) => name)).toEqual(['on', 'layout', 'placement', 'step', 'paint', 'label', 'scenes', 'vector', 'logic', 'functions', 'route', 'app', 'first', 'second']);
+        expect(documentValidators().map(([name]) => name)).toEqual(['on', 'layout', 'placement', 'step', 'paint', 'label', 'connectors', 'scenes', 'vector', 'logic', 'functions', 'route', 'app', 'first', 'second']);
         expect(calls).toEqual(['first', 'second']);
         expect(errors.map((error) => error.statePath)).toEqual(['$.app.a', '$.app.b']);
     });

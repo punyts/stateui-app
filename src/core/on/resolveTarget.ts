@@ -76,8 +76,9 @@ export function pathsOfId(root: TreeNode, path: string, id: string): string[] {
  * node that holds the `on` entry (which is its last frame); `rootPath` is the state path of the first frame.
  *
  * - Named node (`#name`): the nearest frame, the node itself included, whose id (its `@id`, otherwise its key) is
- *   `name` or that is an instance of a composed component whose name ends in `name`; when no ancestor has the name, the one node of the tree with that id (a sibling's form, a drawer
- *   elsewhere). Then the steps below it.
+ *   `name`, that is an instance of a composed component whose name ends in `name`, or that is a `name` component (a
+ *   footer in any page of a document reaches its own page as `#page`); when no ancestor has the name, the one node of
+ *   the tree with that id (a sibling's form, a drawer elsewhere). Then the steps below it.
  * - Own subtree: the steps below the node itself.
  * - Absolute: `$.app...` is walked from the root; any other `$.` path is `state` and not checked.
  * - `$row`: the record of a row template. `rowPath` is the path of the slot's `row` alias (the dispatcher) or any
@@ -107,7 +108,11 @@ export function resolveTarget(
     if (target.form === 'named') {
         for (let index = chain.length - 1; index >= 0; index -= 1) {
             const frame = chain[index] as Frame;
-            if (nodeId(frame.node, frame.key) === target.name || frame.instances.some((instance) => instanceId(instance) === target.name)) {
+            if (
+                nodeId(frame.node, frame.key) === target.name ||
+                frame.instances.some((instance) => instanceId(instance) === target.name) ||
+                frame.node.component === target.name
+            ) {
                 return walk(frame.node, frame.path, target.segments);
             }
         }

@@ -1,6 +1,16 @@
 # Changelog
 
 ## Unreleased
+- **Anchors are a shape property, checked by the `anchors` validator.** `anchorsProblem` moved from
+  `convention/anchors.ts` to `shape/anchors.ts` and takes `[x, y]` or `[x, y, angle]`; `ComposedAnchors` is
+  `ShapeAnchors`. Breaking: `ComposedPart.anchors` is removed, since a shape's anchors are now the `anchors` of its
+  body group. Test: `src/core/shape/anchors.test.ts`.
+- **The validator checks connectors.** `validateConnectors` (`validate/connectors.ts`, registered as `connectors`)
+  reports a connector end written as a key path that names no shape of its drawing, or an anchor the shape lacks, as
+  `SUI-STATE-CONNECT`, and warns for a draggable shape in a group with `arrange` (`SUI-STATE-ARRANGE`). Test:
+  `src/core/validate/connectors.test.ts`.
+- **The core runtime package's gate is 256,000 bytes gzipped.** It was 254,500; the connector validation and catalog
+  entries take about 330 bytes. Test: `npm run build:runtime-bundle`.
 - **The stored-media helpers are in `core`.** `IMAGE_FILE_TYPES`, `MEDIA_ERROR_CODES`, `mediaErrorCode`,
   `mediaIdentity` and the `StoredMedia` and `ReadStoredMedia` types moved here from stateui-components'
   `field/files.ts`, beside the media record, so stateui-2d reads media without the component library. Test:

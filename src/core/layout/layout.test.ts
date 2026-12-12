@@ -40,7 +40,7 @@ function panel(layout: unknown, placement?: unknown): Record<string, unknown> {
 
 describe('layout lists', () => {
     it('should list the five layout types', () => {
-        expect(LAYOUT_TYPES).toEqual(['column', 'row', 'grid', 'region', 'adhoc']);
+        expect(LAYOUT_TYPES).toEqual(['column', 'row', 'grid', 'region', 'adhoc', 'flow']);
         expect(isLayoutType('grid')).toBe(true);
         expect(isLayoutType('flex')).toBe(false);
     });
@@ -146,8 +146,8 @@ describe('layout validator', () => {
         const [otherError] = validateDocument({ app: other }, LIBRARY).errors;
 
         // Assert
-        expect(stackError?.message).toBe('The layout at $.app.layout has an unknown or missing type; the types are column, row, grid, region, adhoc (a stack is "column")');
-        expect(otherError?.message).toBe('The layout at $.app.layout has an unknown or missing type; the types are column, row, grid, region, adhoc');
+        expect(stackError?.message).toBe('The layout at $.app.layout has an unknown or missing type; the types are column, row, grid, region, adhoc, flow (a stack is "column")');
+        expect(otherError?.message).toBe('The layout at $.app.layout has an unknown or missing type; the types are column, row, grid, region, adhoc, flow');
     });
 
     it('should name the settings of the layout type in the message of an unknown setting', () => {

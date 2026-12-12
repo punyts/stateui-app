@@ -87,6 +87,28 @@ describe('extractLinks with node references', () => {
         ]);
     });
 
+    it('should resolve #component.path to the nearest enclosing node of that component, so each copy reaches its own', () => {
+        // Arrange
+        const label = (): Node => ({ component: 'descriptionList', '<-value': '#records.current.page' });
+        const app: Node = {
+            component: 'panel',
+            children: {
+                one: { component: 'records', children: { foot: label() } } as Node,
+                two: { component: 'records', children: { foot: label() } } as Node
+            }
+        };
+
+        // Act
+        const result = extract(app);
+
+        // Assert
+        expect(result.errors).toEqual([]);
+        expect(result.links.map((link) => link.target)).toEqual([
+            '$.runtime.nodes.app.children.one.current.page',
+            '$.runtime.nodes.app.children.two.current.page'
+        ]);
+    });
+
     it('should apply a node reference before the runtime branch exists and follow the property once it is re-pointed', () => {
         // Arrange
         const result = extract({
@@ -162,7 +184,7 @@ describe('extractLinks with node references', () => {
             component: 'records',
             '<-title': '.concealed',
             children: {
-                a: { component: 'descriptionList', '<-value': '#records.title', '<-other': '#nobody.current' },
+                a: { component: 'descriptionList', '<-value': '#records.concealed', '<-other': '#nobody.current' },
                 b: { component: 'descriptionList', '<-value': '#app.nope' }
             }
         });

@@ -1,7 +1,7 @@
 import type { FieldSpec, LayoutDefinition } from './types.js';
 
 /** The closed list of layout types */
-export const LAYOUT_TYPES = ['column', 'row', 'grid', 'region', 'adhoc'] as const;
+export const LAYOUT_TYPES = ['column', 'row', 'grid', 'region', 'adhoc', 'flow'] as const;
 
 export type LayoutType = (typeof LAYOUT_TYPES)[number];
 
@@ -18,6 +18,9 @@ export const OVERFLOWS = ['visible', 'scroll'] as const;
 
 /** The container widths a `collapseBelow` setting names */
 export const COLLAPSE_BELOW = ['sm', 'md', 'lg', 'xl'] as const;
+
+/** The sides a child of a `flow` keeps clear of floats on: it starts below a figure that floats there */
+export const CLEARS = ['start', 'end', 'both'] as const;
 
 /** The axes an `adhoc` child can be centred on */
 export const CENTERS = ['x', 'y', 'both'] as const;
@@ -46,6 +49,9 @@ const HEIGHT: FieldSpec = { type: 'size' };
 /** The stacking order of an `adhoc` child: a higher `z` is drawn over a lower one */
 const STACK: FieldSpec = { type: 'integer', min: 0, max: 999 };
 
+/** How many newspaper columns a `flow` runs its text in */
+const COLUMNS: FieldSpec = { type: 'integer', min: 1, max: 3 };
+
 /** Each layout type with its container settings and child placement fields */
 export const LAYOUTS: Readonly<Record<LayoutType, LayoutDefinition>> = {
     column: {
@@ -64,7 +70,9 @@ export const LAYOUTS: Readonly<Record<LayoutType, LayoutDefinition>> = {
     adhoc: {
         settings: { clip: WRAP },
         placement: { x: LENGTH, y: LENGTH, right: LENGTH, bottom: LENGTH, width: LENGTH, height: LENGTH, maxWidth: LENGTH, maxHeight: LENGTH, z: STACK, center: { type: 'enum', values: CENTERS } }
-    }
+    },
+    /** Block flow, as a page of a document runs: text wraps around a child that floats (a figure with a wrap), in 1 to 3 columns */
+    flow: { settings: { gap: GAP, columns: COLUMNS }, placement: { clear: { type: 'enum', values: CLEARS }, height: HEIGHT } }
 };
 
 /** True when the name is one of the layout types */
