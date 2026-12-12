@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- **Licensed under Apache-2.0 instead of MIT.** Apache-2.0 is as permissive as MIT and adds a patent grant. Releases
+  before this one remain under MIT.
 - **A property description may be 400 characters.** `MAX_DESCRIPTION_LENGTH` doubled from 200 (owner, 2026-12-10). Test: `src/core/shape/description.test.ts`.
 - **A component may be a layout and declare placement fields of its own.** A shape may now have both `layout` and
   `placement` (`finishShape` refused it). A child of such a node takes a placement field from the parent's shape

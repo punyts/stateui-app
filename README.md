@@ -1300,4 +1300,4 @@ npm run build:runtime-bundle   # needs @punyts/stateui-components built
 ```
 
 ## License
-MIT
+Apache-2.0. See `LICENSE`.
