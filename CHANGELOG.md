@@ -1,6 +1,10 @@
 # Changelog
 
 ## Unreleased
+- **The stored-media helpers are in `core`.** `IMAGE_FILE_TYPES`, `MEDIA_ERROR_CODES`, `mediaErrorCode`,
+  `mediaIdentity` and the `StoredMedia` and `ReadStoredMedia` types moved here from stateui-components'
+  `field/files.ts`, beside the media record, so stateui-2d reads media without the component library. Test:
+  `src/core/media/stored.test.ts`.
 - **Licensed under Apache-2.0 instead of MIT.** Apache-2.0 is as permissive as MIT and adds a patent grant. Releases
   before this one remain under MIT.
 - **A property description may be 400 characters.** `MAX_DESCRIPTION_LENGTH` doubled from 200 (owner, 2026-12-10). Test: `src/core/shape/description.test.ts`.

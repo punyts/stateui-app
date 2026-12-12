@@ -357,6 +357,8 @@ export { MAX_MEDIA_BYTES } from './media/types.js';
 export type { ByteReference, MediaRecord, MediaRecordSegment } from './media/types.js';
 export { base64UrlDecode, base64UrlEncode, isByteReference, isMediaRecord, segmentIndex, segmentKey, segmentKeys } from './media/record.js';
 export { isImportedTextRecord } from './media/imports.js';
+export { IMAGE_FILE_TYPES, MEDIA_ERROR_CODES, mediaErrorCode, mediaIdentity } from './media/stored.js';
+export type { ReadStoredMedia, StoredMedia } from './media/stored.js';
 export type { ImportedTextRecord } from './media/imports.js';
 export { checkSharedData } from './validate/index.js';
 export { MAX_PAGE_PATH, isPageTarget, pageHref, pagePathProblem } from './route/index.js';

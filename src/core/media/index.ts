@@ -9,5 +9,7 @@ export { splitMp3 } from './mp3.js';
 export { splitOrder } from './order.js';
 export { base64UrlDecode, base64UrlEncode, isByteReference, isMediaRecord, joinSegments, mediaRecordOf, segmentIndex, segmentKey, segmentKeys } from './record.js';
 export { mediaPartsOf, toMediaRecord } from './parts.js';
+export { IMAGE_FILE_TYPES, MEDIA_ERROR_CODES, mediaErrorCode, mediaIdentity } from './stored.js';
+export type { ReadStoredMedia, StoredMedia } from './stored.js';
 export { IMPORTED_TEXT_TYPES, MAX_RECORD_NAME_LENGTH, MAX_RECORD_TYPE_LENGTH, isImportedTextRecord, isMediaType } from './imports.js';
 export type { ImportedTextRecord } from './imports.js';
