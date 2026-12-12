@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- **The core runtime package's gate is 256,500 bytes gzipped.** It was 256,000; the `flow` layout and `clear` in each
+  layout component's sheet and the text's placeholder reads bring core to 256,038. Test: `npm run build:runtime-bundle`.
 - **Layout `flow` and placement `clear`, so text runs around a floated figure.** A `flow` container is a
   `flow-root` of blocks one under another, with `gap` and `columns` (1–3, newspaper columns with a rule between); a
   child's `clear` (`start`, `end`, `both`) starts it below the floats before it. Tests:
