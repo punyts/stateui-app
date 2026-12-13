@@ -53,6 +53,8 @@ export interface SearchKeys {
     /** The runtime package the component is built into (docs/design/stateui-runtime-packages.md) */
     package?: RuntimePackageName;
     purposes?: string[];
+    /** The icon that stands for the component where it is offered (the editor's blocks), by its icon set name */
+    icon?: string;
 }
 
 /** The catalog entry of a root component */
@@ -273,7 +275,8 @@ function searchKeysOf(source: SearchKeys): SearchKeys {
     return {
         ...(source.category === undefined ? {} : { category: source.category }),
         ...(source.package === undefined ? {} : { package: source.package }),
-        ...(source.purposes === undefined ? {} : { purposes: source.purposes })
+        ...(source.purposes === undefined ? {} : { purposes: source.purposes }),
+        ...(source.icon === undefined ? {} : { icon: source.icon })
     };
 }
 

@@ -831,6 +831,22 @@ describe('category and purposes', () => {
         expect(shape.purposes).toEqual(PURPOSES);
     });
 
+    it('should keep the icon that stands for the component', () => {
+        // Act
+        const shape = shapeOf({ icon: 'layout-grid' });
+
+        // Assert
+        expect(shape.icon).toBe('layout-grid');
+    });
+
+    it.each([['upper case', 'Grid'], ['a space', 'layout grid'], ['empty', '']])('should report an icon with %s', (_label, icon) => {
+        // Act
+        const codes = parseCodes({ summary: 'x', icon });
+
+        // Assert
+        expect(codes).toEqual(['SUI-BUILD-SHAPE']);
+    });
+
     it('should leave both out when the file has neither', () => {
         const shape = shapeOf();
 

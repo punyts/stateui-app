@@ -223,6 +223,8 @@ export interface Shape {
     package?: RuntimePackageName;
     /** Three to eight one-line phrases of what the component is for, searched first; absent until curated */
     purposes?: string[];
+    /** The icon that stands for the component where it is offered, such as the editor's blocks: an icon set name */
+    icon?: string;
     /**
      * The properties the component marks `@local`, `@secret` or `@transient` (docs/design/state-definitions-and-instances.md):
      * every node of the component marks them, as if the node listed them itself. Absent when it marks none

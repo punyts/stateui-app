@@ -767,6 +767,19 @@ export const SHAPE_KEYS: readonly KeyRule<Shape>[] = [
             shape.purposes = [...(value as string[])];
         }
     },
+    {
+        // The icon set's name of the icon that stands for the component; the library's catalog test checks it is one
+        name: 'icon',
+        type: 'string',
+        required: false,
+        rule(value, shape, context) {
+            if (!/^[a-z0-9][a-z0-9-]*$/.test(value as string)) {
+                context.errors.push(invalid(context, 'icon'));
+                return;
+            }
+            shape.icon = value as string;
+        }
+    },
     // After `properties`, which the marks name
     ...(['local', 'secret', 'transient'] as const).map(
         (mark): KeyRule<Shape> => ({
