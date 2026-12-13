@@ -487,6 +487,11 @@ function readShared(value: { [key: string]: JsonValue }, shape: Shape, context: 
         if (Object.hasOwn(shape.properties, name)) continue;
         shape.shared.push(name);
         shape.properties[name] = sharedProperty(name, entry.default, allowed);
+        // Every component that takes a tone takes a category too: the same three colours, from a categorical colour
+        if (name === 'tone' && !Object.hasOwn(value, 'category') && !Object.hasOwn(shape.properties, 'category')) {
+            shape.shared.push('category');
+            shape.properties['category'] = sharedProperty('category', undefined);
+        }
     }
 }
 

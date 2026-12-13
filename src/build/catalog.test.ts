@@ -159,9 +159,9 @@ describe('shared and own properties', () => {
 
         const entry = rootEntry(scanned('table'), declared, 'atom');
 
-        expect(entry.shared).toEqual(['tone', 'size', 'hidden']);
+        expect(entry.shared).toEqual(['tone', 'category', 'size', 'hidden']);
         expect(entry.own).toEqual(['width']);
-        expect(Object.keys(entry.shape.properties)).toEqual(['width', 'tone', 'size', 'hidden']);
+        expect(Object.keys(entry.shape.properties)).toEqual(['width', 'tone', 'category', 'size', 'hidden']);
     });
 
     it('should list hidden as the only shared property of a shape that declares none', () => {

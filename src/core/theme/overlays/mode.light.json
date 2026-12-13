@@ -28,6 +28,16 @@
                 "soft": "{palette.blue.100}",
                 "on": "{palette.white}"
             },
+            "secondary": {
+                "base": "{palette.violet.600}",
+                "soft": "{palette.violet.100}",
+                "on": "{palette.white}"
+            },
+            "tertiary": {
+                "base": "{palette.teal.600}",
+                "soft": "{palette.teal.100}",
+                "on": "{palette.neutral.950}"
+            },
             "danger": {
                 "base": "{palette.red.600}",
                 "soft": "{palette.red.100}",
@@ -51,14 +61,46 @@
             "backdrop": "rgba(9, 9, 11, 0.5)",
             "data": {
                 "categorical": {
-                    "1": "{palette.green.600}",
-                    "2": "{palette.violet.500}",
-                    "3": "{palette.red.700}",
-                    "4": "{palette.blue.600}",
-                    "5": "{palette.amber.900}",
-                    "6": "{palette.teal.700}",
-                    "7": "{palette.amber.600}",
-                    "8": "{palette.neutral.500}"
+                    "1": {
+                        "base": "{palette.green.600}",
+                        "soft": "{palette.green.100}",
+                        "on": "{palette.neutral.950}"
+                    },
+                    "2": {
+                        "base": "{palette.violet.500}",
+                        "soft": "{palette.violet.100}",
+                        "on": "{palette.neutral.950}"
+                    },
+                    "3": {
+                        "base": "{palette.red.700}",
+                        "soft": "{palette.red.100}",
+                        "on": "{palette.white}"
+                    },
+                    "4": {
+                        "base": "{palette.blue.600}",
+                        "soft": "{palette.blue.100}",
+                        "on": "{palette.white}"
+                    },
+                    "5": {
+                        "base": "{palette.amber.900}",
+                        "soft": "{palette.amber.100}",
+                        "on": "{palette.white}"
+                    },
+                    "6": {
+                        "base": "{palette.teal.700}",
+                        "soft": "{palette.teal.100}",
+                        "on": "{palette.white}"
+                    },
+                    "7": {
+                        "base": "{palette.amber.600}",
+                        "soft": "{palette.amber.100}",
+                        "on": "{palette.neutral.950}"
+                    },
+                    "8": {
+                        "base": "{palette.neutral.500}",
+                        "soft": "{palette.neutral.100}",
+                        "on": "{palette.white}"
+                    }
                 },
                 "sequential": {
                     "1": "{palette.blue.500}",

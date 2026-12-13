@@ -1,6 +1,23 @@
 # Changelog
 
 ## Unreleased
+- **Secondary and tertiary colours, and categorical colours with fills.** The default tree and the mode overlays add
+  `color.secondary` (violet) and `color.tertiary` (teal), each `base`, `soft` and `on`, and every
+  `color.data.categorical.<n>` is now `{ base, soft, on }`. Breaking: a categorical colour's CSS property is
+  `--ui-color-data-categorical-<n>-base`, and a theme that set `color.data.categorical.<n>` to a colour must set its
+  `base`. The contrast report checks `on` on `base` and `text.base` on `soft` for every ranked, meaning and
+  categorical colour. Test: `src/core/theme/dataColors.test.ts`, `theme.test.ts`, `overlays.test.ts`.
+- **`tone` takes secondary and tertiary, and a toned component takes `category`.** `ARTICULATION_LISTS.tone` adds the two
+  ranked colours; the new shared property `category` ("1" to "8") sets `--tone`, `--tone-soft` and `--tone-on` from a
+  categorical colour, on the host and on `[data-category]` inside it, and wins over `tone`. Every shape that declares
+  `tone` declares `category`. Test: `src/dom/articulation/sharedSheet.test.ts`, `src/core/shape/shared.test.ts`.
+- **Forced colours reset categories.** The forced-colors block repeats `:host([category])` and `[data-category]`.
+  Test: `src/dom/articulation/sharedSheet.test.ts`.
+- **The `diagram` token group and facet kind.** `diagram.<slot>.fill|stroke|text` for the ten slots of
+  `DIAGRAM_SLOTS` (`core/theme/diagram.ts`), mono by default; a `diagram` facet may only reference `color.*` roles
+  (`SUI-THEME-FACET`, reason `roleOnly`). Test: `src/core/theme/diagram.test.ts`, `facets.test.ts`.
+- **The core runtime package's gate is 262,000 bytes gzipped.** The shared sheet's two tones and eight categories, which
+  every component's sheet carries, bring core to 261,302. Test: `npm run build:runtime-bundle`.
 - **The core runtime package's gate is 256,500 bytes gzipped.** It was 256,000; the `flow` layout and `clear` in each
   layout component's sheet and the text's placeholder reads bring core to 256,038. Test: `npm run build:runtime-bundle`.
 - **Layout `flow` and placement `clear`, so text runs around a floated figure.** A `flow` container is a

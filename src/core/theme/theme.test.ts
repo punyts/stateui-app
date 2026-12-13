@@ -55,7 +55,7 @@ describe('default token tree', () => {
     it('should give each tone base, soft and on', () => {
         const color = DEFAULT_TOKENS.color as TokenTree;
 
-        for (const tone of ['neutral', 'accent', 'danger', 'warning', 'success', 'info']) {
+        for (const tone of ['neutral', 'accent', 'secondary', 'tertiary', 'danger', 'warning', 'success', 'info']) {
             expect(Object.keys(color[tone] as TokenTree).sort()).toEqual(['base', 'on', 'soft']);
         }
     });
@@ -457,7 +457,11 @@ describe('contrast', () => {
     it('should follow references to literals and warn on text over surface', () => {
         const effective = mergeOverDefaults({ color: { text: { base: '{palette.neutral.300}' } } });
 
-        expect(checkContrast(effective).map((warning) => warning.statePath)).toEqual(['$.theme.tokens.color.text.base']);
+        const warnings = checkContrast(effective);
+
+        expect(new Set(warnings.map((warning) => warning.statePath))).toEqual(new Set(['$.theme.tokens.color.text.base']));
+        expect(warnings.some((warning) => warning.message.includes('$.theme.tokens.color.surface.base'))).toBe(true);
+        expect(warnings.some((warning) => warning.message.includes('$.theme.tokens.color.data.categorical.1.soft'))).toBe(true);
     });
 
     it('should skip a pair that does not resolve to literals', () => {

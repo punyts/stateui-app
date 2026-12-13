@@ -10,7 +10,10 @@ export const MIN_CONTRAST = 4.5;
 /** The minimum contrast ratio for a data-visualisation colour against `color.surface.base` */
 export const MIN_DATA_CONTRAST = 3;
 
-const TONES = ['neutral', 'accent', 'danger', 'warning', 'success', 'info'] as const;
+const TONES = ['neutral', 'accent', 'secondary', 'tertiary', 'danger', 'warning', 'success', 'info'] as const;
+
+/** The categorical colours, each a `base`, a `soft` fill and `on` text */
+const CATEGORIES = ['1', '2', '3', '4', '5', '6', '7', '8'] as const;
 const MAX_CHAIN = 32;
 
 type Rgb = [number, number, number];
@@ -99,13 +102,13 @@ function resolveLiteral(tree: TokenTree, path: string): string | undefined {
     return undefined;
 }
 
-/** The paths of the leaves below `color.data`, in tree order */
+/** The paths of the single colours below `color.data`, in tree order: a categorical colour gives its `base` */
 function dataColorPaths(tree: TokenTree): string[] {
     const paths: string[] = [];
     const walk = (node: TokenTree | string | undefined, prefix: string): void => {
         if (node === undefined) return;
         if (typeof node === 'string') {
-            paths.push(prefix);
+            if (!/\.categorical\.\d+\.(soft|on)$/.test(prefix)) paths.push(prefix);
             return;
         }
         for (const [key, child] of Object.entries(node)) walk(child, `${prefix}.${key}`);
@@ -117,24 +120,27 @@ function dataColorPaths(tree: TokenTree): string[] {
 }
 
 /**
- * Checks `color.<tone>.base` against `color.<tone>.on` for every tone, and `color.text.base` against
- * `color.surface.base`, on the effective tree. A pair below 4.5:1 is a `SUI-THEME-CONTRAST` warning with both
+ * Checks `color.<tone>.base` against `color.<tone>.on` and `color.text.base` against `color.<tone>.soft` for every tone
+ * and categorical colour, and `color.text.base` against `color.surface.base`, on the effective tree. A pair below 4.5:1 is a `SUI-THEME-CONTRAST` warning with both
  * state paths. Every `color.data.*` colour is checked against `color.surface.base` at 3:1 the same way. A pair that
  * does not resolve to opaque literal colours is skipped
  */
 export function checkContrast(effectiveTree: TokenTree): BuildError[] {
     const pairs: [string, string][] = TONES.map((tone) => [`color.${tone}.base`, `color.${tone}.on`]);
+    for (const n of CATEGORIES) pairs.push([`color.data.categorical.${n}.base`, `color.data.categorical.${n}.on`]);
+    for (const tone of TONES) pairs.push(['color.text.base', `color.${tone}.soft`]);
+    for (const n of CATEGORIES) pairs.push(['color.text.base', `color.data.categorical.${n}.soft`]);
     pairs.push(['color.text.base', 'color.surface.base']);
 
     const limits = new Map<string, number>();
     for (const path of dataColorPaths(effectiveTree)) {
         pairs.push([path, 'color.surface.base']);
-        limits.set(path, MIN_DATA_CONTRAST);
+        limits.set(`${path}|color.surface.base`, MIN_DATA_CONTRAST);
     }
 
     const warnings: BuildError[] = [];
     for (const [first, second] of pairs) {
-        const limit = limits.get(first as string) ?? MIN_CONTRAST;
+        const limit = limits.get(`${first}|${second}`) ?? MIN_CONTRAST;
         const a = resolveLiteral(effectiveTree, first as string);
         const b = resolveLiteral(effectiveTree, second as string);
         if (a === undefined || b === undefined) continue;

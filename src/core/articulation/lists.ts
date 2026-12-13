@@ -1,6 +1,7 @@
 /** The closed lists of the shared articulation properties: one vocabulary every component uses */
 export const ARTICULATION_LISTS = {
-    tone: ['neutral', 'accent', 'danger', 'warning', 'success', 'info'],
+    tone: ['neutral', 'accent', 'secondary', 'tertiary', 'danger', 'warning', 'success', 'info'],
+    category: ['1', '2', '3', '4', '5', '6', '7', '8'],
     variant: ['solid', 'soft', 'outline', 'ghost', 'link'],
     size: ['sm', 'md', 'lg'],
     density: ['compact', 'comfortable', 'spacious'],
@@ -11,7 +12,8 @@ export const ARTICULATION_LISTS = {
 
 /** One plain sentence on what each articulation property changes, given to every shape that has it */
 export const ARTICULATION_DESCRIPTIONS = {
-    tone: 'The colour family the component draws in: neutral, accent, or the danger, warning, success and info status colours',
+    tone: 'The colour family the component draws in: neutral, the accent, secondary and tertiary brand colours, or the danger, warning, success and info status colours',
+    category: 'One of the theme\'s eight category colours, 1 to 8, for colours of equal weight such as tags; it wins over tone',
     variant: 'How strongly the component is drawn: solid filled, soft tinted, outline bordered, ghost bare until hovered, link as text',
     size: 'The size of the component: sm, md or lg scale its height, text and spacing together',
     density: 'How much space the component leaves around and between its parts: compact, comfortable or spacious',

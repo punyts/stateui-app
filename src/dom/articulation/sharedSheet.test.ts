@@ -33,6 +33,18 @@ describe('generateSharedSheet', () => {
         expect(rule).toContain('--tone-on: var(--ui-color-danger-on);');
     });
 
+    it('should map a category to its three colours on the host and on a data-category item, after every tone', () => {
+        // Arrange and Act
+        const start = sheet.indexOf(':host([category="3"]),\n[data-category="3"] {');
+        const rule = sheet.slice(start, sheet.indexOf('}', start));
+
+        // Assert
+        expect(start).toBeGreaterThan(sheet.indexOf(':host([tone=info])'));
+        expect(rule).toContain('--tone: var(--ui-color-data-categorical-3-base);');
+        expect(rule).toContain('--tone-soft: var(--ui-color-data-categorical-3-soft);');
+        expect(rule).toContain('--tone-on: var(--ui-color-data-categorical-3-on);');
+    });
+
     it('should map a size to the control height and icon size', () => {
         // Arrange and Act
         const rule = sheet.slice(sheet.indexOf(':host([size=lg])'));
@@ -200,6 +212,6 @@ describe('focus and forced colors', () => {
         // Assert
         expect(sheet.lastIndexOf(':host([tone=')).toBeLessThan(sheet.indexOf('@media (forced-colors: active)'));
         expect(sheet.lastIndexOf(':host([elevation=')).toBeLessThan(sheet.indexOf('@media (forced-colors: active)'));
-        expect(forced).toContain(':host([tone]),\n    :host([elevation]) {');
+        expect(forced).toContain(':host([tone]),\n    :host([category]),\n    [data-category],\n    :host([elevation]) {');
     });
 });

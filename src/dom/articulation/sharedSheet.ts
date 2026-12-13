@@ -44,12 +44,14 @@ const FOCUS_RULE = `:host(:focus-visible),
 
 /**
  * In forced-colors mode the palette is the user's, so the local colour properties map to system colours and the focus
- * outline is Highlight. The selectors repeat the tone and elevation attribute selectors so this block wins on
+ * outline is Highlight. The selectors repeat the tone, category and elevation attribute selectors so this block wins on
  * specificity, and it comes last so it wins on order. Shadows are removed
  */
 const FORCED_COLORS_RULE = `@media (forced-colors: active) {
     :host,
     :host([tone]),
+    :host([category]),
+    [data-category],
     :host([elevation]) {
         --tone: ButtonText;
         --tone-soft: Canvas;
@@ -70,7 +72,8 @@ function rule(attribute: string, value: string, declarations: readonly [string, 
 
 /**
  * The shared articulation stylesheet, built from the closed lists. Each attribute `<sui-node>` reflects becomes
- * local custom properties on the host: `tone` gives `--tone`, `--tone-soft` and `--tone-on`; `size` gives
+ * local custom properties on the host: `tone` gives `--tone`, `--tone-soft` and `--tone-on`, and `category` (after
+ * it, so it wins) the same from a categorical colour, on the host or on an element with `data-category`; `size` gives
  * `--control-height`, `--icon-size` and `--size-text-scale` (by which a control scales its own text token); `elevation` gives `--surface` and `--shadow`; `textRole` gives
  * `--text-family`, `--text-size`, `--text-weight` and `--text-leading`; `corners` `pill` or `square` gives `--corner-radius`,
  * which a component's corners use before their own radius; `hidden` removes the host from layout.
@@ -88,6 +91,18 @@ export function generateSharedSheet(leaves: readonly TokenLeaf[] = DEFAULT_LEAVE
                 ['--tone-on', `--ui-color-${tone}-on`]
             ])
         );
+    }
+    // A category comes after the tones, so a node with both draws in its category; `[data-category]` lets a
+    // component's own items take one inside its shadow root. The values are digits, so the selectors quote them
+    for (const category of ARTICULATION_LISTS.category) {
+        const body = [
+            ['--tone', 'base'],
+            ['--tone-soft', 'soft'],
+            ['--tone-on', 'on']
+        ]
+            .map(([name, leaf]) => `    ${name}: var(--ui-color-data-categorical-${category}-${leaf});`)
+            .join('\n');
+        rules.push(`:host([category="${category}"]),\n[data-category="${category}"] {\n${body}\n}`);
     }
     for (const size of ARTICULATION_LISTS.size) {
         // A size scales a control's text too, from the control's own text token: small is 7/8 of it, large 9/8

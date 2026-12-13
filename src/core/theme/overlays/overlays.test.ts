@@ -111,7 +111,7 @@ describe('validateThemeOverlay', () => {
         const errors = validateThemeOverlay('mode', { color: { text: { base: '#cccccc' } } });
 
         // Assert
-        expect(codes(errors)).toEqual(['SUI-THEME-CONTRAST']);
+        expect(new Set(codes(errors))).toEqual(new Set(['SUI-THEME-CONTRAST']));
     });
 
     it('should reject an unknown kind', () => {

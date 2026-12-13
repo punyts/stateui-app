@@ -8,6 +8,7 @@ export const DEFAULT_TOKENS: TokenTree = tokens;
 const PRIMITIVE_GROUPS: readonly string[] = ['palette', 'scale', 'font'];
 const SEMANTIC_GROUPS: readonly string[] = [
     'color',
+    'diagram',
     'space',
     'size',
     'icon',
@@ -42,6 +43,7 @@ export function tokenTypeOf(path: string | readonly string[]): TokenType | undef
     switch (group) {
         case 'palette':
         case 'color':
+        case 'diagram':
             return 'color';
         case 'scale':
         case 'space':

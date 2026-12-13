@@ -372,6 +372,48 @@
                 "description": "Text and icons on the solid brand color"
             },
             {
+                "path": "color.secondary.base",
+                "type": "color",
+                "default": "{palette.violet.600}",
+                "group": "color",
+                "description": "Solid second brand color, for secondary buttons, badges and highlights"
+            },
+            {
+                "path": "color.secondary.soft",
+                "type": "color",
+                "default": "{palette.violet.100}",
+                "group": "color",
+                "description": "Soft background tinted with the second brand color"
+            },
+            {
+                "path": "color.secondary.on",
+                "type": "color",
+                "default": "{palette.white}",
+                "group": "color",
+                "description": "Text and icons on the solid second brand color"
+            },
+            {
+                "path": "color.tertiary.base",
+                "type": "color",
+                "default": "{palette.teal.600}",
+                "group": "color",
+                "description": "Solid third brand color, for tertiary buttons, badges and highlights"
+            },
+            {
+                "path": "color.tertiary.soft",
+                "type": "color",
+                "default": "{palette.teal.100}",
+                "group": "color",
+                "description": "Soft background tinted with the third brand color"
+            },
+            {
+                "path": "color.tertiary.on",
+                "type": "color",
+                "default": "{palette.neutral.950}",
+                "group": "color",
+                "description": "Text and icons on the solid third brand color"
+            },
+            {
                 "path": "color.danger.base",
                 "type": "color",
                 "default": "{palette.red.600}",
@@ -463,60 +505,172 @@
                 "description": "Dimming layer behind modals and drawers"
             },
             {
-                "path": "color.data.categorical.1",
+                "path": "color.data.categorical.1.base",
                 "type": "color",
                 "default": "{palette.green.600}",
                 "group": "color",
-                "description": "Series color 1 of 8 for unordered categories, told apart from its neighbours with common color-vision deficiencies"
+                "description": "Category color 1 of 8, for chart series and anything colored by category, told apart from its neighbours with common color-vision deficiencies"
             },
             {
-                "path": "color.data.categorical.2",
+                "path": "color.data.categorical.1.soft",
+                "type": "color",
+                "default": "{palette.green.100}",
+                "group": "color",
+                "description": "Soft background tinted with category color 1, for items, chips and shapes of that category"
+            },
+            {
+                "path": "color.data.categorical.1.on",
+                "type": "color",
+                "default": "{palette.neutral.950}",
+                "group": "color",
+                "description": "Text and icons on category color 1"
+            },
+            {
+                "path": "color.data.categorical.2.base",
                 "type": "color",
                 "default": "{palette.violet.500}",
                 "group": "color",
-                "description": "Series color 2 of 8 for unordered categories, told apart from its neighbours with common color-vision deficiencies"
+                "description": "Category color 2 of 8, for chart series and anything colored by category, told apart from its neighbours with common color-vision deficiencies"
             },
             {
-                "path": "color.data.categorical.3",
+                "path": "color.data.categorical.2.soft",
+                "type": "color",
+                "default": "{palette.violet.100}",
+                "group": "color",
+                "description": "Soft background tinted with category color 2, for items, chips and shapes of that category"
+            },
+            {
+                "path": "color.data.categorical.2.on",
+                "type": "color",
+                "default": "{palette.neutral.950}",
+                "group": "color",
+                "description": "Text and icons on category color 2"
+            },
+            {
+                "path": "color.data.categorical.3.base",
                 "type": "color",
                 "default": "{palette.red.700}",
                 "group": "color",
-                "description": "Series color 3 of 8 for unordered categories, told apart from its neighbours with common color-vision deficiencies"
+                "description": "Category color 3 of 8, for chart series and anything colored by category, told apart from its neighbours with common color-vision deficiencies"
             },
             {
-                "path": "color.data.categorical.4",
+                "path": "color.data.categorical.3.soft",
+                "type": "color",
+                "default": "{palette.red.100}",
+                "group": "color",
+                "description": "Soft background tinted with category color 3, for items, chips and shapes of that category"
+            },
+            {
+                "path": "color.data.categorical.3.on",
+                "type": "color",
+                "default": "{palette.white}",
+                "group": "color",
+                "description": "Text and icons on category color 3"
+            },
+            {
+                "path": "color.data.categorical.4.base",
                 "type": "color",
                 "default": "{palette.blue.600}",
                 "group": "color",
-                "description": "Series color 4 of 8 for unordered categories, told apart from its neighbours with common color-vision deficiencies"
+                "description": "Category color 4 of 8, for chart series and anything colored by category, told apart from its neighbours with common color-vision deficiencies"
             },
             {
-                "path": "color.data.categorical.5",
+                "path": "color.data.categorical.4.soft",
+                "type": "color",
+                "default": "{palette.blue.100}",
+                "group": "color",
+                "description": "Soft background tinted with category color 4, for items, chips and shapes of that category"
+            },
+            {
+                "path": "color.data.categorical.4.on",
+                "type": "color",
+                "default": "{palette.white}",
+                "group": "color",
+                "description": "Text and icons on category color 4"
+            },
+            {
+                "path": "color.data.categorical.5.base",
                 "type": "color",
                 "default": "{palette.amber.900}",
                 "group": "color",
-                "description": "Series color 5 of 8 for unordered categories, told apart from its neighbours with common color-vision deficiencies"
+                "description": "Category color 5 of 8, for chart series and anything colored by category, told apart from its neighbours with common color-vision deficiencies"
             },
             {
-                "path": "color.data.categorical.6",
+                "path": "color.data.categorical.5.soft",
+                "type": "color",
+                "default": "{palette.amber.100}",
+                "group": "color",
+                "description": "Soft background tinted with category color 5, for items, chips and shapes of that category"
+            },
+            {
+                "path": "color.data.categorical.5.on",
+                "type": "color",
+                "default": "{palette.white}",
+                "group": "color",
+                "description": "Text and icons on category color 5"
+            },
+            {
+                "path": "color.data.categorical.6.base",
                 "type": "color",
                 "default": "{palette.teal.700}",
                 "group": "color",
-                "description": "Series color 6 of 8 for unordered categories, told apart from its neighbours with common color-vision deficiencies"
+                "description": "Category color 6 of 8, for chart series and anything colored by category, told apart from its neighbours with common color-vision deficiencies"
             },
             {
-                "path": "color.data.categorical.7",
+                "path": "color.data.categorical.6.soft",
+                "type": "color",
+                "default": "{palette.teal.100}",
+                "group": "color",
+                "description": "Soft background tinted with category color 6, for items, chips and shapes of that category"
+            },
+            {
+                "path": "color.data.categorical.6.on",
+                "type": "color",
+                "default": "{palette.white}",
+                "group": "color",
+                "description": "Text and icons on category color 6"
+            },
+            {
+                "path": "color.data.categorical.7.base",
                 "type": "color",
                 "default": "{palette.amber.600}",
                 "group": "color",
-                "description": "Series color 7 of 8 for unordered categories, told apart from its neighbours with common color-vision deficiencies"
+                "description": "Category color 7 of 8, for chart series and anything colored by category, told apart from its neighbours with common color-vision deficiencies"
             },
             {
-                "path": "color.data.categorical.8",
+                "path": "color.data.categorical.7.soft",
+                "type": "color",
+                "default": "{palette.amber.100}",
+                "group": "color",
+                "description": "Soft background tinted with category color 7, for items, chips and shapes of that category"
+            },
+            {
+                "path": "color.data.categorical.7.on",
+                "type": "color",
+                "default": "{palette.neutral.950}",
+                "group": "color",
+                "description": "Text and icons on category color 7"
+            },
+            {
+                "path": "color.data.categorical.8.base",
                 "type": "color",
                 "default": "{palette.neutral.500}",
                 "group": "color",
-                "description": "Series color 8 of 8 for unordered categories, told apart from its neighbours with common color-vision deficiencies"
+                "description": "Category color 8 of 8, for chart series and anything colored by category, told apart from its neighbours with common color-vision deficiencies"
+            },
+            {
+                "path": "color.data.categorical.8.soft",
+                "type": "color",
+                "default": "{palette.neutral.100}",
+                "group": "color",
+                "description": "Soft background tinted with category color 8, for items, chips and shapes of that category"
+            },
+            {
+                "path": "color.data.categorical.8.on",
+                "type": "color",
+                "default": "{palette.white}",
+                "group": "color",
+                "description": "Text and icons on category color 8"
             },
             {
                 "path": "color.data.sequential.1",
@@ -615,6 +769,216 @@
                 "default": "{palette.blue.800}",
                 "group": "color",
                 "description": "Strongest positive step of the diverging scale for values around a midpoint"
+            },
+            {
+                "path": "diagram.step.fill",
+                "type": "color",
+                "default": "{color.surface.raised}",
+                "group": "diagram",
+                "description": "Fill of diagram shapes for steps of work or behaviour (process, task, activity, state)"
+            },
+            {
+                "path": "diagram.step.stroke",
+                "type": "color",
+                "default": "{color.border.strong}",
+                "group": "diagram",
+                "description": "Outline of diagram shapes for steps of work or behaviour (process, task, activity, state)"
+            },
+            {
+                "path": "diagram.step.text",
+                "type": "color",
+                "default": "{color.text.base}",
+                "group": "diagram",
+                "description": "Label of diagram shapes for steps of work or behaviour (process, task, activity, state)"
+            },
+            {
+                "path": "diagram.decision.fill",
+                "type": "color",
+                "default": "{color.surface.raised}",
+                "group": "diagram",
+                "description": "Fill of diagram shapes for branches and joins (decision, gateway, choice)"
+            },
+            {
+                "path": "diagram.decision.stroke",
+                "type": "color",
+                "default": "{color.border.strong}",
+                "group": "diagram",
+                "description": "Outline of diagram shapes for branches and joins (decision, gateway, choice)"
+            },
+            {
+                "path": "diagram.decision.text",
+                "type": "color",
+                "default": "{color.text.base}",
+                "group": "diagram",
+                "description": "Label of diagram shapes for branches and joins (decision, gateway, choice)"
+            },
+            {
+                "path": "diagram.event.fill",
+                "type": "color",
+                "default": "{color.surface.raised}",
+                "group": "diagram",
+                "description": "Fill of diagram shapes for where a flow starts, ends or waits (terminator, start and end events)"
+            },
+            {
+                "path": "diagram.event.stroke",
+                "type": "color",
+                "default": "{color.border.strong}",
+                "group": "diagram",
+                "description": "Outline of diagram shapes for where a flow starts, ends or waits (terminator, start and end events)"
+            },
+            {
+                "path": "diagram.event.text",
+                "type": "color",
+                "default": "{color.text.base}",
+                "group": "diagram",
+                "description": "Label of diagram shapes for where a flow starts, ends or waits (terminator, start and end events)"
+            },
+            {
+                "path": "diagram.data.fill",
+                "type": "color",
+                "default": "{color.surface.raised}",
+                "group": "diagram",
+                "description": "Fill of diagram shapes for what is stored or carried (document, database, data store, entity)"
+            },
+            {
+                "path": "diagram.data.stroke",
+                "type": "color",
+                "default": "{color.border.strong}",
+                "group": "diagram",
+                "description": "Outline of diagram shapes for what is stored or carried (document, database, data store, entity)"
+            },
+            {
+                "path": "diagram.data.text",
+                "type": "color",
+                "default": "{color.text.base}",
+                "group": "diagram",
+                "description": "Label of diagram shapes for what is stored or carried (document, database, data store, entity)"
+            },
+            {
+                "path": "diagram.actor.fill",
+                "type": "color",
+                "default": "{color.surface.raised}",
+                "group": "diagram",
+                "description": "Fill of diagram shapes for people and parties outside the system (actor, person, external entity)"
+            },
+            {
+                "path": "diagram.actor.stroke",
+                "type": "color",
+                "default": "{color.border.strong}",
+                "group": "diagram",
+                "description": "Outline of diagram shapes for people and parties outside the system (actor, person, external entity)"
+            },
+            {
+                "path": "diagram.actor.text",
+                "type": "color",
+                "default": "{color.text.base}",
+                "group": "diagram",
+                "description": "Label of diagram shapes for people and parties outside the system (actor, person, external entity)"
+            },
+            {
+                "path": "diagram.system.fill",
+                "type": "color",
+                "default": "{color.surface.raised}",
+                "group": "diagram",
+                "description": "Fill of diagram shapes for things that do work (systems, components, classes, devices, equipment)"
+            },
+            {
+                "path": "diagram.system.stroke",
+                "type": "color",
+                "default": "{color.border.strong}",
+                "group": "diagram",
+                "description": "Outline of diagram shapes for things that do work (systems, components, classes, devices, equipment)"
+            },
+            {
+                "path": "diagram.system.text",
+                "type": "color",
+                "default": "{color.text.base}",
+                "group": "diagram",
+                "description": "Label of diagram shapes for things that do work (systems, components, classes, devices, equipment)"
+            },
+            {
+                "path": "diagram.group.fill",
+                "type": "color",
+                "default": "{color.surface.sunken}",
+                "group": "diagram",
+                "description": "Fill of diagram shapes for frames that hold other shapes (pool, lane, package, boundary, room)"
+            },
+            {
+                "path": "diagram.group.stroke",
+                "type": "color",
+                "default": "{color.border.strong}",
+                "group": "diagram",
+                "description": "Outline of diagram shapes for frames that hold other shapes (pool, lane, package, boundary, room)"
+            },
+            {
+                "path": "diagram.group.text",
+                "type": "color",
+                "default": "{color.text.base}",
+                "group": "diagram",
+                "description": "Label of diagram shapes for frames that hold other shapes (pool, lane, package, boundary, room)"
+            },
+            {
+                "path": "diagram.note.fill",
+                "type": "color",
+                "default": "{color.surface.raised}",
+                "group": "diagram",
+                "description": "Fill of diagram shapes for remarks on a drawing (annotation, note, sticky note, callout)"
+            },
+            {
+                "path": "diagram.note.stroke",
+                "type": "color",
+                "default": "{color.border.strong}",
+                "group": "diagram",
+                "description": "Outline of diagram shapes for remarks on a drawing (annotation, note, sticky note, callout)"
+            },
+            {
+                "path": "diagram.note.text",
+                "type": "color",
+                "default": "{color.text.base}",
+                "group": "diagram",
+                "description": "Label of diagram shapes for remarks on a drawing (annotation, note, sticky note, callout)"
+            },
+            {
+                "path": "diagram.fixture.fill",
+                "type": "color",
+                "default": "{color.surface.raised}",
+                "group": "diagram",
+                "description": "Fill of diagram shapes for objects placed on a plan (furniture, doors, seats, tables)"
+            },
+            {
+                "path": "diagram.fixture.stroke",
+                "type": "color",
+                "default": "{color.border.strong}",
+                "group": "diagram",
+                "description": "Outline of diagram shapes for objects placed on a plan (furniture, doors, seats, tables)"
+            },
+            {
+                "path": "diagram.fixture.text",
+                "type": "color",
+                "default": "{color.text.base}",
+                "group": "diagram",
+                "description": "Label of diagram shapes for objects placed on a plan (furniture, doors, seats, tables)"
+            },
+            {
+                "path": "diagram.line.fill",
+                "type": "color",
+                "default": "{color.surface.raised}",
+                "group": "diagram",
+                "description": "Fill of diagram shapes for lines that are shapes (wire, pipe, signal line)"
+            },
+            {
+                "path": "diagram.line.stroke",
+                "type": "color",
+                "default": "{color.text.base}",
+                "group": "diagram",
+                "description": "Outline of diagram shapes for lines that are shapes (wire, pipe, signal line)"
+            },
+            {
+                "path": "diagram.line.text",
+                "type": "color",
+                "default": "{color.text.base}",
+                "group": "diagram",
+                "description": "Label of diagram shapes for lines that are shapes (wire, pipe, signal line)"
             },
             {
                 "path": "space.inset.sm",

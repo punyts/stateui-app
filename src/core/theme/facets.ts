@@ -2,11 +2,12 @@ import { buildError } from '../errors/index.js';
 import type { BuildError } from '../errors/index.js';
 import type { JsonObject, JsonValue } from '../types.js';
 import { DEFAULT_TOKENS } from './defaults.js';
+import { isColorRoleReference } from './diagram.js';
 import { mergeTokenTrees } from './overlays/catalog.js';
 import type { OverlayKind } from './overlays/types.js';
 
 /** The kinds of facet, in the order a theme applies them; facets own disjoint token groups, so the order changes nothing */
-export const FACET_KINDS = ['palette', 'typography', 'spacing', 'shape', 'elevation', 'motion', 'material'] as const;
+export const FACET_KINDS = ['palette', 'typography', 'spacing', 'shape', 'elevation', 'motion', 'material', 'diagram'] as const;
 
 export type FacetKind = (typeof FACET_KINDS)[number];
 
@@ -21,7 +22,8 @@ export const FACET_GROUPS: Readonly<Record<FacetKind, readonly string[]>> = {
     shape: ['radius', 'border', 'focus', 'icon'],
     elevation: ['elevation'],
     motion: ['motion'],
-    material: ['material']
+    material: ['material'],
+    diagram: ['diagram']
 };
 
 /** The overlay kinds each kind of facet may carry */
@@ -32,12 +34,14 @@ export const FACET_OVERLAYS: Readonly<Record<FacetKind, readonly OverlayKind[]>>
     shape: [],
     elevation: ['mode'],
     motion: ['motion'],
-    material: []
+    material: [],
+    diagram: []
 };
 
 /** The reasons `SUI-THEME-FACET` gives; fixed phrases, never content */
 export const FACET_REASONS = {
-    kind: 'facet must be one of palette, typography, spacing, shape, elevation, motion, material',
+    kind: 'facet must be one of palette, typography, spacing, shape, elevation, motion, material, diagram',
+    roleOnly: 'a diagram facet gives each slot one reference to a color role',
     group: 'token outside the facet\'s groups',
     overlay: 'overlay kind the facet may not carry',
     nested: 'a facet names no facets of its own',
@@ -93,6 +97,16 @@ export function facetOfPath(path: readonly string[]): FacetKind | undefined {
     return undefined;
 }
 
+function leafEntries(tree: JsonObject, prefix: readonly string[] = []): [string[], JsonValue][] {
+    const entries: [string[], JsonValue][] = [];
+    for (const [key, value] of Object.entries(tree)) {
+        const path = [...prefix, ...key.split('.')];
+        if (isTree(value)) entries.push(...leafEntries(value, path));
+        else entries.push([path, value]);
+    }
+    return entries;
+}
+
 function leafPaths(tree: JsonObject, prefix: readonly string[] = []): string[][] {
     const paths: string[][] = [];
     for (const [key, value] of Object.entries(tree)) {
@@ -132,6 +146,12 @@ export function facetProblems(name: string, theme: FacetedTheme, base = '$'): Bu
         }
     };
     outside(theme.tokens, `${base}.tokens`);
+    // A diagram scheme follows whatever palette and mode it is used with, so it names color roles only
+    if (kind === 'diagram' && isTree(theme.tokens)) {
+        for (const [path, value] of leafEntries(theme.tokens)) {
+            if (!isColorRoleReference(value)) errors.push(facetError('roleOnly', name, `${base}.tokens.${path.join('.')}`));
+        }
+    }
     if (isTree(theme.overlays)) {
         for (const [overlay, value] of Object.entries(theme.overlays)) {
             if (!isTree(value)) continue;

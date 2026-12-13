@@ -10,10 +10,13 @@ import type { TokenTree } from './types.js';
 import { mergeOverDefaults, validateTokens } from './validate.js';
 
 const MODES = ['light', 'dark', 'contrast'] as const;
-const CATEGORICAL = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `color.data.categorical.${n}`);
+const CATEGORICAL = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `color.data.categorical.${n}.base`);
+const CATEGORICAL_LEAVES = [1, 2, 3, 4, 5, 6, 7, 8].flatMap((n) => ['base', 'soft', 'on'].map((leaf) => `color.data.categorical.${n}.${leaf}`));
 const SEQUENTIAL = [1, 2, 3, 4, 5, 6, 7].map((n) => `color.data.sequential.${n}`);
 const DIVERGING = ['neg3', 'neg2', 'neg1', 'zero', 'pos1', 'pos2', 'pos3'].map((step) => `color.data.diverging.${step}`);
-const DATA_PATHS = [...CATEGORICAL, ...SEQUENTIAL, ...DIVERGING];
+const DATA_PATHS = [...CATEGORICAL_LEAVES, ...SEQUENTIAL, ...DIVERGING];
+/** The colours drawn on the page itself, which meet 3:1 against it */
+const SURFACE_PATHS = [...CATEGORICAL, ...SEQUENTIAL, ...DIVERGING];
 
 /** The distance two colours must keep after a deficiency is simulated (CIE76 delta E in CIELAB) */
 const MIN_DISTANCE = 25;
@@ -98,7 +101,7 @@ function dataLeaves(tree: TokenTree): { path: string; value: string }[] {
 }
 
 describe('data visualisation tokens', () => {
-    it('should add the 22 semantic color tokens to the default tree, each a reference to a palette primitive', () => {
+    it('should add the 38 semantic color tokens to the default tree, each a reference to a palette primitive', () => {
         // Act
         const leaves = DEFAULT_LEAVES.filter((entry) => entry.path.startsWith('color.data.'));
 
@@ -117,7 +120,8 @@ describe('data visualisation tokens', () => {
         const names = DATA_PATHS.map((path) => cssName(path));
 
         // Assert
-        expect(names[0]).toBe('--ui-color-data-categorical-1');
+        expect(names[0]).toBe('--ui-color-data-categorical-1-base');
+        expect(names).toContain('--ui-color-data-categorical-8-soft');
         expect(names).toContain('--ui-color-data-sequential-7');
         expect(names).toContain('--ui-color-data-diverging-neg3');
         expect(names).toContain('--ui-color-data-diverging-pos3');
@@ -187,7 +191,7 @@ describe('data visualisation tokens', () => {
         for (const mode of MODES) {
             const tree = effective(mode);
             const surface = literal(tree, 'color.surface.base');
-            for (const path of DATA_PATHS) {
+            for (const path of SURFACE_PATHS) {
                 // Act
                 const ratio = contrastRatio(literal(tree, path), surface);
 
@@ -211,7 +215,7 @@ describe('data visualisation tokens', () => {
 
     it('should warn when a data colour has less than 3:1 against the surface', () => {
         // Arrange
-        const tree = mergeOverDefaults({ color: { data: { categorical: { '3': '#dddddd' } } } });
+        const tree = mergeOverDefaults({ color: { data: { categorical: { '3': { base: '#dddddd', on: '#000000' } } } } });
 
         // Act
         const warnings = checkContrast(tree);
@@ -221,7 +225,7 @@ describe('data visualisation tokens', () => {
         expect(warnings[0]).toMatchObject({
             code: 'SUI-THEME-CONTRAST',
             severity: 'warning',
-            statePath: '$.theme.tokens.color.data.categorical.3'
+            statePath: '$.theme.tokens.color.data.categorical.3.base'
         });
         expect(warnings[0]?.message).toContain('$.theme.tokens.color.surface.base');
         expect(warnings[0]?.message).toContain('below 3:1');

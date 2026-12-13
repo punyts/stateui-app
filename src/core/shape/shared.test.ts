@@ -31,15 +31,15 @@ describe('shared properties in parseShape', () => {
         const shape = shapeOf({ shared: { [name]: {} } });
 
         // Assert
-        expect(shape.shared).toEqual([name]);
+        expect(shape.shared).toEqual(name === 'tone' ? ['tone', 'category'] : [name]);
         expect(shape.properties[name]).toMatchObject({ type: 'string', values: [...ARTICULATION_LISTS[name]], reflect: true, required: false });
         expect(shape.properties[name]?.default).toBeUndefined();
     });
 
     it('should carry the declared default and put the shared properties after the own ones', () => {
         // Assert
-        expect(BADGE.shared).toEqual(['tone', 'size']);
-        expect(Object.keys(BADGE.properties)).toEqual(['_text', 'tone', 'size', 'hidden']);
+        expect(BADGE.shared).toEqual(['tone', 'category', 'size']);
+        expect(Object.keys(BADGE.properties)).toEqual(['_text', 'tone', 'category', 'size', 'hidden']);
         expect(buildDefaults(BADGE)).toEqual({ _text: 'Badge', tone: 'accent' });
     });
 
@@ -60,7 +60,18 @@ describe('shared properties in parseShape', () => {
         });
 
         // Act and Assert
-        expect(reflectedProperties(shape)).toEqual(['checked', 'size', 'tone', 'hidden']);
+        expect(reflectedProperties(shape)).toEqual(['checked', 'size', 'tone', 'category', 'hidden']);
+    });
+
+    it('should give a shape that takes a tone a category with no default, and none to one without', () => {
+        // Arrange and Act
+        const toned = shapeOf({ shared: { tone: { default: 'accent' } } });
+        const plain = shapeOf({ shared: { size: {} } });
+
+        // Assert
+        expect(toned.properties.category).toMatchObject({ type: 'string', values: ['1', '2', '3', '4', '5', '6', '7', '8'], reflect: true });
+        expect(toned.properties.category?.default).toBeUndefined();
+        expect(plain.properties.category).toBeUndefined();
     });
 
     it('should report an unknown shared name with the file', () => {

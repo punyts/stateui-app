@@ -3,7 +3,8 @@ import { ARTICULATION_LISTS, ARTICULATION_NAMES, SHARED_NAMES, attributeName, cl
 
 describe('closed lists', () => {
     it.each([
-        ['tone', ['neutral', 'accent', 'danger', 'warning', 'success', 'info']],
+        ['tone', ['neutral', 'accent', 'secondary', 'tertiary', 'danger', 'warning', 'success', 'info']],
+        ['category', ['1', '2', '3', '4', '5', '6', '7', '8']],
         ['variant', ['solid', 'soft', 'outline', 'ghost', 'link']],
         ['size', ['sm', 'md', 'lg']],
         ['density', ['compact', 'comfortable', 'spacious']],
@@ -18,9 +19,9 @@ describe('closed lists', () => {
         expect(ARTICULATION_LISTS[name]).toEqual(values);
     });
 
-    it('lists the seven shared names and adds hidden to the articulation names', () => {
+    it('lists the eight shared names and adds hidden to the articulation names', () => {
         // Assert
-        expect(SHARED_NAMES).toEqual(['tone', 'variant', 'size', 'density', 'elevation', 'corners', 'textRole']);
+        expect(SHARED_NAMES).toEqual(['tone', 'category', 'variant', 'size', 'density', 'elevation', 'corners', 'textRole']);
         expect(ARTICULATION_NAMES).toEqual([...SHARED_NAMES, 'hidden']);
     });
 
