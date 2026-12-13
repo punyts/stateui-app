@@ -1,10 +1,13 @@
-/** The diagram slots: theme roles for kinds of shape, each with a fill, a stroke and a text colour (`diagram.<slot>.<leaf>`) */
+/**
+ * The diagram slots: theme roles for kinds of shape (`diagram.<slot>.<leaf>`), each with the fill, stroke and text of a
+ * shape's body and the fill and stroke of its second and third tones, the parts a duotone or tritone scheme colours apart
+ */
 export const DIAGRAM_SLOTS = ['step', 'decision', 'event', 'data', 'actor', 'system', 'group', 'note', 'fixture', 'line'] as const;
 
 export type DiagramSlot = (typeof DIAGRAM_SLOTS)[number];
 
 /** The leaves of every slot */
-export const DIAGRAM_LEAVES = ['fill', 'stroke', 'text'] as const;
+export const DIAGRAM_LEAVES = ['fill', 'stroke', 'text', 'fill2', 'stroke2', 'fill3', 'stroke3'] as const;
 
 /** True for a slot name */
 export function isDiagramSlot(value: unknown): value is DiagramSlot {

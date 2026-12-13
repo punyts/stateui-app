@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- **Second and third tones in the diagram slots.** `DIAGRAM_LEAVES` adds `fill2`, `stroke2`, `fill3` and `stroke3`: a shape's other parts and its details paint from them, so a duotone or tritone scheme colours the parts of one shape. The default tree sets each to the body's `fill` and `stroke`. Breaking: a `diagram` facet's slots carry seven leaves. Test: `src/core/theme/diagram.test.ts`.
 - **Larger documents, data and `matches` patterns.** `MAX_DOCUMENT_BYTES` is 4 MiB (one sync message) and
   `MAX_DATA_BYTES` 3 MiB, up from 1 MiB and 512 KiB. `matches(text, pattern)` takes a pattern of up to
   `MAX_MATCHES_PATTERN` (4000) characters, so a pattern built from data fits, and tests texts of up to
