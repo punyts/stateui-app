@@ -14,11 +14,11 @@ export const MAX_NODES = 2000;
 /** Most node levels from a tree root (a root is level 1) */
 export const MAX_DEPTH = 32;
 
-/** Largest serialised document, in UTF-8 bytes (1 MiB) */
-export const MAX_DOCUMENT_BYTES = 1024 * 1024;
+/** Largest serialised document, in UTF-8 bytes (4 MiB, one sync message) */
+export const MAX_DOCUMENT_BYTES = 4 * 1024 * 1024;
 
-/** Largest serialised `data` branch, in UTF-8 bytes (512 KiB) */
-export const MAX_DATA_BYTES = 512 * 1024;
+/** Largest serialised `data` branch, in UTF-8 bytes (3 MiB) */
+export const MAX_DATA_BYTES = 3 * 1024 * 1024;
 
 const encoder = new TextEncoder();
 

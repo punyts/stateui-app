@@ -1,7 +1,6 @@
 import { MESH_FUNCTIONS } from './meshes.js';
 import { isObject } from '../resolve/merge.js';
 import { compileSafePattern } from '../shape/safePattern.js';
-import { MAX_PATTERN_LENGTH } from '../shape/types.js';
 import { fillText, isPluralForms } from '../text/fill.js';
 import type { JsonObject, JsonValue } from '../types.js';
 
@@ -9,7 +8,13 @@ import type { JsonObject, JsonValue } from '../types.js';
 export const MAX_ANCESTORS = 1000;
 
 /** Longest text `matches` tests; a longer one does not match */
-export const MAX_MATCHES_INPUT = 1000;
+export const MAX_MATCHES_INPUT = 10000;
+
+/**
+ * Longest pattern `matches` takes. Longer than a `pattern` validator's, since a pattern built from data (`\\|(a1|a5|a9)\\|`)
+ * grows with it; the safety rules, not the length, keep it from backtracking without end
+ */
+export const MAX_MATCHES_PATTERN = 4000;
 
 function entries(value: unknown): unknown[] {
     if (Array.isArray(value)) return value;
@@ -19,16 +24,16 @@ function entries(value: unknown): unknown[] {
 
 /**
  * True when `text` matches the regular expression `pattern` (a string, compiled with the `u` flag). The pattern is
- * held to the same rules as the `pattern` validator (`isSafePattern`): at most `MAX_PATTERN_LENGTH` characters, valid,
+ * held to the same rules as the `pattern` validator (`isSafePattern`): at most `MAX_MATCHES_PATTERN` characters, valid,
  * no repeated group holding alternatives or a quantifier, at most three unbounded quantifiers and none side by side over
  * overlapping characters; otherwise the call fails. A text that is not a string or is over `MAX_MATCHES_INPUT`
  * characters does not match
  */
 export function matches(text: unknown, pattern: unknown): boolean {
     if (typeof pattern !== 'string') throw new Error('matches(text, pattern) needs the pattern as a string');
-    const expression = compileSafePattern(pattern);
+    const expression = compileSafePattern(pattern, MAX_MATCHES_PATTERN);
     if (expression === undefined) {
-        throw new Error(`the pattern of matches is over ${MAX_PATTERN_LENGTH} characters, does not compile or can backtrack without end`);
+        throw new Error(`the pattern of matches is over ${MAX_MATCHES_PATTERN} characters, does not compile or can backtrack without end`);
     }
     return typeof text === 'string' && text.length <= MAX_MATCHES_INPUT && expression.test(text);
 }

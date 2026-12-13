@@ -1,6 +1,11 @@
 # Changelog
 
 ## Unreleased
+- **Larger documents, data and `matches` patterns.** `MAX_DOCUMENT_BYTES` is 4 MiB (one sync message) and
+  `MAX_DATA_BYTES` 3 MiB, up from 1 MiB and 512 KiB. `matches(text, pattern)` takes a pattern of up to
+  `MAX_MATCHES_PATTERN` (4000) characters, so a pattern built from data fits, and tests texts of up to
+  `MAX_MATCHES_INPUT` (10000) characters; the `pattern` validator keeps `MAX_PATTERN_LENGTH` (200).
+  `compileSafePattern` takes a `maxLength`. Test: `src/core/limits.test.ts`, `src/core/validate/validate.test.ts`, `src/core/logic/hostFunctions.test.ts`.
 - **Secondary and tertiary colours, and categorical colours with fills.** The default tree and the mode overlays add
   `color.secondary` (violet) and `color.tertiary` (teal), each `base`, `soft` and `on`, and every
   `color.data.categorical.<n>` is now `{ base, soft, on }`. Breaking: a categorical colour's CSS property is

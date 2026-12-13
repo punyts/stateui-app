@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { JsonObject, JsonValue } from '../types.js';
-import { MAX_ANCESTORS, MAX_CRITICAL_PATH_TASKS, MAX_MATCHES_INPUT, addDays, ancestors, at, checkDigits, countWhere, criticalPath, dateOf, daysBetween, matches, sumWhere } from './hostFunctions.js';
+import { MAX_ANCESTORS, MAX_CRITICAL_PATH_TASKS, MAX_MATCHES_INPUT, MAX_MATCHES_PATTERN, addDays, ancestors, at, checkDigits, countWhere, criticalPath, dateOf, daysBetween, matches, sumWhere } from './hostFunctions.js';
 import { LOGIC_FUNCTION_NAMES, LogicError, evaluate } from './values.js';
 
 const STATE: JsonObject = {
@@ -51,7 +51,8 @@ describe('host functions of logic expressions', () => {
         // Act and Assert
         expect(() => matches('aaa', '(a+)+$')).toThrow(/backtrack without end/);
         expect(() => matches('aaa', '(')).toThrow(/does not compile/);
-        expect(() => matches('aaa', 'a'.repeat(201))).toThrow(/over 200 characters/);
+        expect(() => matches('aaa', 'a'.repeat(MAX_MATCHES_PATTERN + 1))).toThrow(/over 4000 characters/);
+        expect(matches('|a3999|', `\\|(${Array.from({ length: 600 }, (_, i) => `a${i + 3400}`).join('|')})\\|`)).toBe(true);
         expect(() => evaluate(`matches('a', '(a*)*')`, { read, captures: {} })).toThrow(LogicError);
         expect(matches(42, '^4')).toBe(false);
         expect(matches('a'.repeat(MAX_MATCHES_INPUT + 1), '^a')).toBe(false);

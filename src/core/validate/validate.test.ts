@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildError } from '../errors/index.js';
-import { MAX_DEPTH, MAX_NODES } from '../limits.js';
+import { MAX_DATA_BYTES, MAX_DEPTH, MAX_DOCUMENT_BYTES, MAX_NODES } from '../limits.js';
 import type { ComponentLibrary } from '../resolve/index.js';
 import { parseShape } from '../shape/index.js';
 import type { Shape } from '../shape/index.js';
@@ -687,7 +687,7 @@ describe('validateDocument limits', () => {
     it('should return only the byte limit error and resolve nothing', () => {
         const { library, lookups } = spiedLibrary();
 
-        const result = validateDocument(doc({ component: 'text', label: 'x'.repeat(1024 * 1024) }, { extra: 1 }), library);
+        const result = validateDocument(doc({ component: 'text', label: 'x'.repeat(MAX_DOCUMENT_BYTES) }, { extra: 1 }), library);
 
         expect(result.errors.map((error) => error.code)).toEqual(['SUI-DOC-LIMIT-BYTES']);
         expect(lookups).not.toHaveBeenCalled();
@@ -696,7 +696,7 @@ describe('validateDocument limits', () => {
     it('should return the data limit error and resolve nothing', () => {
         const { library, lookups } = spiedLibrary();
 
-        const result = validateDocument(doc({ component: 'panel' }, { data: { blob: 'x'.repeat(600 * 1024) } }), library);
+        const result = validateDocument(doc({ component: 'panel' }, { data: { blob: 'x'.repeat(MAX_DATA_BYTES + 1) } }), library);
 
         expect(result.errors.map((error) => error.code)).toEqual(['SUI-DOC-LIMIT-DATA']);
         expect(result.errors[0]?.statePath).toBe('$');

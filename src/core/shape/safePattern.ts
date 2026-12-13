@@ -342,12 +342,13 @@ const MAX_CACHED_PATTERNS = 256;
 
 /**
  * A regular expression an author wrote, compiled with the `u` flag when `isSafePattern` holds for it within
- * `MAX_PATTERN_LENGTH` characters; undefined otherwise. Compiled patterns are cached
+ * `maxLength` characters (`MAX_PATTERN_LENGTH` by default); undefined otherwise. Compiled patterns are cached
  */
-export function compileSafePattern(pattern: string): RegExp | undefined {
+export function compileSafePattern(pattern: string, maxLength: number = MAX_PATTERN_LENGTH): RegExp | undefined {
+    if (pattern.length > maxLength) return undefined;
     let expression = compiled.get(pattern);
     if (expression !== undefined) return expression;
-    if (!isSafePattern(pattern)) return undefined;
+    if (!isSafePattern(pattern, maxLength)) return undefined;
     expression = new RegExp(pattern, 'u');
     if (compiled.size >= MAX_CACHED_PATTERNS) compiled.clear();
     compiled.set(pattern, expression);
