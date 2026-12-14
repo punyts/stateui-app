@@ -121,11 +121,11 @@ describe('assembleApp', () => {
         expect(validateApp(app as unknown as AppBlueprint, STORE_PARTS, STORE_LIBRARY).errors).toEqual([]);
     });
 
-    it('should carry used owner components as bare trees with their exposes, and leave unused ones out', () => {
+    it('should carry used owner components as bare trees without their exposes, and leave unused ones out', () => {
         const { document } = assembleApp(STORE_APP, STORE_PARTS);
 
         expect(Object.keys(document.composed ?? {}).sort()).toEqual(['brand-mark', 'product-card']);
-        expect(document.composed?.['brand-mark']).toEqual({ component: 'text', _value: 'Store', exposes: { _value: 'The brand text' } });
+        expect(document.composed?.['brand-mark']).toEqual({ component: 'text', _value: 'Store' });
         expect(document.composed?.['product-card']).not.toHaveProperty('exposes');
     });
 

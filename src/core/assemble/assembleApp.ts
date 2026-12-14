@@ -3,7 +3,6 @@ import type { AppBlueprint, DataBinding, IconPart, ModelPart, PartKind, PartRef,
 import { facetError, isFacet, namedFacets, resolveTheme } from '../theme/facets.js';
 import type { ResolvedTheme } from '../theme/facets.js';
 import { REPORT, elapsed, reportClock } from '../report.js';
-import { EXPOSES_KEY } from '../convention/index.js';
 import { buildError } from '../errors/index.js';
 import type { BuildError } from '../errors/index.js';
 import { cloneJson } from '../resolve/index.js';
@@ -97,7 +96,6 @@ class Assembler {
         if (part !== undefined) {
             this.use('components', name);
             const tree = cloneJson(part.tree as unknown as JsonValue) as JsonObject;
-            if (part.exposes.length > 0) tree[EXPOSES_KEY] = Object.fromEntries(part.exposes.map((entry) => [entry.path, entry.description]));
             this.composed[name] = tree as Node;
             this.components(part.tree as unknown as JsonValue, `$.composed.${name}`);
             return;
@@ -250,8 +248,8 @@ function documentIcons(icons: PartSource['icons']): NonNullable<AppDocument['ico
  * `data.{binding}`: the dataset's records, an empty map for a person binding, or for a composed binding the records
  * computed from its sources' datasets (each the owner's own), listed in `ephemeral` so they are never stored. No value of
  * a model's `sensitive` field reaches the document: the authority keeps those in `$.server`. Owner components named by a node of
- * the app node, a screen or another used owner component go into `composed` as their trees with `exposes`, without the
- * search keys; an owner component wins over a library component of the same name, as `composed` does. `app` is the
+ * the app node, a screen or another used owner component go into `composed` as their bare trees, without their
+ * `exposes` (checked when the part is written; the runtime never reads them) or search keys; an owner component wins over a library component of the same name, as `composed` does. `app` is the
  * app node. A person binding starts as the model's defaults over an empty map (`applyDefaults(model, {})`), so a model
  * without defaults gives `{}`. `logic` is the app's own units followed by each module of `uses.logic`, instantiated
  * with its params (`instantiateModule`, units named `{module}:{unit}`); `icons` holds the owner's icon parts of `parts.icons` (the ones the app names), when there are any; a module whose needs are not bound under their

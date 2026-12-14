@@ -9,7 +9,7 @@ import type { AppDocument } from './types.js';
  */
 
 /** Most nodes in a document, counting `app`, every screen root and every composed tree */
-export const MAX_NODES = 2000;
+export const MAX_NODES = 10000;
 
 /** Most node levels from a tree root (a root is level 1) */
 export const MAX_DEPTH = 32;
