@@ -19,6 +19,8 @@ const DATA_TARGET = new RegExp(`^\\$\\.data(\\.${SEGMENT})*$`);
 const SYNC_TARGET = /^\$\.runtime\.sync(\.(mode|status|waiting))?$/;
 /** The requests that wait for the owner, which the host writes (`$.runtime.requests`): an app lists them */
 const REQUESTS_TARGET = /^\$\.runtime\.requests$/;
+/** The active theme and overlays (`$.theme.active.theme`, `mode`, `brand`, `motion`): a picker links its value to one, which shows it and switches it */
+const THEME_TARGET = /^\$\.theme\.active\.(theme|mode|brand|motion)$/;
 const ROW_TARGET = new RegExp(`^\\$row(\\.${SEGMENT})*$`);
 const NODE_REFERENCE = new RegExp(`^(#${SEGMENT}|)(\\.${SEGMENT})+$`);
 /** `$peers` and a node reference: what the peers of a shared branch have there (`$peers.mousePosition`) */
@@ -27,9 +29,9 @@ const PEERS_ROOT = '$peers';
 /** `$.server` and the paths below it: server-only, so never a link target */
 const SERVER_TARGET = /^\$\.server(\.|$)/;
 
-/** True for a target a link may have: `$.data`, `$row`, `$.runtime.sync`, `$.runtime.requests`, a node reference (`#name.path`, `.path`) or `$peers` and one */
+/** True for a target a link may have: `$.data`, `$row`, `$.runtime.sync`, `$.runtime.requests`, `$.theme.active.<kind>`, a node reference (`#name.path`, `.path`) or `$peers` and one */
 function isLinkTarget(target: string): boolean {
-    return PEERS_TARGET.test(target) || DATA_TARGET.test(target) || ROW_TARGET.test(target) || SYNC_TARGET.test(target) || REQUESTS_TARGET.test(target) || NODE_REFERENCE.test(target);
+    return PEERS_TARGET.test(target) || DATA_TARGET.test(target) || ROW_TARGET.test(target) || SYNC_TARGET.test(target) || REQUESTS_TARGET.test(target) || THEME_TARGET.test(target) || NODE_REFERENCE.test(target);
 }
 
 /** The shape of a root component, if the library has one */
@@ -146,7 +148,7 @@ class Extractor {
             this.errors.push(buildError('SUI-LINK-TARGET', { key, target: shown, path, statePath: path }));
             return;
         }
-        if (DATA_TARGET.test(target) || ROW_TARGET.test(target) || SYNC_TARGET.test(target)) {
+        if (DATA_TARGET.test(target) || ROW_TARGET.test(target) || SYNC_TARGET.test(target) || THEME_TARGET.test(target)) {
             this.links.push({ statePath: path, key, target });
             return;
         }
@@ -173,7 +175,7 @@ class Extractor {
 
 /**
  * Collects every `<-key` property of a resolved tree and returns the tree without them. A target must start
- * with `$.data` or `$row`, or be a node reference (`#name.path`, `.path`) to an exposed runtime property;
+ * with `$.data` or `$row`, be the sync status, the requests or an active theme name (`$.theme.active.<kind>`), or be a node reference (`#name.path`, `.path`) to an exposed runtime property;
  * anything else (`..x`, `$.app…`) is `SUI-LINK-TARGET`.
  *
  * With `options.library` a node reference is resolved against the tree: an exposed runtime property to its runtime

@@ -66,6 +66,18 @@ describe('extractLinks', () => {
         expect(result.errors.map((error) => error.code)).toEqual(['SUI-LINK-TARGET', 'SUI-LINK-TARGET']);
     });
 
+    it('should accept the active theme and its overlay names as targets, and nothing else in $.theme', () => {
+        // Arrange
+        const tree = { component: 'x', '<-a': '$.theme.active.theme', '<-b': '$.theme.active.mode', '<-c': '$.theme.active.motion', '<-d': '$.theme.tokens', '<-e': '$.theme.active.other' };
+
+        // Act
+        const result = extractLinks(tree);
+
+        // Assert
+        expect(result.links.map((link) => link.target)).toEqual(['$.theme.active.theme', '$.theme.active.mode', '$.theme.active.motion']);
+        expect(result.errors.map((error) => error.code)).toEqual(['SUI-LINK-TARGET', 'SUI-LINK-TARGET']);
+    });
+
     it('rejects a target outside $.data, $row and node references', () => {
         const result = extractLinks({
             component: 'x',
