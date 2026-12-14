@@ -118,7 +118,7 @@ export const ERROR_CATALOG = {
         template: 'Link target {target} at {path} does not exist, or is content or a runtime property its component does not expose'
     },
     'SUI-LINK-TARGET': {
-        template: 'Link "{key}" at {path} has target {target}; it must start with $.data or $row, be $.runtime.sync, $.runtime.requests or $.theme.active.theme, mode, brand or motion, or be a node reference (#name.path or .path)'
+        template: 'Link "{key}" at {path} has target {target}; it must start with $.data or $row, be $.runtime.sync, $.runtime.requests, $.theme.active.theme, mode, brand or motion, or $.locale, or be a node reference (#name.path or .path)'
     },
     'SUI-LINK-SERVER': {
         template: 'Link "{key}" at {path} has target {target}; $.server is server-only and never reaches the browser'

@@ -203,8 +203,8 @@ store alias (`store.link`) of its target, so reads, writes and change events fol
 - **`extractLinks(resolvedTree, { path? })`** returns `{ tree, links, linkedPaths, errors }`. `links` holds
   `{ statePath, key, target }` for every `<-key` (in nodes and in nested objects such as map items; `on` entries are
   skipped), `tree` is a copy without them. A target must start with `$.data` or `$row`, be the sync status (`$.runtime.sync`, `.mode`,
-  `.status` or `.waiting`), be the requests (`$.runtime.requests`), be an active theme name (`$.theme.active.theme`, `.mode`, `.brand` or `.motion`: a
-  picker linked to one shows it and switches it), or be a node reference (`#name.path`, `.path`) to a stored property (a field's `value`) or an exposed runtime property; `$.server` or a path below it is `SUI-LINK-SERVER`
+  `.status` or `.waiting`), be the requests (`$.runtime.requests`), be an active theme name (`$.theme.active.theme`, `.mode`, `.brand` or `.motion`) or the
+  language (`$.locale`): a picker linked to one shows it and switches it, or be a node reference (`#name.path`, `.path`) to a stored property (a field's `value`) or an exposed runtime property; `$.server` or a path below it is `SUI-LINK-SERVER`
   (server-only), anything else is `SUI-LINK-TARGET`, an empty key is `SUI-NODE-NAME`. `linkedPaths` lists every linked property path (`statePath.key`); locale overlays and state snapshots exclude
   them.
 - **Node references.** `#name.path` (nearest ancestor, the node itself included, whose id is `name`, or an instance of
