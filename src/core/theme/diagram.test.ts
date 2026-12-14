@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_TOKENS, tokenTypeOf } from './defaults.js';
-import { DIAGRAM_LEAVES, DIAGRAM_SLOTS, isColorRoleReference } from './diagram.js';
+import { DIAGRAM_DEPTH, DIAGRAM_LEAVES, DIAGRAM_SLOTS, isColorRoleReference } from './diagram.js';
 import { facetOfPath, facetProblems } from './facets.js';
 import type { TokenTree } from './types.js';
 
@@ -10,7 +10,8 @@ describe('diagram slots', () => {
         const diagram = DEFAULT_TOKENS.diagram as TokenTree;
 
         // Assert
-        expect(Object.keys(diagram)).toEqual([...DIAGRAM_SLOTS]);
+        expect(Object.keys(diagram)).toEqual([...DIAGRAM_SLOTS, 'depth']);
+        expect(Object.keys(diagram.depth as TokenTree)).toEqual([...DIAGRAM_DEPTH]);
         for (const slot of DIAGRAM_SLOTS) {
             const leaves = diagram[slot] as TokenTree;
             expect(Object.keys(leaves), slot).toEqual([...DIAGRAM_LEAVES]);
@@ -34,5 +35,18 @@ describe('diagram slots', () => {
         expect(errors.map((error) => error.statePath)).toEqual(['$.tokens.diagram.step.fill', '$.tokens.diagram.note.text']);
         expect(errors.every((error) => error.code === 'SUI-THEME-FACET')).toBe(true);
         expect(facetProblems('scheme', outside).map((error) => error.statePath)).toEqual(['$.tokens.color.accent.base', '$.tokens.color.accent.base']);
+    });
+
+    it('should let a diagram facet give depth a literal colour or a color role, and nothing else', () => {
+        // Arrange
+        const vivid = { facet: 'diagram', tokens: { diagram: { depth: { gloss: 'rgba(255, 255, 255, 0.5)', shade: 'rgba(0, 0, 0, 0.2)', glow: '{color.accent.base}' } } } };
+        const wrong = { facet: 'diagram', tokens: { diagram: { depth: { shadow: 'bright' } } } };
+
+        // Act
+        const errors = facetProblems('scheme', wrong);
+
+        // Assert
+        expect(facetProblems('scheme', vivid)).toEqual([]);
+        expect(errors.map((error) => error.statePath)).toEqual(['$.tokens.diagram.depth.shadow']);
     });
 });

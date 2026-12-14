@@ -4,6 +4,7 @@ import { entryShape, resolveNode } from '../resolve/index.js';
 import type { ComponentLibrary } from '../resolve/index.js';
 import { isObject } from '../resolve/merge.js';
 import { colorForm, nodeChildren } from '../shape/index.js';
+import { DIAGRAM_PAINTS } from '../theme/diagram.js';
 import type { PropertyShape, Shape } from '../shape/index.js';
 import { PREFIXES } from '../types.js';
 import type { JsonObject, JsonValue, Node } from '../types.js';
@@ -16,7 +17,7 @@ const APP_PATH = '$.app';
 const EXPOSES = 'exposes';
 
 /**
- * The paint names a shape may use: the keys of the nearest ancestor's `paints`. `unknown` when that value is not
+ * The paint names a shape may use: the keys of the nearest ancestor's `paints` and the built-in `DIAGRAM_PAINTS`. `unknown` when that value is not
  * written out (a link), so no name can be checked; absent outside any node with a `paints` property
  */
 export type PaintScope = { names: ReadonlySet<string> } | 'unknown' | undefined;
@@ -32,7 +33,7 @@ function scopeOf(node: JsonObject, shape: Shape | undefined, outer: PaintScope):
     if (shape === undefined || !Object.hasOwn(shape.properties, PAINTS_PROPERTY)) return outer;
     if (Object.hasOwn(node, `${PREFIXES.link}${PAINTS_PROPERTY}`)) return 'unknown';
     const paints = node[PAINTS_PROPERTY];
-    return { names: new Set(isObject(paints as JsonValue) ? Object.keys(paints as JsonObject) : []) };
+    return { names: new Set([...Object.keys(DIAGRAM_PAINTS), ...(isObject(paints as JsonValue) ? Object.keys(paints as JsonObject) : [])]) };
 }
 
 /** Walks one resolved tree, giving each node the paint scope of its nearest ancestor (or itself) with `paints` */

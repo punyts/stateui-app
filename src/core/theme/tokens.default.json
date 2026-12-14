@@ -358,6 +358,12 @@
             "stroke2": "{color.text.base}",
             "fill3": "{color.surface.raised}",
             "stroke3": "{color.text.base}"
+        },
+        "depth": {
+            "gloss": "rgba(255, 255, 255, 0)",
+            "shade": "rgba(0, 0, 0, 0)",
+            "shadow": "rgba(9, 9, 11, 0.3)",
+            "glow": "{color.accent.base}"
         }
     },
     "space": {

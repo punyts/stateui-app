@@ -261,5 +261,9 @@
     "diagram.line.fill2": "Fill of the second tone of diagram shapes for lines that are shapes (wire, pipe, signal line): the parts a duotone or tritone scheme colours apart from the body",
     "diagram.line.stroke2": "Outline of the second tone of diagram shapes for lines that are shapes (wire, pipe, signal line)",
     "diagram.line.fill3": "Fill of the third tone of diagram shapes for lines that are shapes (wire, pipe, signal line): the parts a tritone scheme colours apart from the body and the second tone",
-    "diagram.line.stroke3": "Outline of the third tone of diagram shapes for lines that are shapes (wire, pipe, signal line)"
+    "diagram.line.stroke3": "Outline of the third tone of diagram shapes for lines that are shapes (wire, pipe, signal line)",
+    "diagram.depth.gloss": "Light at the top of each filled area of a shape with shading depth (the diagramDepth paint); transparent draws shapes flat",
+    "diagram.depth.shade": "Shadow at the bottom of each filled area of a shape with shading depth (the diagramDepth paint); transparent draws shapes flat",
+    "diagram.depth.shadow": "Colour of the shadow and lift effects of a drawing's shapes",
+    "diagram.depth.glow": "Colour of the glow effect of a drawing's shapes"
 }

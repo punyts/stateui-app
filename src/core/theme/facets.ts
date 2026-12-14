@@ -3,6 +3,7 @@ import type { BuildError } from '../errors/index.js';
 import type { JsonObject, JsonValue } from '../types.js';
 import { DEFAULT_TOKENS } from './defaults.js';
 import { isColorRoleReference } from './diagram.js';
+import { isColor } from './value.js';
 import { mergeTokenTrees } from './overlays/catalog.js';
 import type { OverlayKind } from './overlays/types.js';
 
@@ -146,10 +147,12 @@ export function facetProblems(name: string, theme: FacetedTheme, base = '$'): Bu
         }
     };
     outside(theme.tokens, `${base}.tokens`);
-    // A diagram scheme follows whatever palette and mode it is used with, so it names color roles only
+    // A diagram scheme follows whatever palette and mode it is used with, so it names color roles only (depth aside)
     if (kind === 'diagram' && isTree(theme.tokens)) {
         for (const [path, value] of leafEntries(theme.tokens)) {
-            if (!isColorRoleReference(value)) errors.push(facetError('roleOnly', name, `${base}.tokens.${path.join('.')}`));
+            // Depth is light and shadow over the slot's colours, so it may also be a literal colour (white or black at an alpha)
+            const depth = path[0] === 'diagram' && path[1] === 'depth' && typeof value === 'string' && isColor(value.trim());
+            if (!isColorRoleReference(value) && !depth) errors.push(facetError('roleOnly', name, `${base}.tokens.${path.join('.')}`));
         }
     }
     if (isTree(theme.overlays)) {

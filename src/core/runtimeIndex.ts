@@ -62,6 +62,8 @@ export {
     nodeChildren,
     validateNode
 } from './shape/index.js';
+export { DIAGRAM_PAINTS, DRAW_EFFECTS, DRAW_SHADINGS } from './theme/diagram.js';
+export type { DrawEffect } from './theme/diagram.js';
 export type {
     Bounds,
     CollectedTokens,

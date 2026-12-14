@@ -792,6 +792,34 @@
                 "description": "Label of diagram shapes for steps of work or behaviour (process, task, activity, state)"
             },
             {
+                "path": "diagram.step.fill2",
+                "type": "color",
+                "default": "{color.surface.raised}",
+                "group": "diagram",
+                "description": "Fill of the second tone of diagram shapes for steps of work or behaviour (process, task, activity, state): the parts a duotone or tritone scheme colours apart from the body"
+            },
+            {
+                "path": "diagram.step.stroke2",
+                "type": "color",
+                "default": "{color.border.strong}",
+                "group": "diagram",
+                "description": "Outline of the second tone of diagram shapes for steps of work or behaviour (process, task, activity, state)"
+            },
+            {
+                "path": "diagram.step.fill3",
+                "type": "color",
+                "default": "{color.surface.raised}",
+                "group": "diagram",
+                "description": "Fill of the third tone of diagram shapes for steps of work or behaviour (process, task, activity, state): the parts a tritone scheme colours apart from the body and the second tone"
+            },
+            {
+                "path": "diagram.step.stroke3",
+                "type": "color",
+                "default": "{color.border.strong}",
+                "group": "diagram",
+                "description": "Outline of the third tone of diagram shapes for steps of work or behaviour (process, task, activity, state)"
+            },
+            {
                 "path": "diagram.decision.fill",
                 "type": "color",
                 "default": "{color.surface.raised}",
@@ -811,6 +839,34 @@
                 "default": "{color.text.base}",
                 "group": "diagram",
                 "description": "Label of diagram shapes for branches and joins (decision, gateway, choice)"
+            },
+            {
+                "path": "diagram.decision.fill2",
+                "type": "color",
+                "default": "{color.surface.raised}",
+                "group": "diagram",
+                "description": "Fill of the second tone of diagram shapes for branches and joins (decision, gateway, choice): the parts a duotone or tritone scheme colours apart from the body"
+            },
+            {
+                "path": "diagram.decision.stroke2",
+                "type": "color",
+                "default": "{color.border.strong}",
+                "group": "diagram",
+                "description": "Outline of the second tone of diagram shapes for branches and joins (decision, gateway, choice)"
+            },
+            {
+                "path": "diagram.decision.fill3",
+                "type": "color",
+                "default": "{color.surface.raised}",
+                "group": "diagram",
+                "description": "Fill of the third tone of diagram shapes for branches and joins (decision, gateway, choice): the parts a tritone scheme colours apart from the body and the second tone"
+            },
+            {
+                "path": "diagram.decision.stroke3",
+                "type": "color",
+                "default": "{color.border.strong}",
+                "group": "diagram",
+                "description": "Outline of the third tone of diagram shapes for branches and joins (decision, gateway, choice)"
             },
             {
                 "path": "diagram.event.fill",
@@ -834,6 +890,34 @@
                 "description": "Label of diagram shapes for where a flow starts, ends or waits (terminator, start and end events)"
             },
             {
+                "path": "diagram.event.fill2",
+                "type": "color",
+                "default": "{color.surface.raised}",
+                "group": "diagram",
+                "description": "Fill of the second tone of diagram shapes for where a flow starts, ends or waits (terminator, start and end events): the parts a duotone or tritone scheme colours apart from the body"
+            },
+            {
+                "path": "diagram.event.stroke2",
+                "type": "color",
+                "default": "{color.border.strong}",
+                "group": "diagram",
+                "description": "Outline of the second tone of diagram shapes for where a flow starts, ends or waits (terminator, start and end events)"
+            },
+            {
+                "path": "diagram.event.fill3",
+                "type": "color",
+                "default": "{color.surface.raised}",
+                "group": "diagram",
+                "description": "Fill of the third tone of diagram shapes for where a flow starts, ends or waits (terminator, start and end events): the parts a tritone scheme colours apart from the body and the second tone"
+            },
+            {
+                "path": "diagram.event.stroke3",
+                "type": "color",
+                "default": "{color.border.strong}",
+                "group": "diagram",
+                "description": "Outline of the third tone of diagram shapes for where a flow starts, ends or waits (terminator, start and end events)"
+            },
+            {
                 "path": "diagram.data.fill",
                 "type": "color",
                 "default": "{color.surface.raised}",
@@ -853,6 +937,34 @@
                 "default": "{color.text.base}",
                 "group": "diagram",
                 "description": "Label of diagram shapes for what is stored or carried (document, database, data store, entity)"
+            },
+            {
+                "path": "diagram.data.fill2",
+                "type": "color",
+                "default": "{color.surface.raised}",
+                "group": "diagram",
+                "description": "Fill of the second tone of diagram shapes for what is stored or carried (document, database, data store, entity): the parts a duotone or tritone scheme colours apart from the body"
+            },
+            {
+                "path": "diagram.data.stroke2",
+                "type": "color",
+                "default": "{color.border.strong}",
+                "group": "diagram",
+                "description": "Outline of the second tone of diagram shapes for what is stored or carried (document, database, data store, entity)"
+            },
+            {
+                "path": "diagram.data.fill3",
+                "type": "color",
+                "default": "{color.surface.raised}",
+                "group": "diagram",
+                "description": "Fill of the third tone of diagram shapes for what is stored or carried (document, database, data store, entity): the parts a tritone scheme colours apart from the body and the second tone"
+            },
+            {
+                "path": "diagram.data.stroke3",
+                "type": "color",
+                "default": "{color.border.strong}",
+                "group": "diagram",
+                "description": "Outline of the third tone of diagram shapes for what is stored or carried (document, database, data store, entity)"
             },
             {
                 "path": "diagram.actor.fill",
@@ -876,6 +988,34 @@
                 "description": "Label of diagram shapes for people and parties outside the system (actor, person, external entity)"
             },
             {
+                "path": "diagram.actor.fill2",
+                "type": "color",
+                "default": "{color.surface.raised}",
+                "group": "diagram",
+                "description": "Fill of the second tone of diagram shapes for people and parties outside the system (actor, person, external entity): the parts a duotone or tritone scheme colours apart from the body"
+            },
+            {
+                "path": "diagram.actor.stroke2",
+                "type": "color",
+                "default": "{color.border.strong}",
+                "group": "diagram",
+                "description": "Outline of the second tone of diagram shapes for people and parties outside the system (actor, person, external entity)"
+            },
+            {
+                "path": "diagram.actor.fill3",
+                "type": "color",
+                "default": "{color.surface.raised}",
+                "group": "diagram",
+                "description": "Fill of the third tone of diagram shapes for people and parties outside the system (actor, person, external entity): the parts a tritone scheme colours apart from the body and the second tone"
+            },
+            {
+                "path": "diagram.actor.stroke3",
+                "type": "color",
+                "default": "{color.border.strong}",
+                "group": "diagram",
+                "description": "Outline of the third tone of diagram shapes for people and parties outside the system (actor, person, external entity)"
+            },
+            {
                 "path": "diagram.system.fill",
                 "type": "color",
                 "default": "{color.surface.raised}",
@@ -895,6 +1035,34 @@
                 "default": "{color.text.base}",
                 "group": "diagram",
                 "description": "Label of diagram shapes for things that do work (systems, components, classes, devices, equipment)"
+            },
+            {
+                "path": "diagram.system.fill2",
+                "type": "color",
+                "default": "{color.surface.raised}",
+                "group": "diagram",
+                "description": "Fill of the second tone of diagram shapes for things that do work (systems, components, classes, devices, equipment): the parts a duotone or tritone scheme colours apart from the body"
+            },
+            {
+                "path": "diagram.system.stroke2",
+                "type": "color",
+                "default": "{color.border.strong}",
+                "group": "diagram",
+                "description": "Outline of the second tone of diagram shapes for things that do work (systems, components, classes, devices, equipment)"
+            },
+            {
+                "path": "diagram.system.fill3",
+                "type": "color",
+                "default": "{color.surface.raised}",
+                "group": "diagram",
+                "description": "Fill of the third tone of diagram shapes for things that do work (systems, components, classes, devices, equipment): the parts a tritone scheme colours apart from the body and the second tone"
+            },
+            {
+                "path": "diagram.system.stroke3",
+                "type": "color",
+                "default": "{color.border.strong}",
+                "group": "diagram",
+                "description": "Outline of the third tone of diagram shapes for things that do work (systems, components, classes, devices, equipment)"
             },
             {
                 "path": "diagram.group.fill",
@@ -918,6 +1086,34 @@
                 "description": "Label of diagram shapes for frames that hold other shapes (pool, lane, package, boundary, room)"
             },
             {
+                "path": "diagram.group.fill2",
+                "type": "color",
+                "default": "{color.surface.sunken}",
+                "group": "diagram",
+                "description": "Fill of the second tone of diagram shapes for frames that hold other shapes (pool, lane, package, boundary, room): the parts a duotone or tritone scheme colours apart from the body"
+            },
+            {
+                "path": "diagram.group.stroke2",
+                "type": "color",
+                "default": "{color.border.strong}",
+                "group": "diagram",
+                "description": "Outline of the second tone of diagram shapes for frames that hold other shapes (pool, lane, package, boundary, room)"
+            },
+            {
+                "path": "diagram.group.fill3",
+                "type": "color",
+                "default": "{color.surface.sunken}",
+                "group": "diagram",
+                "description": "Fill of the third tone of diagram shapes for frames that hold other shapes (pool, lane, package, boundary, room): the parts a tritone scheme colours apart from the body and the second tone"
+            },
+            {
+                "path": "diagram.group.stroke3",
+                "type": "color",
+                "default": "{color.border.strong}",
+                "group": "diagram",
+                "description": "Outline of the third tone of diagram shapes for frames that hold other shapes (pool, lane, package, boundary, room)"
+            },
+            {
                 "path": "diagram.note.fill",
                 "type": "color",
                 "default": "{color.surface.raised}",
@@ -937,6 +1133,34 @@
                 "default": "{color.text.base}",
                 "group": "diagram",
                 "description": "Label of diagram shapes for remarks on a drawing (annotation, note, sticky note, callout)"
+            },
+            {
+                "path": "diagram.note.fill2",
+                "type": "color",
+                "default": "{color.surface.raised}",
+                "group": "diagram",
+                "description": "Fill of the second tone of diagram shapes for remarks on a drawing (annotation, note, sticky note, callout): the parts a duotone or tritone scheme colours apart from the body"
+            },
+            {
+                "path": "diagram.note.stroke2",
+                "type": "color",
+                "default": "{color.border.strong}",
+                "group": "diagram",
+                "description": "Outline of the second tone of diagram shapes for remarks on a drawing (annotation, note, sticky note, callout)"
+            },
+            {
+                "path": "diagram.note.fill3",
+                "type": "color",
+                "default": "{color.surface.raised}",
+                "group": "diagram",
+                "description": "Fill of the third tone of diagram shapes for remarks on a drawing (annotation, note, sticky note, callout): the parts a tritone scheme colours apart from the body and the second tone"
+            },
+            {
+                "path": "diagram.note.stroke3",
+                "type": "color",
+                "default": "{color.border.strong}",
+                "group": "diagram",
+                "description": "Outline of the third tone of diagram shapes for remarks on a drawing (annotation, note, sticky note, callout)"
             },
             {
                 "path": "diagram.fixture.fill",
@@ -960,6 +1184,34 @@
                 "description": "Label of diagram shapes for objects placed on a plan (furniture, doors, seats, tables)"
             },
             {
+                "path": "diagram.fixture.fill2",
+                "type": "color",
+                "default": "{color.surface.raised}",
+                "group": "diagram",
+                "description": "Fill of the second tone of diagram shapes for objects placed on a plan (furniture, doors, seats, tables): the parts a duotone or tritone scheme colours apart from the body"
+            },
+            {
+                "path": "diagram.fixture.stroke2",
+                "type": "color",
+                "default": "{color.border.strong}",
+                "group": "diagram",
+                "description": "Outline of the second tone of diagram shapes for objects placed on a plan (furniture, doors, seats, tables)"
+            },
+            {
+                "path": "diagram.fixture.fill3",
+                "type": "color",
+                "default": "{color.surface.raised}",
+                "group": "diagram",
+                "description": "Fill of the third tone of diagram shapes for objects placed on a plan (furniture, doors, seats, tables): the parts a tritone scheme colours apart from the body and the second tone"
+            },
+            {
+                "path": "diagram.fixture.stroke3",
+                "type": "color",
+                "default": "{color.border.strong}",
+                "group": "diagram",
+                "description": "Outline of the third tone of diagram shapes for objects placed on a plan (furniture, doors, seats, tables)"
+            },
+            {
                 "path": "diagram.line.fill",
                 "type": "color",
                 "default": "{color.surface.raised}",
@@ -979,6 +1231,62 @@
                 "default": "{color.text.base}",
                 "group": "diagram",
                 "description": "Label of diagram shapes for lines that are shapes (wire, pipe, signal line)"
+            },
+            {
+                "path": "diagram.line.fill2",
+                "type": "color",
+                "default": "{color.surface.raised}",
+                "group": "diagram",
+                "description": "Fill of the second tone of diagram shapes for lines that are shapes (wire, pipe, signal line): the parts a duotone or tritone scheme colours apart from the body"
+            },
+            {
+                "path": "diagram.line.stroke2",
+                "type": "color",
+                "default": "{color.text.base}",
+                "group": "diagram",
+                "description": "Outline of the second tone of diagram shapes for lines that are shapes (wire, pipe, signal line)"
+            },
+            {
+                "path": "diagram.line.fill3",
+                "type": "color",
+                "default": "{color.surface.raised}",
+                "group": "diagram",
+                "description": "Fill of the third tone of diagram shapes for lines that are shapes (wire, pipe, signal line): the parts a tritone scheme colours apart from the body and the second tone"
+            },
+            {
+                "path": "diagram.line.stroke3",
+                "type": "color",
+                "default": "{color.text.base}",
+                "group": "diagram",
+                "description": "Outline of the third tone of diagram shapes for lines that are shapes (wire, pipe, signal line)"
+            },
+            {
+                "path": "diagram.depth.gloss",
+                "type": "color",
+                "default": "rgba(255, 255, 255, 0)",
+                "group": "diagram",
+                "description": "Light at the top of each filled area of a shape with shading depth (the diagramDepth paint); transparent draws shapes flat"
+            },
+            {
+                "path": "diagram.depth.shade",
+                "type": "color",
+                "default": "rgba(0, 0, 0, 0)",
+                "group": "diagram",
+                "description": "Shadow at the bottom of each filled area of a shape with shading depth (the diagramDepth paint); transparent draws shapes flat"
+            },
+            {
+                "path": "diagram.depth.shadow",
+                "type": "color",
+                "default": "rgba(9, 9, 11, 0.3)",
+                "group": "diagram",
+                "description": "Colour of the shadow and lift effects of a drawing's shapes"
+            },
+            {
+                "path": "diagram.depth.glow",
+                "type": "color",
+                "default": "{color.accent.base}",
+                "group": "diagram",
+                "description": "Colour of the glow effect of a drawing's shapes"
             },
             {
                 "path": "space.inset.sm",

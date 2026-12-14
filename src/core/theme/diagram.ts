@@ -14,6 +14,38 @@ export function isDiagramSlot(value: unknown): value is DiagramSlot {
     return typeof value === 'string' && (DIAGRAM_SLOTS as readonly string[]).includes(value);
 }
 
+/**
+ * The depth leaves (`diagram.depth.<leaf>`): the light and shadow on a shape's body that the `diagramDepth` paint
+ * draws (transparent, the default, draws shapes flat) and the colours of the shadow and glow effects
+ */
+export const DIAGRAM_DEPTH = ['gloss', 'shade', 'shadow', 'glow'] as const;
+
+/** The effects a drawing's shape may take (its `effect`): a shadow below it, a lift (a wider, softer shadow) or a glow round it */
+export const DRAW_EFFECTS = ['none', 'shadow', 'lift', 'glow'] as const;
+
+export type DrawEffect = (typeof DRAW_EFFECTS)[number];
+
+/**
+ * The paints every drawing has beside its own `paints`: `diagramDepth`, light falling on the top of a shape and
+ * shadow gathering at its bottom, coloured by the theme's `diagram.depth` gloss and shade. A shape's `shading: depth`
+ * lays it over every filled area, so a scheme that sets gloss and shade gives shapes depth
+ */
+export const DIAGRAM_PAINTS = Object.freeze({
+    diagramDepth: {
+        kind: 'linear',
+        angle: 90,
+        stops: {
+            light: { offset: 0, color: '{diagram.depth.gloss}' },
+            clearLight: { offset: 0.45, color: 'rgba(255, 255, 255, 0)' },
+            clearDark: { offset: 0.55, color: 'rgba(0, 0, 0, 0)' },
+            dark: { offset: 1, color: '{diagram.depth.shade}' }
+        }
+    }
+});
+
+/** The shadings a drawing's shape may take (its `shading`): flat, or the `diagramDepth` light and shadow over its filled areas */
+export const DRAW_SHADINGS = ['none', 'depth'] as const;
+
 const COLOR_ROLE = /^\{color\.[a-z0-9]+(?:\.[a-z0-9]+)*\}$/;
 
 /** True for a value a `diagram` facet may give a slot: one reference to a `color.*` role */
