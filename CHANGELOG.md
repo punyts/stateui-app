@@ -1,6 +1,11 @@
 # Changelog
 
 ## Unreleased
+- **A node written again takes the runtime properties it sets.** `writeNode` gives a node the runtime value its
+  component held only where the new node does not set that property itself: a field written again with its `error` got
+  back the empty one it held, so the inspector's expression check showed nothing. The core package's gzip gate is
+  263,200 bytes. Fix. Test: stateui-components' `test/molecules/text-field.browser.test.ts`, "should take the error a
+  host writes with the node again over the empty one the field held".
 - **The host may write what the person may write.** `$.runtime.access` (`{ write: [pattern, ...] }`, path patterns
   in the app's names) joins `$.runtime.sync` and `$.runtime.requests` as a path a host `write` reaches; it never syncs.
   Covered by `src/runtime/validate.test.ts`.
