@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+- **The host may write what the person may write.** `$.runtime.access` (`{ write: [pattern, ...] }`, path patterns
+  in the app's names) joins `$.runtime.sync` and `$.runtime.requests` as a path a host `write` reaches; it never syncs.
+  Covered by `src/runtime/validate.test.ts`.
 - **A node written again keeps its components' runtime properties.** `writeNode` gives each node at the same path
   with the same component the runtime properties it held (`peek`, links left out) in place of their defaults. The
   elements and controllers of such a node live on and wrote those values once: a table edited in the editor, or linked

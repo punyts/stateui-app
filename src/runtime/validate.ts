@@ -40,8 +40,8 @@ const encoder = new TextEncoder();
  * store. `$.raised` holds the events the nodes raised (`dom/on/raised.ts`)
  */
 const SYNC_PATH = /^\$\.(data|app|screens|route|theme|locale|raised)(\.[^.\s]+)*$/;
-/** The sync status the host writes */
-const STATUS_PATH = /^\$\.runtime\.(sync|requests)(\.[^.\s]+)*$/;
+/** What the host writes into the runtime: the sync status, the requests it knows and what the person may write */
+const STATUS_PATH = /^\$\.runtime\.(sync|requests|access)(\.[^.\s]+)*$/;
 const MODES = ['standalone', 'persisted', 'full'];
 const FORBIDDEN_SEGMENTS = new Set(['__proto__', 'constructor', 'prototype']);
 const NAME = /^[A-Za-z][A-Za-z0-9_.:-]*$/;
@@ -124,7 +124,8 @@ function isSafePath(path: unknown, pattern: RegExp): path is string {
 
 /**
  * True when `path` is a state path a write may reach: a synced branch (`$.data`, `$.app`, `$.screens`, `$.route`,
- * `$.theme`, `$.locale`), the sync status (`$.runtime.sync`) or the requests the host knows (`$.runtime.requests`)
+ * `$.theme`, `$.locale`), the sync status (`$.runtime.sync`), the requests the host knows (`$.runtime.requests`) or what
+ * the person may write (`$.runtime.access`: `{ write: [pattern, ...] }`, path patterns in the app's names; never synced)
  */
 export function isWritablePath(path: unknown): path is string {
     return isSafePath(path, SYNC_PATH) || isSafePath(path, STATUS_PATH);

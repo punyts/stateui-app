@@ -202,6 +202,8 @@ describe('runtime message validator', () => {
         expect(isWritablePath('$.theme.tokens')).toBe(true);
         expect(isWritablePath('$.locale')).toBe(true);
         expect(isWritablePath('$.runtime.sync.status')).toBe(true);
+        expect(isWritablePath('$.runtime.access')).toBe(true);
+        expect(isWritablePath('$.runtime.nodes.x')).toBe(false);
         expect(isWritablePath('$.runtime.requests')).toBe(true);
         expect(isWritablePath('$.runtime.icons')).toBe(false);
         expect(isWritablePath('$.server.token')).toBe(false);
