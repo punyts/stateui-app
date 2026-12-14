@@ -1,5 +1,6 @@
 import { isReported, report } from '@punyts/core';
 import { createStore } from '@punyts/state';
+import type { Store } from '@punyts/state';
 import { mount, unmount } from '@punyts/stateui';
 import type { NodeOptions, StateUIElement } from '@punyts/stateui';
 import { buildError, isValid } from '../../core/errors/index.js';
@@ -263,6 +264,24 @@ function declaredProperties(library: ComponentLibrary): (component: string) => R
  * `dispose` removes the root element and the mark, unmounts, unlinks, removes the dispatcher's listeners and the node resolver
  * and options, so a second `mountApp` on a fresh host starts clean
  */
+/**
+ * A node written again in place keeps what its components hold in their runtime properties (a table's `body`, the
+ * record list it draws its rows with): the elements and controllers of a node whose component is unchanged live on and
+ * wrote those values once, so the defaults the new node takes would leave them without. Each node at the same path
+ * with the same component takes the old values as the store holds them, its links left out (`peek`)
+ */
+function keepRuntime(store: Store<AppState>, library: ComponentLibrary, tree: JsonObject, path: string): void {
+    const old = store.peek<unknown>(path);
+    if (!isNodeValue(old) || (old as JsonObject)['component'] !== tree['component']) return;
+    const shape = entryShape(library[String(tree['component'])]);
+    for (const [name, property] of Object.entries(shape?.properties ?? {})) {
+        if (property.runtime === true && Object.hasOwn(old as JsonObject, name)) tree[name] = cloneJson((old as JsonObject)[name] as JsonValue);
+    }
+    for (const child of nodeChildren(tree, path, shape)) {
+        if (!child.row) keepRuntime(store, library, child.node as JsonObject, child.path);
+    }
+}
+
 export function mountApp(
     host: Element,
     document: AppDocument,
@@ -578,6 +597,7 @@ export function mountApp(
             removeLinked(extracted.tree, extracted.links, path);
             restoreRowLinks(extracted.tree, rows, path);
             dropLinks(path);
+            keepRuntime(store, library, extracted.tree, path);
             if (!store.set(path as never, extracted.tree as never, writeOptions)) return refused;
             appLinks.push(...links);
             // The node is already rendered and a new store link notifies nobody, so each property is first linked to the

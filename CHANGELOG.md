@@ -1,6 +1,12 @@
 # Changelog
 
 ## Unreleased
+- **A node written again keeps its components' runtime properties.** `writeNode` gives each node at the same path
+  with the same component the runtime properties it held (`peek`, links left out) in place of their defaults. The
+  elements and controllers of such a node live on and wrote those values once: a table edited in the editor, or linked
+  to a dataset, lost its `body` (the record list and its row template) and showed no rows until the page loaded again.
+  Fix. Test: stateui-components' `test/composites/table.browser.test.ts` "should keep its rows when a host writes its
+  node again".
 - **A link may target the active theme, its overlay names and the language.** `$.theme.active.theme`, `.mode`, `.brand`, `.motion` and `$.locale` are link targets, so a select or segmented linked to one (`"<-value": "$.theme.active.theme"`) shows the active theme from the start and a pick switches it, with no `on` entry. Any other path in `$.theme` is still `SUI-LINK-TARGET`. Test: `src/core/links/links.test.ts`, "should accept the active theme, its overlay names and the language as targets, and nothing else in $.theme".
 - **An app document holds up to 10000 nodes, and an assembled document carries no `exposes`.** `MAX_NODES` is 10000 (was 2000), so one app can draw every shape of the shapes org. `assembleApp` puts an owner component's bare tree in `composed`, without its `exposes` descriptions, which are checked when the part is written and which nothing at run time reads; a board of 841 shapes went from 3.8 MB to 1.9 MB, under the runtime's 3 MiB `load` message. Breaking. Covered by `limits.test.ts` and `assemble.test.ts`.
 - **The colour switch and pattern lists for drawings.** `DRAW_COLORS` (`theme`, `own`) and `DRAW_PATTERNS` (`none`, `dots`, `stripes`, `checks`, `grid`), with the `DrawPattern` type, from the core and runtime indexes. Covered by stateui-2d `effects.test.ts`.
