@@ -279,8 +279,8 @@ export { assembleApp, declaredDataPaths, nearestNames, validateApp } from './ass
 export type { AppValidation, AppValidationError, AssembleOptions, AssembleResult, PartSource, ValidateAppOptions } from './assemble/index.js';
 export { splitDocument } from './convert/index.js';
 export type { SplitInput, SplitProblem, SplitRename, SplitResult } from './convert/index.js';
-export { DIAGRAM_DEPTH, DIAGRAM_LEAVES, DIAGRAM_PAINTS, DIAGRAM_SLOTS, DRAW_EFFECTS, DRAW_SHADINGS, isColorRoleReference, isDiagramSlot } from './theme/diagram.js';
-export type { DrawEffect } from './theme/diagram.js';
+export { DIAGRAM_DEPTH, DIAGRAM_LEAVES, DIAGRAM_PAINTS, DIAGRAM_SLOTS, DRAW_COLORS, DRAW_EFFECTS, DRAW_PATTERNS, DRAW_SHADINGS, isColorRoleReference, isDiagramSlot } from './theme/diagram.js';
+export type { DrawEffect, DrawPattern } from './theme/diagram.js';
 export type { DiagramSlot } from './theme/diagram.js';
 export { FACET_GROUPS, FACET_KINDS, FACET_OVERLAYS, FACET_REASONS, facetError, facetOfPath, facetProblems, isFacet, isFacetKind, namedFacets, resolveTheme } from './theme/facets.js';
 export type { FacetKind, FacetReason, FacetedTheme, ResolvedTheme, ThemeResolution } from './theme/facets.js';

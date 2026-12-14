@@ -46,6 +46,13 @@ export const DIAGRAM_PAINTS = Object.freeze({
 /** The shadings a drawing's shape may take (its `shading`): flat, or the `diagramDepth` light and shadow over its filled areas */
 export const DRAW_SHADINGS = ['none', 'depth'] as const;
 
+/** Which colours a drawing's shape paints with (its `colors`): its `fill` and `stroke`, or its own `ownFill` and `ownStroke` where it gives them */
+export const DRAW_COLORS = ['theme', 'own'] as const;
+
+/** The patterns a closed shape's fill may carry over it (its `pattern`), drawn in its `patternColor` every `patternSize` units */
+export const DRAW_PATTERNS = ['none', 'dots', 'stripes', 'checks', 'grid'] as const;
+export type DrawPattern = (typeof DRAW_PATTERNS)[number];
+
 const COLOR_ROLE = /^\{color\.[a-z0-9]+(?:\.[a-z0-9]+)*\}$/;
 
 /** True for a value a `diagram` facet may give a slot: one reference to a `color.*` role */
