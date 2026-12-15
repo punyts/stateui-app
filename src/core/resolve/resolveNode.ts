@@ -12,6 +12,18 @@ const EXPOSES = 'exposes';
 
 const ROOT_PATH = '$.app';
 
+/** The default state of each shape, built once: `mergeValues` copies its base and never changes it, so one copy serves every node */
+const shapeDefaults = new WeakMap<Shape, JsonObject>();
+
+function defaultsOf(shape: Shape): JsonObject {
+    let defaults = shapeDefaults.get(shape);
+    if (defaults === undefined) {
+        defaults = buildDefaults(shape);
+        shapeDefaults.set(shape, defaults);
+    }
+    return defaults;
+}
+
 function has(record: object, name: string): boolean {
     return Object.hasOwn(record, name);
 }
@@ -111,7 +123,7 @@ class Resolver {
     }
 
     private resolveRoot(node: Node, shape: Shape, path: string): JsonValue {
-        const merged = mergeValues(buildDefaults(shape), node, false, this.shapeOf, shape) as JsonObject;
+        const merged = mergeValues(defaultsOf(shape), node, false, this.shapeOf, shape) as JsonObject;
         const result: JsonObject = {};
         for (const [key, value] of Object.entries(merged)) {
             if (key === RESERVED_KEYS.children && isObject(value)) {
@@ -176,7 +188,7 @@ export function resolveNode(
     options: ResolveOptions = {}
 ): ResolveResult {
     const resolver = new Resolver(library, composed);
-    const errors = checkComposedNames(library, composed);
+    const errors = options.checkNames === false ? [] : checkComposedNames(library, composed);
     const resolved = resolver.resolve(node, options.path ?? ROOT_PATH);
     return { node: resolved as Node, errors: [...errors, ...resolver.errors], instances: resolver.instances };
 }

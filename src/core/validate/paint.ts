@@ -1,6 +1,6 @@
 import { buildError } from '../errors/index.js';
 import type { BuildError } from '../errors/index.js';
-import { entryShape, resolveNode } from '../resolve/index.js';
+import { entryShape } from '../resolve/index.js';
 import type { ComponentLibrary } from '../resolve/index.js';
 import { isObject } from '../resolve/merge.js';
 import { colorForm, nodeChildren } from '../shape/index.js';
@@ -14,7 +14,6 @@ import type { DocumentValidationContext } from './types.js';
 export const PAINTS_PROPERTY = 'paints';
 
 const APP_PATH = '$.app';
-const EXPOSES = 'exposes';
 
 /**
  * The paint names a shape may use: the keys of the nearest ancestor's `paints` and the built-in `DIAGRAM_PAINTS`. `unknown` when that value is not
@@ -51,15 +50,7 @@ function walk(root: Node, rootPath: string, library: ComponentLibrary, visit: Vi
 export function forEachTree(context: DocumentValidationContext, visit: Visit): void {
     walk(context.tree.node, APP_PATH, context.library, visit);
     for (const [name, tree] of Object.entries(context.screens ?? {})) walk(tree.node, `$.screens.${name}`, context.library, visit);
-    const composed = context.document.composed;
-    if (composed === undefined || !isObject(composed as JsonValue)) return;
-    for (const [name, tree] of Object.entries(composed)) {
-        if (!isObject(tree) || typeof tree.component !== 'string') continue;
-        const path = `$.composed.${name}`;
-        const own: JsonObject = { ...tree };
-        delete own[EXPOSES];
-        walk(resolveNode(own as Node, context.library, composed, { path }).node, path, context.library, visit);
-    }
+    for (const [name, tree] of Object.entries(context.composed ?? {})) walk(tree.node, `$.composed.${name}`, context.library, visit);
 }
 
 /** Calls `check` for each written string value of a `color` property: the shape's own and the fields of map items, at any depth */

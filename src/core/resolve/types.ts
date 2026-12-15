@@ -36,6 +36,11 @@ export type DocumentComposed = Readonly<Record<string, Node>>;
 export interface ResolveOptions {
     /** The state path of the node being resolved; `$.app` when absent */
     path?: string;
+    /**
+     * False: the composed names that are also library names (`SUI-DOC-COMPOSED`) are not checked, for a caller that
+     * resolves many nodes of one document and checks them once
+     */
+    checkNames?: boolean;
 }
 
 export interface ResolveResult {

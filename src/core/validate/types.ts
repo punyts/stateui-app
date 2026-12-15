@@ -65,6 +65,8 @@ export interface DocumentValidationContext {
     tree: ResolvedTree;
     /** The resolved root of each screen, by screen name; its state path is `$.screens.{screen}` */
     screens?: Readonly<Record<string, ResolvedTree>>;
+    /** Each composed tree resolved on its own (without its `exposes`), by name; its state path is `$.composed.{name}` */
+    composed?: Readonly<Record<string, ResolvedTree>>;
     /** The `hasToken` option of `validateDocument`, when the caller gave one (as it gives `isIconName`) */
     hasToken?(name: string): boolean;
     /** The `functions` option of `validateDocument`, when the caller gave one */

@@ -1,5 +1,5 @@
 import type { BuildError } from '../errors/index.js';
-import { entryShape, resolveNode } from '../resolve/index.js';
+import { entryShape } from '../resolve/index.js';
 import type { ComponentLibrary } from '../resolve/index.js';
 import { isObject } from '../resolve/merge.js';
 import { fitsProperty, nodeChildren } from '../shape/index.js';
@@ -13,7 +13,6 @@ import { LAYOUTS, LAYOUT_TYPES, isLayoutType } from './lists.js';
 import type { LayoutType } from './lists.js';
 
 const APP_PATH = '$.app';
-const EXPOSES = 'exposes';
 
 function shapeOf(library: ComponentLibrary, component: string): Shape | undefined {
     if (!Object.hasOwn(library, component)) return undefined;
@@ -51,16 +50,7 @@ export function forEachTree(context: DocumentValidationContext, check: Check): v
     walk(app, APP_PATH, context.library, check);
     const screenParent: Parent = { node: app, path: APP_PATH, shape: shapeOf(context.library, app.component) };
     for (const [name, tree] of Object.entries(context.screens ?? {})) walk(tree.node, `$.screens.${name}`, context.library, check, screenParent);
-    const composed = context.document.composed;
-    if (composed === undefined || !isObject(composed as JsonValue)) return;
-    for (const [name, tree] of Object.entries(composed)) {
-        if (!isObject(tree) || typeof tree.component !== 'string') continue;
-        const path = `$.composed.${name}`;
-        const own: JsonObject = { ...tree };
-        delete own[EXPOSES];
-        const result = resolveNode(own as Node, context.library, composed, { path });
-        walk(result.node, path, context.library, check);
-    }
+    for (const [name, tree] of Object.entries(context.composed ?? {})) walk(tree.node, `$.composed.${name}`, context.library, check);
 }
 
 /** The layout type a node declares, when it declares a valid one */

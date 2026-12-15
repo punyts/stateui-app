@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { checkComposedNames, mergeValues, resolveNode } from './index.js';
+import { cloneJson } from './merge.js';
 import type { ComponentLibrary } from './index.js';
 import { parseShape } from '../shape/index.js';
 import type { Shape } from '../shape/index.js';
@@ -299,5 +300,46 @@ describe('mergeValues', () => {
         const merged: JsonValue = mergeValues({ a: 1 }, { a: null });
 
         expect(merged).toEqual({ a: null });
+    });
+
+    it('should give every node its own copy of its shape\'s defaults', () => {
+        // Arrange
+        const first = resolveNode({ component: 'grid' }, LIBRARY).node as unknown as { columns: Record<string, unknown> };
+        first.columns['added'] = { _title: 'Added' };
+
+        // Act
+        const second = resolveNode({ component: 'grid' }, LIBRARY).node as unknown as { columns: Record<string, unknown> };
+
+        // Assert
+        expect(second.columns).toEqual({});
+    });
+
+    it('should leave the composed names unchecked when checkNames is false', () => {
+        // Arrange
+        const composed = { text: { component: 'button' } as Node };
+
+        // Act
+        const checked = resolveNode({ component: 'toolbar' }, LIBRARY, composed);
+        const unchecked = resolveNode({ component: 'toolbar' }, LIBRARY, composed, { checkNames: false });
+
+        // Assert
+        expect(checked.errors.map((error) => error.code)).toEqual(['SUI-DOC-COMPOSED']);
+        expect(unchecked.errors).toEqual([]);
+    });
+});
+
+describe('cloneJson', () => {
+    it('should copy a __proto__ key as an own value without changing the prototype', () => {
+        // Arrange
+        const value = JSON.parse('{"__proto__":{"polluted":true},"a":{"b":1}}') as Record<string, JsonValue>;
+
+        // Act
+        const copy = cloneJson(value) as Record<string, unknown>;
+
+        // Assert
+        expect(Object.getPrototypeOf(copy)).toBe(Object.prototype);
+        expect(Object.hasOwn(copy, '__proto__')).toBe(true);
+        expect(copy['a']).toEqual({ b: 1 });
+        expect(copy['a']).not.toBe(value['a']);
     });
 });

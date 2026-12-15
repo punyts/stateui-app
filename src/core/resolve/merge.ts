@@ -20,9 +20,13 @@ export function ownValue(value: Readonly<JsonObject>, key: string): JsonValue | 
     return Object.hasOwn(value, key) ? value[key] : undefined;
 }
 
-/** Sets the object's own `key`, as a plain data property even for `__proto__`, so no prototype is ever replaced */
+/**
+ * Sets the object's own `key`, as a plain data property even for `__proto__`, so no prototype is ever replaced. Only
+ * `__proto__` has a setter on a plain object, so every other key is assigned (a define for each key is far slower)
+ */
 export function setOwn(target: JsonObject, key: string, value: JsonValue): void {
-    Object.defineProperty(target, key, { value, enumerable: true, writable: true, configurable: true });
+    if (key === '__proto__') Object.defineProperty(target, key, { value, enumerable: true, writable: true, configurable: true });
+    else target[key] = value;
 }
 
 /** An object with a string `component` key */

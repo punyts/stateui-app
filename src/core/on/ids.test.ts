@@ -6,7 +6,7 @@ import { parseShape, validateNode } from '../shape/index.js';
 import type { Shape } from '../shape/index.js';
 import type { Node } from '../types.js';
 import { checkTree } from '../validate/tree.js';
-import { parseTarget } from './index.js';
+import { namedNodes, parseTarget, pathsOfId } from './index.js';
 
 function shapeOf(properties: Record<string, unknown>): Shape {
     const result = parseShape({ summary: 'Test', properties }, 'test.state.json');
@@ -160,5 +160,65 @@ describe('ids and #name references', () => {
 
         // Assert
         expect(errors.map((error) => `${error.code} ${error.statePath}`)).toEqual(['SUI-NODE-ID-TWICE $.app.children.second']);
+    });
+
+    it('should resolve many #name links in a large tree to the node each names', () => {
+        // Arrange
+        const children: Record<string, Node> = {};
+        for (let index = 0; index < 400; index += 1) {
+            children[`field${index}`] = { component: 'field' };
+            children[`echo${index}`] = { component: 'field', '<-value': `#field${index}.value` };
+        }
+        const tree = resolved({ component: 'panel', children });
+
+        // Act
+        const result = extractLinks(tree.node, { library: LIBRARY, instances: tree.instances });
+
+        // Assert
+        expect(result.errors).toEqual([]);
+        expect(result.links).toHaveLength(400);
+        expect(result.links[399]).toMatchObject({ statePath: '$.app.children.echo399', key: 'value', target: '$.app.children.field399.value' });
+    });
+
+    it('should leave a #name link that two nodes answer to unresolved, as the walk does', () => {
+        // Arrange
+        const app: Node = {
+            component: 'panel',
+            children: {
+                left: { component: 'panel', children: { email: { component: 'field' } } },
+                right: { component: 'panel', children: { email: { component: 'field' } } },
+                echo: { component: 'field', '<-value': '#email.value' }
+            }
+        };
+        const tree = resolved(app);
+
+        // Act
+        const result = extractLinks(tree.node, { library: LIBRARY, instances: tree.instances });
+
+        // Assert
+        expect(result.errors.map((error) => error.code)).toEqual(['SUI-LINK-MISSING']);
+    });
+
+    it('should find the nodes of an id from its index as pathsOfId does, in the same order', () => {
+        // Arrange
+        const root = resolved({
+            component: 'panel',
+            children: {
+                one: { component: 'field', '@id': 'email' },
+                two: { component: 'panel', children: { email: { component: 'field' } } },
+                three: { component: 'field' }
+            }
+        }).node;
+        const named = namedNodes();
+        const frame = { node: root, path: '$.app', key: 'app', instances: [] };
+
+        // Act
+        const found = named(frame, 'email').map((each) => each.path);
+        const none = named(frame, 'nobody');
+
+        // Assert
+        expect(found).toEqual(pathsOfId(root, '$.app', 'email'));
+        expect(found).toEqual(['$.app.children.one', '$.app.children.two.children.email']);
+        expect(none).toEqual([]);
     });
 });

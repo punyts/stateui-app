@@ -1,7 +1,7 @@
 import { nearestNames } from '../assemble/nearest.js';
 import { buildError } from '../errors/index.js';
 import type { BuildError } from '../errors/index.js';
-import { entryShape, resolveNode } from '../resolve/index.js';
+import { entryShape } from '../resolve/index.js';
 import type { ComponentLibrary } from '../resolve/index.js';
 import { isObject } from '../resolve/merge.js';
 import { nodeChildren } from '../shape/index.js';
@@ -186,15 +186,6 @@ export function validateNodeThemes(context: DocumentValidationContext, component
     const check = (node: Node, path: string): void => checkTheme(node, path, types, errors);
     walk(context.tree.node, APP_PATH, context.library, check);
     for (const [name, tree] of Object.entries(context.screens ?? {})) walk(tree.node, `$.screens.${name}`, context.library, check);
-    const composed = context.document.composed;
-    if (composed === undefined || !isObject(composed as JsonValue)) return errors;
-    for (const [name, tree] of Object.entries(composed)) {
-        if (!isObject(tree) || typeof tree.component !== 'string') continue;
-        const path = `$.composed.${name}`;
-        const own: JsonObject = { ...tree };
-        delete own.exposes;
-        const result = resolveNode(own as Node, context.library, composed, { path });
-        walk(result.node, path, context.library, check);
-    }
+    for (const [name, tree] of Object.entries(context.composed ?? {})) walk(tree.node, `$.composed.${name}`, context.library, check);
     return errors;
 }

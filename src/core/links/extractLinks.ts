@@ -1,6 +1,6 @@
 import { buildError } from '../errors/index.js';
 import type { BuildError } from '../errors/index.js';
-import { parseTarget, resolveTarget } from '../on/index.js';
+import { namedNodes, parseTarget, resolveTarget } from '../on/index.js';
 import type { Frame, TreeNode } from '../on/index.js';
 import { peersPath } from '../meta/metadataPaths.js';
 import { entryShape } from '../resolve/index.js';
@@ -51,6 +51,8 @@ class Extractor {
     private rowOwner: number | undefined;
     /** The state paths of the row templates found so far */
     private readonly rowPaths = new Set<string>();
+    /** The nodes of the walked tree by id, indexed once: the walk reads the tree and never changes it */
+    private readonly named = namedNodes();
 
     constructor(private readonly options: ExtractOptions) {}
 
@@ -104,7 +106,7 @@ class Extractor {
         const parsed = parseTarget(target);
         const chain =
             this.options.owner ?? (this.rowOwner === undefined ? this.frames : this.frames.slice(0, this.rowOwner + 1));
-        const located = parsed ? resolveTarget(parsed, chain, chain[0]?.path ?? ROOT_PATH) : undefined;
+        const located = parsed ? resolveTarget(parsed, chain, chain[0]?.path ?? ROOT_PATH, undefined, this.named) : undefined;
         if (located?.kind !== 'property') return undefined;
         const property = shapeOf(this.options, located.node.component)?.properties[located.property];
         if (property === undefined || property.kind === 'content') return undefined;

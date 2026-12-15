@@ -61,6 +61,44 @@ function nodesNamed(node: TreeNode, path: string, key: string, name: string, fou
     }
 }
 
+/** Every node at or below `root` by its id: `nodesNamed` for every name at once, in the same order */
+function nodesById(node: TreeNode, path: string, key: string, index: Map<string, { node: TreeNode; path: string }[]>): void {
+    const id = nodeId(node, key);
+    const named = index.get(id);
+    if (named === undefined) index.set(id, [{ node, path }]);
+    else named.push({ node, path });
+    for (const [property, value] of Object.entries(node)) {
+        if (isNodeValue(value)) nodesById(value, `${path}.${property}`, property, index);
+        else if (property === 'children' && isObject(value)) {
+            for (const [child, item] of Object.entries(value)) {
+                if (isNodeValue(item)) nodesById(item, `${path}.children.${child}`, child, index);
+            }
+        }
+    }
+}
+
+/**
+ * The nodes of a tree by their ids, indexed once per root the first time a name is looked up in it, for a caller
+ * that resolves many named targets in a tree that does not change meanwhile (`extractLinks`). Without one, each named
+ * target walks the whole tree, which grows with the square of a large document's nodes
+ */
+export type NamedNodes = (root: Frame, name: string) => readonly { node: TreeNode; path: string }[];
+
+/** A `NamedNodes` that indexes each root once; only for trees that do not change while it is used */
+export function namedNodes(): NamedNodes {
+    const indexes = new Map<TreeNode, { readonly path: string; readonly index: Map<string, { node: TreeNode; path: string }[]> }>();
+    return (root, name) => {
+        let held = indexes.get(root.node);
+        if (held === undefined || held.path !== root.path) {
+            const index = new Map<string, { node: TreeNode; path: string }[]>();
+            nodesById(root.node, root.path, root.key, index);
+            held = { path: root.path, index };
+            indexes.set(root.node, held);
+        }
+        return held.index.get(name) ?? [];
+    };
+}
+
 /**
  * The state path of every node at or below `root` whose id (its `@id`, otherwise its key) is `id`. `path` is the
  * state path of `root`. A host that writes a node's state by its id (`#save.hidden`) finds the node with this
@@ -86,13 +124,15 @@ export function pathsOfId(root: TreeNode, path: string, id: string): string[] {
  *   `state`, so nothing is checked below it
  * - `$parent` needs the command, so it is not resolved here (see `findProvider`); it returns undefined
  *
- * Returns undefined when the ancestor or any step does not exist
+ * Returns undefined when the ancestor or any step does not exist. `named` finds the nodes of an id in the tree when
+ * the caller holds an index of it (`namedNodes`); without it the tree is walked
  */
 export function resolveTarget(
     target: ParsedTarget,
     chain: readonly Frame[],
     rootPath: string,
-    rowPath?: string
+    rowPath?: string,
+    named?: NamedNodes
 ): Located | undefined {
     const self = chain[chain.length - 1];
     const root = chain[0];
@@ -118,8 +158,13 @@ export function resolveTarget(
             const frame = chain[index] as Frame;
             if (frame.node.component === target.name) return walk(frame.node, frame.path, target.segments);
         }
-        const found: { node: TreeNode; path: string }[] = [];
-        nodesNamed(root.node, root.path, root.key, target.name, found);
+        let found: readonly { node: TreeNode; path: string }[];
+        if (named !== undefined) found = named(root, target.name);
+        else {
+            const walked: { node: TreeNode; path: string }[] = [];
+            nodesNamed(root.node, root.path, root.key, target.name, walked);
+            found = walked;
+        }
         return found.length === 1 ? walk((found[0] as { node: TreeNode }).node, (found[0] as { path: string }).path, target.segments) : undefined;
     }
 

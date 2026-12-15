@@ -82,14 +82,17 @@ function runChecks(
         screens[screen.name] = { node: result.node, instances: result.instances };
     }
 
+    const composedTrees: Record<string, ResolvedTree> = {};
     for (const [name, tree] of Object.entries(composed)) {
         if (!isObject(tree) || typeof tree['component'] !== 'string') continue;
         const path = `$.composed.${name}`;
         const own: JsonObject = { ...tree };
         delete own[EXPOSES_KEY];
-        const result = resolveNode(own as Node, library, composed, { path });
+        // The composed names were checked with the app node's resolution above
+        const result = resolveNode(own as Node, library, composed, { path, checkNames: false });
+        composedTrees[name] = { node: result.node, instances: result.instances };
         errors.push(
-            ...result.errors.filter((error) => error.code !== 'SUI-DOC-COMPOSED'),
+            ...result.errors,
             ...checkTree(result.node, result.instances, path, library, data, options)
         );
         if (tree[EXPOSES_KEY] !== undefined) {
@@ -105,6 +108,7 @@ function runChecks(
         library,
         tree: { node: resolved.node, instances: resolved.instances },
         screens,
+        composed: composedTrees,
         ...(options.hasToken !== undefined && { hasToken: options.hasToken }),
         ...(options.functions !== undefined && { functions: options.functions })
     };

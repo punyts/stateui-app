@@ -1,6 +1,16 @@
 # Changelog
 
 ## Unreleased
+- **A large document validates and mounts in linear time.** `extractLinks` resolves every `#name` link against an
+  index of the tree's ids built once per root (`namedNodes`, a new `named` argument of `resolveTarget`) instead of
+  walking the whole tree for each link. Validation resolves each composed tree once and hands the results to the
+  layout, theme and paint validators (`DocumentValidationContext.composed`); its composed loop skips the name check
+  the app node already made (`ResolveOptions.checkNames`). `resolveNode` builds a shape's defaults once, and `setOwn`
+  defines a property only for `__proto__`. The shape showcase (841 composed shapes, about 8,600 nodes) mounted in
+  12.7 s in Chromium and now mounts in 1.2 s; its validation in Node fell from 4.6 s to 0.7 s. Fix. Tests:
+  `src/core/on/ids.test.ts` ("should resolve many #name links in a large tree…", "should find the nodes of an id from
+  its index…"), `src/core/resolve/resolveNode.test.ts` ("should give every node its own copy of its shape's
+  defaults", "should leave the composed names unchecked when checkNames is false", "should copy a __proto__ key…").
 - **A node written again takes the runtime properties it sets.** `writeNode` gives a node the runtime value its
   component held only where the new node does not set that property itself: a field written again with its `error` got
   back the empty one it held, so the inspector's expression check showed nothing. The core package's gzip gate is
