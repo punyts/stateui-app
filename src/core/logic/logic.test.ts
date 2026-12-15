@@ -212,6 +212,18 @@ describe('WorkingCopy', () => {
 });
 
 describe('values', () => {
+    it("should sum one field times another over the records, such as a cart's price times its quantity", () => {
+        // Arrange
+        const state = { data: { cart: { a: { price: 2.5, qty: 2 }, b: { price: 10, qty: 3 }, c: { price: 4 } } } } as JsonObject;
+        const scope = { read: (path: string) => walk(state, path), trigger: undefined, captures: {} };
+
+        // Act
+        const total = evaluate("sum($.data.cart, 'price', 'qty')", scope);
+
+        // Assert: the record with no quantity adds nothing
+        expect(total).toBe(35);
+    });
+
     it('should evaluate expressions over state, names and functions', () => {
         const state = { data: { items: { a: { n: 2 }, b: { n: 3 } } } } as JsonObject;
         const scope = { read: (path: string) => walk(state, path), trigger: 4, captures: { task: 't1' } };

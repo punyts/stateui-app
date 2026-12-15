@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- **`sum` multiplies two fields.** `sum(map, field, times)` adds each record's `field` times its `times` field, such as a
+  cart's price times its quantity. Test: `src/core/logic/logic.test.ts`.
 - **A document may hold 20000 nodes.** `MAX_NODES` in `src/core/limits.ts` rises from 10000, so the shapes
   showcase board, 1091 composed shape trees and its own drawing, validates. Test: `src/core/limits.test.ts`.
 - **A large document validates and mounts in linear time.** `extractLinks` resolves every `#name` link against an

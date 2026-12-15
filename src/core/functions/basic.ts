@@ -13,6 +13,16 @@ function numbers(value: unknown, field?: unknown): number[] {
         .filter((item): item is number => typeof item === 'number' && Number.isFinite(item));
 }
 
+/** Each record's field times another of its fields (a line's price times its quantity), for the records that hold numbers in both */
+function products(value: unknown, field: unknown, times: string): number[] {
+    return entries(value).flatMap((item) => {
+        if (typeof field !== 'string' || !isObject(item as JsonValue)) return [];
+        const one = (item as JsonObject)[field];
+        const other = (item as JsonObject)[times];
+        return typeof one === 'number' && typeof other === 'number' && Number.isFinite(one * other) ? [one * other] : [];
+    });
+}
+
 /** The largest `n` of `random(seed, n)`: the hash gives 32 bits */
 const RANDOM_MAX = 2 ** 32;
 
@@ -65,7 +75,7 @@ export const BASIC_FUNCTIONS: Readonly<Record<string, (...args: unknown[]) => un
     size: (value) => (typeof value === 'string' || Array.isArray(value) ? value.length : entries(value).length),
     keys: (value) => (isObject(value as JsonValue) ? Object.keys(value as JsonObject) : Array.isArray(value) ? value.map((_, index) => index) : []),
     values: (value) => entries(value),
-    sum: (value, field) => numbers(value, field).reduce((total, item) => total + item, 0),
+    sum: (value, field, times) => (typeof times === 'string' ? products(value, field, times) : numbers(value, field)).reduce((total, item) => total + item, 0),
     min: (value, field) => (numbers(value, field).length === 0 ? null : Math.min(...numbers(value, field))),
     max: (value, field) => (numbers(value, field).length === 0 ? null : Math.max(...numbers(value, field))),
     count: (value, field, expected) =>
