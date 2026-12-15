@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- **A document may hold 20000 nodes.** `MAX_NODES` in `src/core/limits.ts` rises from 10000, so the shapes
+  showcase board, 1091 composed shape trees and its own drawing, validates. Test: `src/core/limits.test.ts`.
 - **A large document validates and mounts in linear time.** `extractLinks` resolves every `#name` link against an
   index of the tree's ids built once per root (`namedNodes`, a new `named` argument of `resolveTarget`) instead of
   walking the whole tree for each link. Validation resolves each composed tree once and hands the results to the
