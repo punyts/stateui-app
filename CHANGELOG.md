@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- **The core runtime package's gate rises to 263,400 bytes.** The panel's `stow` brings `core` to 263,286 bytes
+  gzipped (`runtime-bundle/build.ts`, `CORE_GZIP_LIMIT`). Covered by the bundle build.
 - **`sum` multiplies two fields.** `sum(map, field, times)` adds each record's `field` times its `times` field, such as a
   cart's price times its quantity. Test: `src/core/logic/logic.test.ts`.
 - **A document may hold 20000 nodes.** `MAX_NODES` in `src/core/limits.ts` rises from 10000, so the shapes

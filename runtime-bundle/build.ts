@@ -64,10 +64,11 @@ const HASH_LENGTH = 16;
  * and the text's placeholder reads (256,038 bytes), and by the secondary and tertiary tones and the eight categories
  * of the shared sheet, which every component's sheet carries (261,302 bytes), and by the effect and effect colour of
  * every drawing shape and the built-in depth paints (262,370 bytes), and by a node written again keeping its components' runtime
- * properties except those the new node sets (263,040 bytes). Those pages load `core` alone, so `core` stays small: a component
+ * properties except those the new node sets (263,040 bytes), and by the panel's `stow`, which moves a panel out past an edge
+ * (263,286 bytes). Those pages load `core` alone, so `core` stays small: a component
  * that pushes it past the gate belongs in another package
  */
-export const CORE_GZIP_LIMIT = 263_200;
+export const CORE_GZIP_LIMIT = 263_400;
 
 const PACKAGES_GLOBAL = '__stateuiPackages';
 const MODULES_GLOBAL = '__stateuiModules';
