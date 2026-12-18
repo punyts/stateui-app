@@ -26,6 +26,7 @@ export {
     MAX_CHAIN_DEPTH,
     MAX_DELAY,
     MAX_EFFECT_CACHE,
+    MAX_HISTORY_STEPS,
     NOTIFY_PREFIX,
     REQUEST_METHODS
 } from './types.js';
@@ -62,6 +63,7 @@ export type {
     LogicEdgeAnswer,
     LogicEdgeCall,
     LogicRequestAdapter,
+    LogicRevision,
     RequestMethod,
     LogicTableRow,
     LogicTraceEvent,

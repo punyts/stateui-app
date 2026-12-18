@@ -1,6 +1,12 @@
 # Changelog
 
 ## Unreleased
+- **The write effects keep an Undo history.** A `LogicRevision` with `history` (a state path) and `step` (a request
+  field) makes a write whose request carries the step a step of `{ undo, redo, replayed }` (at most
+  `MAX_HISTORY_STEPS`, 20); the step field is not sent. Writing `undo` or `redo` at `<history>.run` replays the
+  step's writes, each an effect and its request, and moves it to the other stack; a refused write, a write without a
+  step or a revision the history did not make empties both. `read` refuses `history` without `step`. The core
+  runtime package's gate is 265,600 bytes. Test: `request.test.ts` ("should … history …").
 - **A shape can say it takes children it arranges itself.** `takesChildren: true` in a state file marks a component
   that draws the nodes of its `children` with no `layout` (a toolbar, tabs); the catalog entry's `takesChildren` is
   true for it and for one with `childComponents`, so an editor can offer to add to it. Test: `catalog.test.ts`

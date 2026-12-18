@@ -402,3 +402,126 @@ describe('createLogicEngine: document writes', () => {
         expect(read.errors.map((error) => error.statePath)).toEqual(expect.arrayContaining(['$.logic.effects.run.revision', '$.logic.effects.shape.revision.from']));
     });
 });
+
+/** The editor's writes with a history: a request's undo field is its step */
+const HISTORY: LogicDocument = Object.freeze({
+    effects: Object.fromEntries(
+        Object.entries(WRITES.effects ?? {}).map(([name, effect]) => [name, { ...effect, revision: { ...(effect.revision as { at: string; from: string }), history: '$.data.editor.history', step: 'undo' } }])
+    )
+});
+
+describe('createLogicEngine: document write history', () => {
+    const write = (memory: ReturnType<typeof stateHost>, engine: ReturnType<typeof createLogicEngine>, path: string, value: JsonValue): void => {
+        memory.host.commit([{ path, value }]);
+        engine.changes([{ path, value }]);
+    };
+    const step = (what: string, operations: string[]): JsonValue => ({ what, back: [{ effect: 'nodes', request: { app: 'shop', operations } }] });
+
+    it('should keep a step answered, send its way back on undo and its way forward on redo', async () => {
+        // Arrange
+        const routes = heldRoutes();
+        const memory = stateHost({ data: { editor: { revision: 1 } } }, { request: routes.request });
+        const engine = createLogicEngine(HISTORY, memory.host);
+        engine.start();
+        write(memory, engine, '$.data.editor.nodes.request', { app: 'shop', operations: ['a'], undo: step('Set a', ['not a']) });
+        await flush();
+        routes.calls[0]?.answer({ status: 200, value: { revision: 2 } });
+        await flush();
+        const kept = memory.get('$.data.editor.history');
+
+        // Act
+        write(memory, engine, '$.data.editor.history.run', 'undo');
+        await flush();
+        const statusDuringUndo = memory.get('$.data.editor.nodes.status');
+        routes.calls[1]?.answer({ status: 200, value: { revision: 3 } });
+        await flush();
+        const undone = memory.get('$.data.editor.history');
+        write(memory, engine, '$.data.editor.history.run', 'redo');
+        await flush();
+        routes.calls[2]?.answer({ status: 200, value: { revision: 4 } });
+        await flush();
+
+        // Assert
+        expect(routes.calls.map((each) => each.call.body)).toEqual([
+            { operations: ['a'], revision: 1 },
+            { operations: ['not a'], revision: 2 },
+            { operations: ['a'], revision: 3 }
+        ]);
+        expect(kept).toEqual({ undo: [{ what: 'Set a', forward: [{ effect: 'nodes', request: { app: 'shop', operations: ['a'] } }], back: [{ effect: 'nodes', request: { app: 'shop', operations: ['not a'] } }] }], redo: [], replayed: 0 });
+        expect((statusDuringUndo as JsonObject)['state']).toBe('ready');
+        expect(undone).toMatchObject({ undo: [], redo: [{ what: 'Set a' }], replayed: 1 });
+        expect(memory.get('$.data.editor.history')).toMatchObject({ undo: [{ what: 'Set a' }], redo: [], replayed: 2 });
+        expect(memory.get('$.data.editor.revision')).toBe(4);
+    });
+
+    it('should empty the history after a write without a step, a conflict, or a revision no write left', async () => {
+        // Arrange
+        const routes = heldRoutes();
+        const memory = stateHost({ data: { editor: { revision: 1 } } }, { request: routes.request });
+        const engine = createLogicEngine(HISTORY, memory.host);
+        engine.start();
+        const keep = async (operations: string[], revision: number): Promise<void> => {
+            write(memory, engine, '$.data.editor.nodes.request', { app: 'shop', operations, undo: step('Set', ['back']) });
+            await flush();
+            routes.calls[routes.calls.length - 1]?.answer({ status: 200, value: { revision } });
+            await flush();
+        };
+        const sizes: number[] = [];
+        const size = (): number => ((memory.get('$.data.editor.history') as JsonObject)['undo'] as JsonValue[]).length;
+
+        // Act
+        await keep(['a'], 2);
+        sizes.push(size());
+        write(memory, engine, '$.data.editor.views.request', { app: 'shop', what: 'logic', units: [] });
+        await flush();
+        routes.calls[routes.calls.length - 1]?.answer({ status: 200, value: { appRevision: 3 } });
+        await flush();
+        sizes.push(size());
+        await keep(['b'], 4);
+        write(memory, engine, '$.data.editor.nodes.request', { app: 'shop', operations: ['c'], undo: step('Set', ['back']) });
+        await flush();
+        routes.calls[routes.calls.length - 1]?.answer({ status: 409, value: { message: 'changed elsewhere' } });
+        await flush();
+        sizes.push(size());
+        await keep(['d'], 5);
+        write(memory, engine, '$.data.editor.revision', 9);
+        await flush();
+        sizes.push(size());
+
+        // Assert
+        expect(sizes).toEqual([1, 0, 0, 0]);
+    });
+
+    it('should empty the history when a write of undo is refused', async () => {
+        // Arrange
+        const routes = heldRoutes();
+        const memory = stateHost({ data: { editor: { revision: 1 } } }, { request: routes.request });
+        const engine = createLogicEngine(HISTORY, memory.host);
+        engine.start();
+        write(memory, engine, '$.data.editor.nodes.request', { app: 'shop', operations: ['a'], undo: step('Set a', ['not a']) });
+        await flush();
+        routes.calls[0]?.answer({ status: 200, value: { revision: 2 } });
+        await flush();
+
+        // Act
+        write(memory, engine, '$.data.editor.history.run', 'undo');
+        await flush();
+        routes.calls[1]?.answer({ status: 400, value: { message: 'refused' } });
+        await flush();
+
+        // Assert
+        expect(memory.get('$.data.editor.history')).toEqual({ undo: [], redo: [], replayed: 1 });
+        expect(memory.get('$.data.editor.history.run')).toBeUndefined();
+    });
+
+    it('should refuse a history without the field that carries a step', () => {
+        // Arrange
+        const logic = { effects: { nodes: { ...WRITES.effects?.['nodes'], revision: { at: '$.data.v', from: 'revision', history: '$.data.h' } } } } as unknown as JsonValue;
+
+        // Act
+        const read = readLogic(logic);
+
+        // Assert
+        expect(read.errors.map((error) => error.statePath)).toContain('$.logic.effects.nodes.revision');
+    });
+});

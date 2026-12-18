@@ -274,9 +274,34 @@ export interface LogicEffect {
      * in the order requested and never abort one sent; each is sent with `revision` read from `at` as it leaves, and
      * an answer's `from` moves `at` on, never back
      */
-    revision?: { at: string; from: string };
+    revision?: LogicRevision;
     /** Where it runs in a Full-mode app; absent is `server` */
     runs?: LogicSide;
+}
+
+/** The most steps a document write history keeps: the oldest goes when one more is written */
+export const MAX_HISTORY_STEPS = 20;
+
+/**
+ * What makes a request effect a document write (`LogicEffect.revision`), and the history its writes keep for Undo.
+ *
+ * With `history` and `step`, the writes of the effects that name one `at` keep an Undo stack in state at `history`:
+ * `{ undo, redo, replayed }`, each step `{ what, forward, back }` with `forward` and `back` lists of
+ * `{ effect, request }` (an effect's name and the request it is sent). A request's `step` field, which is not sent,
+ * makes it a step: `{ what, back }`, `what` anything a page shows for it and `back` the writes that take it back; its
+ * own request is the way forward. A step answered is the next Undo (at most `MAX_HISTORY_STEPS`) and leaves nothing to
+ * redo; a write answered without one, a write refused as a conflict (409) and a revision at `at` that no answer left
+ * empty both stacks. Writing `undo` or `redo` at `<history>.run` sends the next step's writes back (or forward again)
+ * in order, each at the revision held then, without touching the effects' own request, status or value; done, the step
+ * moves to the other stack, a write refused empties both, and `replayed` counts up either way
+ */
+export interface LogicRevision {
+    at: string;
+    from: string;
+    /** The state path of the history the writes keep */
+    history?: string;
+    /** The name of the request field that carries a step, which is not sent */
+    step?: string;
 }
 
 /** What an effect function answers: records from `first` in the server's order, the total, or a value */

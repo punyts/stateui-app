@@ -6,7 +6,7 @@ import { pathSteps } from '@punyts/state';
 import { covers } from './working.js';
 import { EdgeFailure, edgeCall } from '../route/edge.js';
 import { edgeAnswer } from './request.js';
-import { MAX_EFFECT_CACHE } from './types.js';
+import { MAX_EFFECT_CACHE, MAX_HISTORY_STEPS } from './types.js';
 import type { LogicChange, LogicEffect, LogicEffectAnswer, LogicEffectError, LogicEffectInfo, LogicEffectStatus, LogicFailure, LogicHost, LogicWrite } from './types.js';
 
 /** The value as JSON with the keys of every object sorted, so equal values give equal text */
@@ -69,6 +69,31 @@ interface EffectState {
     seen: boolean;
     running?: { token: string; controller: AbortController };
     cache: Map<string, Cached>;
+}
+
+/** A document write waiting its turn: a request of the effect's own, with the step it carries, or a write of Undo or Redo (`done`) */
+interface WriteItem {
+    state: EffectState;
+    token: string;
+    request: JsonValue;
+    step?: JsonValue;
+    /** Told whether a write of Undo or Redo was made */
+    done?: (ok: boolean) => void;
+}
+
+interface WriteQueue {
+    busy: boolean;
+    items: WriteItem[];
+    running?: AbortController;
+}
+
+/** The effects that name one revision path: where their history is, the revision they know, and whether one replays */
+interface WriteGroup {
+    at: string;
+    history?: string;
+    /** The revision the group's writes left or last saw at `at` while none was out */
+    known?: number;
+    replaying: boolean;
 }
 
 const PRIMARY_KEY = (value: JsonValue | undefined): string | undefined =>
@@ -235,9 +260,58 @@ export function createEffectRunner(effects: Readonly<Record<string, LogicEffect>
     };
 
     /** The document writes waiting to be sent, by the revision path they share, and whether one of them is out */
-    const writeQueues = new Map<string, { busy: boolean; items: { state: EffectState; token: string; request: JsonValue }[]; running?: AbortController }>();
+    const writeQueues = new Map<string, WriteQueue>();
+    /** The document write groups, by the revision path their effects name as written: where each keeps its history */
+    const groups = new Map<string, WriteGroup>();
+    for (const state of states) {
+        const revision = state.effect.revision;
+        if (revision === undefined) continue;
+        const group = groups.get(revision.at) ?? { at: revision.at, replaying: false };
+        if (revision.history !== undefined && group.history === undefined) group.history = revision.history;
+        groups.set(revision.at, group);
+    }
+    const groupOf = (state: EffectState): WriteGroup | undefined => (state.effect.revision === undefined ? undefined : groups.get(state.effect.revision.at));
+    const queueOf = (path: string): WriteQueue => {
+        const queue = writeQueues.get(path) ?? { busy: false, items: [] };
+        writeQueues.set(path, queue);
+        return queue;
+    };
 
-    /** The revision an answer of a document write left, when it moves the held one on */
+    /** A group's history as state holds it; empty stacks when there is none */
+    const historyOf = (group: WriteGroup): { undo: JsonValue[]; redo: JsonValue[]; replayed: number } => {
+        const held = group.history === undefined ? undefined : host.get(at(group.history));
+        const list = (value: JsonValue | undefined): JsonValue[] => (Array.isArray(value) ? value : []);
+        if (!isObject(held)) return { undo: [], redo: [], replayed: 0 };
+        return { undo: list(held['undo']), redo: list(held['redo']), replayed: typeof held['replayed'] === 'number' ? held['replayed'] : 0 };
+    };
+    const writeHistory = (group: WriteGroup, name: string, next: { undo: JsonValue[]; redo: JsonValue[]; replayed: number }): void => {
+        if (group.history === undefined) return;
+        deps.apply(name, [{ path: at(group.history), value: next as unknown as JsonValue }], `${name} history`);
+    };
+    /** Empties both stacks of a group's history, when there is anything in them */
+    const forget = (group: WriteGroup, name: string): void => {
+        const held = historyOf(group);
+        if (held.undo.length === 0 && held.redo.length === 0) return;
+        writeHistory(group, name, { undo: [], redo: [], replayed: held.replayed });
+    };
+    /** A write answered: a step is the next Undo with nothing left to redo, and any other write empties the history */
+    const keepStep = (state: EffectState, item: WriteItem): void => {
+        const group = groupOf(state);
+        if (group === undefined || group.history === undefined) return;
+        const step = item.step;
+        if (!isObject(step) || !Array.isArray(step['back'])) {
+            forget(group, state.name);
+            return;
+        }
+        const held = historyOf(group);
+        const kept = { what: step['what'] ?? null, forward: [{ effect: state.name, request: item.request }], back: step['back'] };
+        writeHistory(group, state.name, { undo: [...held.undo, kept].slice(-MAX_HISTORY_STEPS), redo: [], replayed: held.replayed });
+    };
+
+    /**
+     * The revision an answer of a document write left, when it moves the held one on. The group knows it as one of its
+     * own, so the revision at `at` that it leaves (or that comes before the answer, over a sync) is not another's
+     */
     const revisionWrites = (state: EffectState, answer: LogicEffectAnswer): LogicWrite[] => {
         const revision = state.effect.revision;
         const value = answer.value;
@@ -245,8 +319,110 @@ export function createEffectRunner(effects: Readonly<Record<string, LogicEffect>
         const next = value[revision.from];
         const path = at(revision.at);
         const held = host.get(path);
-        if (typeof next !== 'number' || !Number.isFinite(next) || (typeof held === 'number' && next <= held)) return [];
+        if (typeof next !== 'number' || !Number.isFinite(next)) return [];
+        const group = groupOf(state);
+        if (group !== undefined) group.known = Math.max(next, typeof held === 'number' ? held : next);
+        if (typeof held === 'number' && next <= held) return [];
         return [{ path, value: next }];
+    };
+
+    /**
+     * Sends a step's writes of Undo (`undo`, its way back) or Redo (`redo`, its way forward), one after another in the
+     * group's queue. Done, the step moves to the other stack, unless another write emptied the history meanwhile; a
+     * write refused empties it. Either way `replayed` counts up, so a page reads what changed
+     */
+    const replay = (group: WriteGroup, direction: 'undo' | 'redo', name: string): void => {
+        if (group.replaying) return;
+        const held = historyOf(group);
+        const list = direction === 'undo' ? held.undo : held.redo;
+        const step = list[list.length - 1];
+        if (!isObject(step)) return;
+        const writes = step[direction === 'undo' ? 'back' : 'forward'];
+        if (!Array.isArray(writes)) return;
+        const path = at(group.at);
+        group.replaying = true;
+        const finish = (ok: boolean): void => {
+            group.replaying = false;
+            const now = historyOf(group);
+            const top = direction === 'undo' ? now.undo[now.undo.length - 1] : now.redo[now.redo.length - 1];
+            const same = top !== undefined && canonicalJson(top) === canonicalJson(step);
+            const replayed = now.replayed + 1;
+            if (!ok) writeHistory(group, name, { undo: [], redo: [], replayed });
+            else if (!same) writeHistory(group, name, { ...now, replayed });
+            else if (direction === 'undo') writeHistory(group, name, { undo: now.undo.slice(0, -1), redo: [...now.redo, step], replayed });
+            else writeHistory(group, name, { undo: [...now.undo, step], redo: now.redo.slice(0, -1), replayed });
+        };
+        const send = (index: number): void => {
+            if (index === writes.length) {
+                finish(true);
+                return;
+            }
+            const write = writes[index];
+            const target = isObject(write) && typeof write['effect'] === 'string' ? states.find((each) => each.name === write['effect']) : undefined;
+            const request = isObject(write) ? write['request'] : undefined;
+            if (target === undefined || target.effect.revision === undefined || at(target.effect.revision.at) !== path || !isObject(request)) {
+                finish(false);
+                return;
+            }
+            queueOf(path).items.push({ state: target, token: requestToken(request), request, done: (ok) => (ok ? send(index + 1) : finish(false)) });
+            drain(path);
+        };
+        send(0);
+    };
+
+    /** Sends a write of Undo or Redo: the revision moves on with its answer, and nothing of the effect's own is written */
+    const sendReplay = (path: string, item: WriteItem, request: JsonValue, next: () => void): void => {
+        const { state } = item;
+        const done = item.done as (ok: boolean) => void;
+        if (host.request === undefined) {
+            next();
+            done(false);
+            return;
+        }
+        const controller = new AbortController();
+        const queue = queueOf(path);
+        queue.running = controller;
+        let ok = false;
+        host.request(edgeCall(state.effect, cloneJson(request)), controller.signal)
+            .then((answer) => edgeAnswer(state.effect, answer))
+            .then(
+                (answer) => {
+                    if (deps.stopped()) return;
+                    const moved = revisionWrites(state, answer);
+                    if (moved.length > 0) deps.apply(state.name, moved, `${state.name} revision`);
+                    ok = true;
+                },
+                () => undefined
+            )
+            .finally(() => {
+                next();
+                if (!deps.stopped()) done(ok);
+            });
+    };
+
+    /**
+     * Watches a group's revision and history: a revision at `at` that no write of the group left, while none is out,
+     * empties the history; `undo` or `redo` written at `<history>.run` is taken (removed) and replayed
+     */
+    const watch = (group: WriteGroup, touched: readonly LogicChange[]): void => {
+        const name = states.find((state) => groupOf(state) === group)?.name ?? group.at;
+        const path = at(group.at);
+        if (touched.some((change) => covers(change.path, path) || covers(path, change.path))) {
+            const value = host.get(path);
+            const queue = writeQueues.get(path);
+            const idle = queue === undefined || (!queue.busy && queue.items.length === 0);
+            if (typeof value === 'number' && idle && !group.replaying) {
+                if (group.known !== undefined && value !== group.known) forget(group, name);
+                group.known = value;
+            }
+        }
+        if (group.history === undefined) return;
+        const run = `${at(group.history)}.run`;
+        if (!touched.some((change) => covers(change.path, run) || covers(run, change.path))) return;
+        const asked = host.get(run);
+        if (asked !== 'undo' && asked !== 'redo') return;
+        deps.apply(name, [{ path: run }], `${name} ${asked}`);
+        replay(group, asked, name);
     };
 
     /** Sends the next document write of a revision path once the one before it answered */
@@ -259,15 +435,19 @@ export function createEffectRunner(effects: Readonly<Record<string, LogicEffect>
         const { state, token } = item;
         const held = host.get(path);
         const request = isObject(item.request) ? { ...item.request, ...(typeof held === 'number' ? { revision: held } : {}) } : item.request;
-        const controller = new AbortController();
-        queue.running = controller;
-        deps.apply(state.name, [status(state, { token, state: 'loading' })], `${state.name} loading`);
-        if (isReported(REPORT.effect)) report(REPORT.effect, 'Effect started', { effect: state.name, run: runOf(state.effect) });
         const next = (): void => {
             queue.busy = false;
             queue.running = undefined;
             drain(path);
         };
+        if (item.done !== undefined) {
+            sendReplay(path, item, request, next);
+            return;
+        }
+        const controller = new AbortController();
+        queue.running = controller;
+        deps.apply(state.name, [status(state, { token, state: 'loading' })], `${state.name} loading`);
+        if (isReported(REPORT.effect)) report(REPORT.effect, 'Effect started', { effect: state.name, run: runOf(state.effect) });
         if (host.request === undefined) {
             deps.failed({ kind: 'effect', name: state.name, reason: 'no request adapter is given, so no route can be called' });
             deps.apply(state.name, failedWrites(state, token, new Error('no request adapter is given, so no route can be called')), `${state.name} failed`);
@@ -283,6 +463,7 @@ export function createEffectRunner(effects: Readonly<Record<string, LogicEffect>
                         answered(state, token, answer);
                         const moved = revisionWrites(state, answer);
                         if (moved.length > 0) deps.apply(state.name, moved, `${state.name} revision`);
+                        keepStep(state, item);
                         if (isReported(REPORT.effect)) report(REPORT.effect, 'Effect finished', { effect: state.name, run: runOf(state.effect) });
                     } catch (error) {
                         deps.apply(state.name, failedWrites(state, token, error), `${state.name} failed`);
@@ -292,6 +473,9 @@ export function createEffectRunner(effects: Readonly<Record<string, LogicEffect>
                     if (deps.stopped()) return;
                     if (isReported(REPORT.effect)) report(REPORT.effect, 'Effect failed', { effect: state.name, run: runOf(state.effect) });
                     deps.apply(state.name, failedWrites(state, token, error), `${state.name} failed`);
+                    // A conflict: the app changed elsewhere, so no step back fits it any more
+                    const group = groupOf(state);
+                    if (error instanceof EdgeFailure && error.status === 409 && group !== undefined) forget(group, state.name);
                 }
             )
             .finally(next);
@@ -317,9 +501,11 @@ export function createEffectRunner(effects: Readonly<Record<string, LogicEffect>
             state.token = token;
             if (token === undefined) return;
             const path = at(revision.at);
-            const queue = writeQueues.get(path) ?? { busy: false, items: [] };
-            writeQueues.set(path, queue);
-            queue.items.push({ state, token, request: value as JsonValue });
+            // A step rides in its own field, which is not sent
+            const field = revision.step;
+            const carries = field !== undefined && isObject(value) && Object.hasOwn(value, field);
+            const sent = carries ? Object.fromEntries(Object.entries(value as JsonObject).filter(([key]) => key !== field)) : (value as JsonValue);
+            queueOf(path).items.push({ state, token, request: sent as JsonValue, ...(carries ? { step: (value as JsonObject)[field as string] as JsonValue } : {}) });
             drain(path);
             return;
         }
@@ -372,6 +558,7 @@ export function createEffectRunner(effects: Readonly<Record<string, LogicEffect>
                 follow(state, touched);
                 request(state);
             }
+            for (const group of groups.values()) watch(group, touched);
         },
         info: () => states.map((state) => ({ name: state.name, ...(state.token === undefined ? {} : { token: state.token }), running: state.running !== undefined, cached: state.cache.size })),
         stop() {

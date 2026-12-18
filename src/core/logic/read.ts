@@ -704,8 +704,11 @@ class Reader {
             if (!Object.hasOwn(value, 'route')) this.shape(`${path}.revision`, 'a document write sends its revision to a route, so "revision" belongs to a request effect');
             if (!isObject(revision)) this.shape(`${path}.revision`, '"revision" must be { "at", "from" }: the state path that holds the revision and the field of an answer that carries the one it left');
             else {
-                this.unknownKeys(revision, ['at', 'from'], `${path}.revision`);
+                this.unknownKeys(revision, ['at', 'from', 'history', 'step'], `${path}.revision`);
                 this.effectPath(revision['at'], `${path}.revision.at`);
+                if (revision['history'] !== undefined) this.effectPath(revision['history'], `${path}.revision.history`);
+                if (revision['step'] !== undefined && (typeof revision['step'] !== 'string' || !INPUT_NAME.test(revision['step']))) this.shape(`${path}.revision.step`, '"step" must be the name of the request field that carries a step');
+                if ((revision['history'] === undefined) !== (revision['step'] === undefined)) this.shape(`${path}.revision`, 'a history needs both "history" (where it is kept) and "step" (the request field that carries a step)');
                 if (typeof revision['from'] !== 'string' || !INPUT_NAME.test(revision['from'])) this.shape(`${path}.revision.from`, '"from" must be the name of the answer\'s field that carries the revision');
             }
             if (cache !== undefined && cache !== 0) this.shape(`${path}.cache`, 'a document write is sent each time, so it keeps no cache');
