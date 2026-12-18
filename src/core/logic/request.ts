@@ -20,7 +20,7 @@ function failureReason(answer: LogicEdgeAnswer): string {
  * records; any other body is the answer's `value`
  */
 export function edgeAnswer(effect: Pick<LogicEffect, 'records' | 'window'>, answer: LogicEdgeAnswer): LogicEffectAnswer {
-    if (!Number.isInteger(answer.status) || answer.status < 200 || answer.status > 299) throw new EdgeFailure(failureReason(answer), answer.status);
+    if (!Number.isInteger(answer.status) || answer.status < 200 || answer.status > 299) throw new EdgeFailure(failureReason(answer), answer.status, answer.value);
     const body = answer.value;
     if ((effect.records !== undefined || effect.window !== undefined) && isObject(body) && Array.isArray(body['records'])) {
         return {

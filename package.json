@@ -19,6 +19,10 @@
             "default": "./dist/core/index.js"
         },
         "./tokens.json": "./dist/core/theme/tokens.default.json",
+        "./document": {
+            "types": "./dist/core/layout/document.d.ts",
+            "default": "./dist/core/layout/document.js"
+        },
         "./protocol": {
             "types": "./dist/runtime/protocol.d.ts",
             "default": "./dist/runtime/protocol.js"

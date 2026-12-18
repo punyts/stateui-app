@@ -3,6 +3,7 @@ import type { ComponentLibrary } from '../../core/resolve/index.js';
 import type { AppDocument, JsonValue } from '../../core/types.js';
 import type { DispatchHooks, RaisedReport } from '../on/types.js';
 import type { MountedApp, MountOptions } from '../mount/types.js';
+import type { InspectedNode } from '../../runtime/messages.js';
 
 /**
  * The event an `embeddedApp` raises on its own element to have an app mounted inside it. Bubbles and is composed; the
@@ -69,6 +70,17 @@ export interface EmbeddedApp {
     grant?(grant: string): void;
     /** Raises the app event `message.<name>` in the app with the JSON payload; absent when the host takes no messages */
     message?(name: string, payload: JsonValue | undefined): void;
+    /**
+     * Calls `changed` with the app's assembled document now and with each new one the host gets; returns the function
+     * that stops it. Absent when the host keeps the document to itself
+     */
+    document?(changed: (document: JsonValue) => void): () => void;
+    /**
+     * Follows where some nodes of the app are: `report` gets their descriptions now and each time they move or change
+     * size, every rect in the app's own pixels; a node not on screen is left out. A new call replaces the last and an
+     * empty list stops; returns the function that stops it. Absent when the host cannot measure the app
+     */
+    measure?(paths: readonly string[], report: (nodes: readonly InspectedNode[]) => void): () => void;
     /** Unmounts the app and stops following anything; safe to call more than once */
     dispose(): void;
 }

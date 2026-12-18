@@ -18,6 +18,11 @@ export interface Link {
      * The component creates that property after links are applied, so until then it is an alias of `$.runtime.empty`
      */
     exposed?: string;
+    /**
+     * Set by the mount on a node reference in a row template that names a node of the row itself: it is applied per slot
+     * (`resolveRowLinks` resolves it against the slot's own nodes), so it goes back into the template as written
+     */
+    row?: true;
 }
 
 export interface ExtractResult {
@@ -55,6 +60,11 @@ export interface ExtractOptions extends ReferenceOptions {
      * in the whole app; the first ancestor's node should hold the tree at `path`, so a `#name` search finds it there
      */
     ancestors?: readonly { node: Node; path: string }[];
+    /**
+     * Leaves the links inside a row template of the tree as written (`<-key`): set for a slot, whose own row templates
+     * (a drawRepeat's in a list's row) bind their `$row` to their own records, not to the slot's
+     */
+    keepRowTemplates?: boolean;
 }
 
 export interface RowLinkOptions extends ReferenceOptions {

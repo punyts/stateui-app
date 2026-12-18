@@ -165,7 +165,7 @@ describe('createLogicEngine: request effects', () => {
         expect(memory.get('$.data.screens.error')).toBeUndefined();
     });
 
-    it('should write the reason and the HTTP status at the error path when the route refuses', async () => {
+    it('should write the reason, the HTTP status and the answer at the error path when the route refuses', async () => {
         // Arrange
         const memory = stateHost({ data: { screens: { request: { app: 'shop' } } } }, { request: () => Promise.resolve({ status: 404, value: { error: 'no such app' } }) });
 
@@ -174,7 +174,7 @@ describe('createLogicEngine: request effects', () => {
         await flush();
 
         // Assert
-        expect(memory.get('$.data.screens.error')).toEqual({ reason: 'no such app', status: 404 });
+        expect(memory.get('$.data.screens.error')).toEqual({ reason: 'no such app', status: 404, value: { error: 'no such app' } });
         expect(memory.get('$.data.screens.status')).toEqual(expect.objectContaining({ state: 'error', reason: 'no such app' }));
     });
 
@@ -274,5 +274,131 @@ describe('review fixes: request effects', () => {
             '$.logic.effects.records.records.into',
             '$.logic.effects.browser.value'
         ]);
+    });
+});
+
+const WRITES: LogicDocument = Object.freeze({
+    effects: {
+        nodes: {
+            request: '$.data.editor.nodes.request',
+            method: 'POST',
+            route: '/edit/{app}/nodes',
+            status: '$.data.editor.nodes.status',
+            value: '$.data.editor.nodes.value',
+            error: '$.data.editor.nodes.error',
+            revision: { at: '$.data.editor.revision', from: 'revision' }
+        },
+        views: {
+            request: '$.data.editor.views.request',
+            method: 'POST',
+            route: '/edit/{app}/views/{what}',
+            status: '$.data.editor.views.status',
+            value: '$.data.editor.views.value',
+            error: '$.data.editor.views.error',
+            revision: { at: '$.data.editor.revision', from: 'appRevision' }
+        }
+    }
+}) as LogicDocument;
+
+/** A route adapter whose calls answer when the test says so */
+function heldRoutes() {
+    const calls: { call: LogicEdgeCall; signal: AbortSignal; answer(value: LogicEdgeAnswer): void }[] = [];
+    const request = (call: LogicEdgeCall, signal: AbortSignal): Promise<LogicEdgeAnswer> =>
+        new Promise((resolve) => {
+            calls.push({ call, signal, answer: resolve });
+        });
+    return { calls, request };
+}
+
+describe('createLogicEngine: document writes', () => {
+    const send = (memory: ReturnType<typeof stateHost>, engine: ReturnType<typeof createLogicEngine>, path: string, value: JsonValue): void => {
+        memory.host.commit([{ path, value }]);
+        engine.changes([{ path, value }]);
+    };
+
+    it('should send document writes one at a time, each at the revision the one before it left', async () => {
+        // Arrange
+        const routes = heldRoutes();
+        const memory = stateHost({ data: { editor: { revision: 4 } } }, { request: routes.request });
+        const engine = createLogicEngine(WRITES, memory.host);
+        engine.start();
+
+        // Act
+        send(memory, engine, '$.data.editor.nodes.request', { app: 'shop', operations: ['a'] });
+        send(memory, engine, '$.data.editor.views.request', { app: 'shop', what: 'logic', units: ['b'] });
+        await flush();
+        const sentFirst = routes.calls.length;
+        routes.calls[0]?.answer({ status: 200, value: { revision: 5 } });
+        await flush();
+        routes.calls[1]?.answer({ status: 200, value: { appRevision: 6 } });
+        await flush();
+
+        // Assert
+        expect(sentFirst).toBe(1);
+        expect(routes.calls.map((each) => each.call)).toEqual([
+            { method: 'POST', path: '/edit/shop/nodes', body: { operations: ['a'], revision: 4 } },
+            { method: 'POST', path: '/edit/shop/views/logic', body: { units: ['b'], revision: 5 } }
+        ]);
+        expect(memory.get('$.data.editor.revision')).toBe(6);
+    });
+
+    it('should send a newer request after the one out, never aborting it', async () => {
+        // Arrange
+        const routes = heldRoutes();
+        const memory = stateHost({ data: { editor: { revision: 1 } } }, { request: routes.request });
+        const engine = createLogicEngine(WRITES, memory.host);
+        engine.start();
+
+        // Act
+        send(memory, engine, '$.data.editor.nodes.request', { app: 'shop', operations: ['a'] });
+        await flush();
+        send(memory, engine, '$.data.editor.nodes.request', { app: 'shop', operations: ['b'] });
+        await flush();
+        const aborted = routes.calls[0]?.signal.aborted;
+        routes.calls[0]?.answer({ status: 200, value: { revision: 2 } });
+        await flush();
+
+        // Assert
+        expect(aborted).toBe(false);
+        expect(routes.calls.map((each) => (each.call.body as JsonObject)['operations'])).toEqual([['a'], ['b']]);
+        expect((routes.calls[1]?.call.body as JsonObject)['revision']).toBe(2);
+    });
+
+    it('should keep the held revision when an answer carries an older one, and go on after a refusal', async () => {
+        // Arrange
+        const routes = heldRoutes();
+        const memory = stateHost({ data: { editor: { revision: 9 } } }, { request: routes.request });
+        const engine = createLogicEngine(WRITES, memory.host);
+        engine.start();
+
+        // Act
+        send(memory, engine, '$.data.editor.nodes.request', { app: 'shop', operations: ['a'] });
+        send(memory, engine, '$.data.editor.views.request', { app: 'shop', what: 'locale', writes: [] });
+        await flush();
+        routes.calls[0]?.answer({ status: 409, value: { message: 'changed elsewhere' } });
+        await flush();
+        routes.calls[1]?.answer({ status: 200, value: { appRevision: 3 } });
+        await flush();
+
+        // Assert
+        expect(memory.get('$.data.editor.nodes.error')).toEqual({ reason: 'changed elsewhere', status: 409, value: { message: 'changed elsewhere' } });
+        expect(routes.calls).toHaveLength(2);
+        expect(memory.get('$.data.editor.revision')).toBe(9);
+    });
+
+    it('should refuse a revision on an effect that calls no route, and a malformed one', () => {
+        // Arrange
+        const logic = {
+            effects: {
+                run: { request: '$.data.r', run: '$.functions.host.f', status: '$.data.s', revision: { at: '$.data.v', from: 'revision' } },
+                shape: { request: '$.data.r', method: 'POST', route: '/x', status: '$.data.s', revision: { at: '$.data.v', from: 3, extra: 1 } }
+            }
+        } as unknown as JsonValue;
+
+        // Act
+        const read = readLogic(logic);
+
+        // Assert
+        expect(read.errors.map((error) => error.statePath)).toEqual(expect.arrayContaining(['$.logic.effects.run.revision', '$.logic.effects.shape.revision.from']));
     });
 });

@@ -294,11 +294,23 @@ export function createDispatcher(options: DispatcherOptions): Dispatcher {
         run(type, payload, found.chain, { owner, rowPath: copy.rowPath });
     }
 
+    /**
+     * The node a raised path is: its own path in the runtime branch, its runtime twin, or the runtime node an alias
+     * names (a repeat's `slots.<key>`, which aliases its row nodes), so a row's node runs with its row
+     */
+    function nodePathOf(path: string): string {
+        if (path.startsWith(RUNTIME_NODES)) return path;
+        const twin = runtimeTwin(path);
+        if (twin !== undefined) return twin;
+        const resolved = store.resolve(path);
+        return resolved.startsWith(RUNTIME_NODES) ? resolved : path;
+    }
+
     function handle(event: Event): void {
         const raised = raisedBy(event, tags, store);
         if (!raised) return;
         const payload: unknown = event instanceof CustomEvent ? event.detail : undefined;
-        const path = raised.path.startsWith(RUNTIME_NODES) ? raised.path : (runtimeTwin(raised.path) ?? raised.path);
+        const path = nodePathOf(raised.path);
         const shape = shapeOf(payload);
         if (shape !== undefined) {
             runShape(event.type, payload, raised.path, path, shape);
@@ -417,7 +429,7 @@ function jsonOf(value: unknown): JsonValue | undefined {
      */
     function runKey(events: readonly string[], event: KeyboardEvent): boolean {
         const raised = raisedBy(event, tags, store);
-        const start = raised === undefined ? undefined : raised.path.startsWith(RUNTIME_NODES) ? raised.path : (runtimeTwin(raised.path) ?? raised.path);
+        const start = raised === undefined ? undefined : nodePathOf(raised.path);
         const found = start === undefined ? undefined : locate(start);
         const tries: { chain: Frame[]; found?: { owner?: Frame[]; rowPath?: string } }[] = [];
         if (found) {

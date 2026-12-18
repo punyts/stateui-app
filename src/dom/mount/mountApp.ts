@@ -8,7 +8,7 @@ import { FunctionTable, functionPaths } from '../../core/functions/index.js';
 import type { BuildError } from '../../core/errors/index.js';
 import type { Link } from '../../core/links/index.js';
 import { DEFAULT_LOCALE, extractBaseOverlay } from '../../core/locale/index.js';
-import { RUNTIME_PATHS, applyLinks, disposeLinks, extractLinks, isLinkApplied } from '../../core/links/index.js';
+import { RUNTIME_PATHS, applyLinks, disposeLinks, extractLinks, isLinkApplied, setStoreLibrary } from '../../core/links/index.js';
 import { cloneJson, entryShape, resolveNode } from '../../core/resolve/index.js';
 import { APP_COMPONENT, ROUTE_PATH, initialRoute, isPageTarget, isRouteRefusal, pageHref, routeTo, screenPath } from '../../core/route/index.js';
 import type { RouteState } from '../../core/route/index.js';
@@ -135,6 +135,9 @@ function removeLinked(tree: Node, links: readonly Link[], treePath = APP_PATH): 
 }
 
 const ROW_LINK_TARGET = /^\$row(\.|$)/;
+
+/** A link a slot makes: to `$row`, or a reference to a node of the row itself */
+const isRowLink = (link: Link): boolean => link.row === true || ROW_LINK_TARGET.test(link.target);
 
 /** The `childComponents` of the slot of `parent` that holds the node at `path`; undefined when the slot lists none */
 function slotAccepts(library: ComponentLibrary, parent: { node: Node; path: string } | undefined, path: string): readonly string[] | undefined {
@@ -308,8 +311,8 @@ export function mountApp(
     const resolved = resolveNode(cloneJson(document.app as unknown as JsonObject) as Node, library, document.composed);
     const extracted = extractLinks(resolved.node, { library, instances: resolved.instances });
     if (!isValid(extracted.errors)) return failed([...errors, ...extracted.errors]);
-    const rowLinks = extracted.links.filter((link) => ROW_LINK_TARGET.test(link.target));
-    const appLinks = extracted.links.filter((link) => !ROW_LINK_TARGET.test(link.target));
+    const rowLinks = extracted.links.filter(isRowLink);
+    const appLinks = extracted.links.filter((link) => !isRowLink(link));
     removeLinked(extracted.tree, extracted.links);
     const baseOverlay = extractBaseOverlay(extracted.tree, extracted.linkedPaths);
     restoreRowLinks(extracted.tree, rowLinks);
@@ -325,8 +328,8 @@ export function mountApp(
         Object.assign(resolved.instances, one.instances);
         const links = extractLinks(one.node, { library, instances: resolved.instances, path });
         if (!isValid(links.errors)) return failed([...errors, ...links.errors]);
-        const rows = links.links.filter((link) => ROW_LINK_TARGET.test(link.target));
-        appLinks.push(...links.links.filter((link) => !ROW_LINK_TARGET.test(link.target)));
+        const rows = links.links.filter(isRowLink);
+        appLinks.push(...links.links.filter((link) => !isRowLink(link)));
         removeLinked(links.tree, links.links, path);
         screenBaseOverlays = { ...screenBaseOverlays, [name]: extractBaseOverlay(links.tree, links.linkedPaths, path) };
         restoreRowLinks(links.tree, rows, path);
@@ -373,6 +376,7 @@ export function mountApp(
     }
 
     const store = createStore<AppState>(context.state);
+    setStoreLibrary(store, library);
     store.protect(RUNTIME_PATHS.empty);
     if (context.state.route !== undefined) store.protect(ROUTE_PATH);
 
@@ -597,8 +601,8 @@ export function mountApp(
             Object.assign(instances, one.instances);
             const extracted = extractLinks(one.node, { library, instances, path, ancestors });
             if (!isValid(extracted.errors)) return extracted.errors;
-            const rows = extracted.links.filter((link) => ROW_LINK_TARGET.test(link.target));
-            const links = extracted.links.filter((link) => !ROW_LINK_TARGET.test(link.target));
+            const rows = extracted.links.filter(isRowLink);
+            const links = extracted.links.filter((link) => !isRowLink(link));
             removeLinked(extracted.tree, extracted.links, path);
             restoreRowLinks(extracted.tree, rows, path);
             dropLinks(path);

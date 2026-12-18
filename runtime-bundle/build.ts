@@ -65,10 +65,12 @@ const HASH_LENGTH = 16;
  * of the shared sheet, which every component's sheet carries (261,302 bytes), and by the effect and effect colour of
  * every drawing shape and the built-in depth paints (262,370 bytes), and by a node written again keeping its components' runtime
  * properties except those the new node sets (263,040 bytes), and by the panel's `stow`, which moves a panel out past an edge
- * (263,286 bytes). Those pages load `core` alone, so `core` stays small: a component
+ * (263,286 bytes), and by a row's references to its own nodes, which each slot resolves with the library the mount
+ * keeps for its store (263,511 bytes), and by a refused route's answer kept on its failure, a store alias made under an
+ * aliased parent kept at the parent's target and the runtime nodes a written node keeps (265,254 bytes). Those pages load `core` alone, so `core` stays small: a component
  * that pushes it past the gate belongs in another package
  */
-export const CORE_GZIP_LIMIT = 263_400;
+export const CORE_GZIP_LIMIT = 265_400;
 
 const PACKAGES_GLOBAL = '__stateuiPackages';
 const MODULES_GLOBAL = '__stateuiModules';
@@ -222,7 +224,8 @@ function packageSource(name: PackageName, components: readonly CatalogComponent[
 /** The entry of a package other than `core`: it sets the package's entry of `__stateuiPackages` */
 /**
  * The lines that publish modules on `__stateuiModules` for the packages that load later, each under its short id and
- * marked as an ES module so a default import reads its `default`
+ * marked as an ES module so a default import reads its `default`. Two keys can name one module object (a barrel and
+ * the file it re-exports), so the mark is set once
  */
 function publishLines(published: readonly string[], ids: ReadonlyMap<string, string>): string[] {
     if (published.length === 0) return [];
@@ -230,7 +233,7 @@ function publishLines(published: readonly string[], ids: ReadonlyMap<string, str
         ...published.map((key, index) => `import * as module${index} from ${JSON.stringify(join(ROOT, key))};`),
         `const modules = (globalThis.${MODULES_GLOBAL} ??= {});`,
         `for (const [id, module] of [${published.map((key, index) => `[${JSON.stringify(ids.get(key))}, module${index}]`).join(', ')}]) {`,
-        `    Object.defineProperty(module, '__esModule', { value: true });`,
+        `    if (!Object.hasOwn(module, '__esModule')) Object.defineProperty(module, '__esModule', { value: true });`,
         '    modules[id] = module;',
         '}'
     ];

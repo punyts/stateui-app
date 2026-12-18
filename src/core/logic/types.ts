@@ -268,6 +268,13 @@ export interface LogicEffect {
     value?: string;
     /** How many answers to keep in memory, by token; a request with a kept token refills the window with no call */
     cache?: number;
+    /**
+     * Makes a request effect a document write: `at` is the state path that holds the document's revision and `from` the
+     * field of an answer that carries the revision the write left. The effects that name one `at` send one at a time
+     * in the order requested and never abort one sent; each is sent with `revision` read from `at` as it leaves, and
+     * an answer's `from` moves `at` on, never back
+     */
+    revision?: { at: string; from: string };
     /** Where it runs in a Full-mode app; absent is `server` */
     runs?: LogicSide;
 }
@@ -280,10 +287,14 @@ export interface LogicEffectAnswer {
     value?: JsonValue;
 }
 
-/** What an effect writes at its `error` path when it fails: the reason, and for a request effect the HTTP status */
+/**
+ * What an effect writes at its `error` path when it fails: the reason, and for a request effect the HTTP status and the
+ * route's answer to the refusal (which says what was refused)
+ */
 export interface LogicEffectError {
     reason: string;
     status?: number;
+    value?: JsonValue;
 }
 
 /** A call of a browser edge route that a request effect asks the host's adapter to make */

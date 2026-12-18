@@ -66,7 +66,9 @@ class Extractor {
         if (isNode) this.enter(value as TreeNode, path);
         const copy: JsonObject = {};
         for (const [key, item] of Object.entries(value)) {
-            if (key.startsWith(PREFIXES.link)) {
+            if (key.startsWith(PREFIXES.link) && this.options.keepRowTemplates && this.rowOwner !== undefined) {
+                copy[key] = item;
+            } else if (key.startsWith(PREFIXES.link)) {
                 this.record(path, key.slice(PREFIXES.link.length), item);
             } else if (key === RESERVED_KEYS.on && isNode) {
                 copy[key] = item;
@@ -101,12 +103,21 @@ class Extractor {
      * in, not the slot. Undefined when the node does not exist or its shape has no such property, or the property is
      * content or a runtime property it does not expose. Without a library the reference stays as written
      */
-    private reference(target: string): { target: string; exposed?: string; stored?: true } | undefined {
+    private reference(target: string): { target: string; exposed?: string; stored?: true; row?: true } | undefined {
         if (this.options.library === undefined) return { target };
         const parsed = parseTarget(target);
+        // In a row template, a name of a node of the row itself is that node in each slot: the slot resolves it
+        const row = this.options.owner === undefined && this.rowOwner !== undefined ? this.frames.slice(this.rowOwner + 1) : [];
+        if (parsed?.form === 'named' && row[0] && this.property(resolveTarget(parsed, row, row[0].path)) !== undefined) {
+            return { target, row: true };
+        }
         const chain =
             this.options.owner ?? (this.rowOwner === undefined ? this.frames : this.frames.slice(0, this.rowOwner + 1));
-        const located = parsed ? resolveTarget(parsed, chain, chain[0]?.path ?? ROOT_PATH, undefined, this.named) : undefined;
+        return this.property(parsed ? resolveTarget(parsed, chain, chain[0]?.path ?? ROOT_PATH, undefined, this.named) : undefined);
+    }
+
+    /** A located property as a link target, as `reference` gives it; undefined when it is not one a link may reach */
+    private property(located: ReturnType<typeof resolveTarget>): { target: string; exposed?: string; stored?: true } | undefined {
         if (located?.kind !== 'property') return undefined;
         const property = shapeOf(this.options, located.node.component)?.properties[located.property];
         if (property === undefined || property.kind === 'content') return undefined;
@@ -159,6 +170,10 @@ class Extractor {
             return;
         }
         const resolved = this.reference(target);
+        if (resolved?.row === true) {
+            this.links.push({ statePath: path, key, target, row: true });
+            return;
+        }
         if (resolved === undefined) {
             this.errors.push(buildError('SUI-LINK-MISSING', { target, path, statePath: path }));
             return;
@@ -205,11 +220,13 @@ export function extractLinks(resolvedTree: Node, options: ExtractOptions = {}): 
  * `rowPath` `$.runtime.nodes.app.orders.slots.3.row` the target `$row.customer` becomes
  * `$.runtime.nodes.app.orders.slots.3.row.customer`. Those links are fixed aliases created once per slot with
  * `allowMissing`: a missing field reads as `undefined` and updates when it appears. Only `row` is ever
- * re-pointed. Node references resolve like in `extractLinks`; pass `owner` (the chain of the record view, the view
- * last) so they resolve against it and not against the slot's own nodes. Other targets are returned as written
+ * re-pointed. With `library` a node reference resolves against the slot's own nodes (the mount keeps in a template
+ * only the references that name a node of the row), or against `owner` (the chain of the record view, the view last)
+ * when given. The links inside the slot's own row templates (a drawRepeat's) stay in the tree as written. Other
+ * targets are returned as written
  */
 export function resolveRowLinks(rowNode: Node, rowPath: string, options: RowLinkOptions = {}): ExtractResult {
-    const result = extractLinks(rowNode, { ...options, path: options.path ?? rowPath.slice(0, rowPath.lastIndexOf('.')) });
+    const result = extractLinks(rowNode, { ...options, keepRowTemplates: true, path: options.path ?? rowPath.slice(0, rowPath.lastIndexOf('.')) });
     const links = result.links.map((link): Link => {
         if (!ROW_TARGET.test(link.target)) return link;
         return { ...link, target: `${rowPath}${link.target.slice('$row'.length)}`, allowMissing: true };

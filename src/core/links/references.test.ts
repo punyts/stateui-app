@@ -275,6 +275,53 @@ describe('extractLinks with node references', () => {
         expect(result.errors).toEqual([]);
         expect(result.links.map((link) => link.target)).toEqual([`${ORDERS}.current.id`, `${ORDERS}.slots.3.row.name`]);
     });
+
+    it('should keep a reference to a node of the row for each slot, and resolve it against the slot', () => {
+        // Arrange
+        const app: Node = {
+            component: 'panel',
+            children: {
+                orders: {
+                    component: 'records',
+                    row: {
+                        component: 'panel',
+                        children: {
+                            inner: { component: 'records', '@id': 'inner' },
+                            detail: { component: 'descriptionList', '<-value': '#inner.current', '<-other': '#orders.current' }
+                        }
+                    }
+                }
+            }
+        };
+        const slot = `${ORDERS}.slots.3`;
+
+        // Act
+        const mounted = extract(app);
+        const resolved = resolveRowLinks(
+            { component: 'panel', children: { inner: { component: 'records', '@id': 'inner' }, detail: { component: 'descriptionList', '<-value': '#inner.current' } } },
+            `${slot}.row`,
+            { library: LIBRARY, path: slot }
+        );
+
+        // Assert
+        expect(mounted.links.find((link) => link.key === 'value')).toEqual({ statePath: `${'$.app.children.orders.row'}.children.detail`, key: 'value', target: '#inner.current', row: true });
+        expect(mounted.links.find((link) => link.key === 'other')?.target).toBe(`${ORDERS}.current`);
+        expect(resolved.errors).toEqual([]);
+        expect(resolved.links.map((link) => link.target)).toEqual([`${slot}.children.inner.current`]);
+    });
+
+    it("should leave the links of a slot's own row templates as written", () => {
+        // Arrange
+        const slot = `${ORDERS}.slots.3`;
+        const row: Node = { component: 'records', row: { component: 'descriptionList', '<-value': '$row.name' } };
+
+        // Act
+        const result = resolveRowLinks(row, `${slot}.row`, { library: LIBRARY, path: slot });
+
+        // Assert
+        expect(result.links).toEqual([]);
+        expect((result.tree.row as Record<string, unknown>)['<-value']).toBe('$row.name');
+    });
 });
 
 describe('a link by node reference', () => {

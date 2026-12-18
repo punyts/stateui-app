@@ -33,7 +33,7 @@ const RULE_KEYS = ['when', 'do', 'runs', 'onLoad'];
 const TABLE_KEYS = ['inputs', 'outputs', 'rows', 'runs'];
 const INPUT_KEYS = ['path', 'value', 'values', 'breaks'];
 const COMPUTE_KEYS = ['inputs', 'run', 'outputs', 'runs'];
-const EFFECT_KEYS = ['request', 'run', 'method', 'route', 'status', 'error', 'records', 'window', 'value', 'cache', 'runs'];
+const EFFECT_KEYS = ['request', 'run', 'method', 'route', 'status', 'error', 'records', 'window', 'value', 'cache', 'revision', 'runs'];
 const UNIT_KEYS = ['machines', 'rules', 'tables', 'computes', 'effects'] as const;
 const TRIGGER_KEYS = ['path', 'result', 'is', 'was', 'if', 'after', 'debounce'];
 const INPUT_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
@@ -659,7 +659,7 @@ class Reader {
 
     effect(value: JsonValue, path: string): LogicEffect | undefined {
         if (!isObject(value)) {
-            this.shape(path, 'an effect must be an object { "request", "run" or "method" and "route", "status", "error", "records", "window", "value", "cache" }');
+            this.shape(path, 'an effect must be an object { "request", "run" or "method" and "route", "status", "error", "records", "window", "value", "cache", "revision" }');
             return undefined;
         }
         const before = this.errors.length;
@@ -699,6 +699,17 @@ class Reader {
             this.shape(`${path}.cache`, `"cache" must be a whole number of answers from 0 to ${MAX_EFFECT_CACHE}`);
         }
         if (cache !== undefined && cache !== 0 && records === undefined) this.shape(`${path}.cache`, 'a cache refills the window from the records map, so it needs "records"');
+        const revision = value['revision'];
+        if (revision !== undefined) {
+            if (!Object.hasOwn(value, 'route')) this.shape(`${path}.revision`, 'a document write sends its revision to a route, so "revision" belongs to a request effect');
+            if (!isObject(revision)) this.shape(`${path}.revision`, '"revision" must be { "at", "from" }: the state path that holds the revision and the field of an answer that carries the one it left');
+            else {
+                this.unknownKeys(revision, ['at', 'from'], `${path}.revision`);
+                this.effectPath(revision['at'], `${path}.revision.at`);
+                if (typeof revision['from'] !== 'string' || !INPUT_NAME.test(revision['from'])) this.shape(`${path}.revision.from`, '"from" must be the name of the answer\'s field that carries the revision');
+            }
+            if (cache !== undefined && cache !== 0) this.shape(`${path}.cache`, 'a document write is sent each time, so it keeps no cache');
+        }
         return this.errors.length === before ? (value as unknown as LogicEffect) : undefined;
     }
 

@@ -93,7 +93,7 @@ export type { ExposedPath, ExposesIssue, ParsedComposed } from './convention/com
 export { scanLibrary } from './convention/scanLibrary.js';
 export type { ScanResult } from './convention/scanLibrary.js';
 export type { ComponentFiles, ComponentTier, FileMap, ScannedComponent } from './convention/types.js';
-export { RUNTIME_PATHS, applyLinks, disposeLinks, extractLinks, resolveRowLinks, runtimePath } from './links/index.js';
+export { RUNTIME_PATHS, applyLinks, disposeLinks, extractLinks, resolveRowLinks, runtimePath, setStoreLibrary, storeLibrary } from './links/index.js';
 export type { ExtractOptions, ExtractResult, Link, LinkStore, ReferenceOptions, RowLinkOptions } from './links/index.js';
 export { PROTOTYPE_KEYS, checkComposedNames, cloneJson, entryShape, isPrototypeKey, mergeValues, resolveNode } from './resolve/index.js';
 export type {

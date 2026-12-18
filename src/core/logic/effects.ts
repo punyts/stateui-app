@@ -104,7 +104,9 @@ export function createEffectRunner(effects: Readonly<Record<string, LogicEffect>
     const failedWrites = (state: EffectState, token: string, error: unknown): LogicWrite[] => {
         const reason = error instanceof Error ? error.message : String(error);
         const code = error instanceof EdgeFailure ? error.status : undefined;
-        return [status(state, { token, state: 'error', reason }), ...errorWrites(state, { reason, ...(code === undefined ? {} : { status: code }) })];
+        const value = error instanceof EdgeFailure ? error.value : undefined;
+        // The error before the status, as an answer's value comes before its ready: who waits on the status finds it
+        return [...errorWrites(state, { reason, ...(code === undefined ? {} : { status: code }), ...(value === undefined ? {} : { value }) }), status(state, { token, state: 'error', reason })];
     };
 
     /** The record view's records property and key field */
@@ -232,7 +234,70 @@ export function createEffectRunner(effects: Readonly<Record<string, LogicEffect>
             );
     };
 
-    /** Acts on a new request: cancels the running call, then answers from the cache or calls */
+    /** The document writes waiting to be sent, by the revision path they share, and whether one of them is out */
+    const writeQueues = new Map<string, { busy: boolean; items: { state: EffectState; token: string; request: JsonValue }[]; running?: AbortController }>();
+
+    /** The revision an answer of a document write left, when it moves the held one on */
+    const revisionWrites = (state: EffectState, answer: LogicEffectAnswer): LogicWrite[] => {
+        const revision = state.effect.revision;
+        const value = answer.value;
+        if (revision === undefined || !isObject(value)) return [];
+        const next = value[revision.from];
+        const path = at(revision.at);
+        const held = host.get(path);
+        if (typeof next !== 'number' || !Number.isFinite(next) || (typeof held === 'number' && next <= held)) return [];
+        return [{ path, value: next }];
+    };
+
+    /** Sends the next document write of a revision path once the one before it answered */
+    const drain = (path: string): void => {
+        const queue = writeQueues.get(path);
+        if (!queue || queue.busy || deps.stopped()) return;
+        const item = queue.items.shift();
+        if (!item) return;
+        queue.busy = true;
+        const { state, token } = item;
+        const held = host.get(path);
+        const request = isObject(item.request) ? { ...item.request, ...(typeof held === 'number' ? { revision: held } : {}) } : item.request;
+        const controller = new AbortController();
+        queue.running = controller;
+        deps.apply(state.name, [status(state, { token, state: 'loading' })], `${state.name} loading`);
+        if (isReported(REPORT.effect)) report(REPORT.effect, 'Effect started', { effect: state.name, run: runOf(state.effect) });
+        const next = (): void => {
+            queue.busy = false;
+            queue.running = undefined;
+            drain(path);
+        };
+        if (host.request === undefined) {
+            deps.failed({ kind: 'effect', name: state.name, reason: 'no request adapter is given, so no route can be called' });
+            deps.apply(state.name, failedWrites(state, token, new Error('no request adapter is given, so no route can be called')), `${state.name} failed`);
+            next();
+            return;
+        }
+        host.request(edgeCall(state.effect, cloneJson(request)), controller.signal)
+            .then((answer) => edgeAnswer(state.effect, answer))
+            .then(
+                (answer) => {
+                    if (deps.stopped()) return;
+                    try {
+                        answered(state, token, answer);
+                        const moved = revisionWrites(state, answer);
+                        if (moved.length > 0) deps.apply(state.name, moved, `${state.name} revision`);
+                        if (isReported(REPORT.effect)) report(REPORT.effect, 'Effect finished', { effect: state.name, run: runOf(state.effect) });
+                    } catch (error) {
+                        deps.apply(state.name, failedWrites(state, token, error), `${state.name} failed`);
+                    }
+                },
+                (error: unknown) => {
+                    if (deps.stopped()) return;
+                    if (isReported(REPORT.effect)) report(REPORT.effect, 'Effect failed', { effect: state.name, run: runOf(state.effect) });
+                    deps.apply(state.name, failedWrites(state, token, error), `${state.name} failed`);
+                }
+            )
+            .finally(next);
+    };
+
+    /** Acts on a new request: cancels the running call, then answers from the cache or calls; a document write waits its turn */
     const request = (state: EffectState): void => {
         const value = host.get(at(state.effect.request));
         const token = value === undefined ? undefined : requestToken(value);
@@ -246,6 +311,18 @@ export function createEffectRunner(effects: Readonly<Record<string, LogicEffect>
             }
         }
         if (token === state.token) return;
+        const revision = state.effect.revision;
+        if (revision !== undefined) {
+            // A document write is never cancelled: one cut off may still have been made
+            state.token = token;
+            if (token === undefined) return;
+            const path = at(revision.at);
+            const queue = writeQueues.get(path) ?? { busy: false, items: [] };
+            writeQueues.set(path, queue);
+            queue.items.push({ state, token, request: value as JsonValue });
+            drain(path);
+            return;
+        }
         if (state.running !== undefined && isReported(REPORT.effect)) report(REPORT.effect, 'Effect cancelled', { effect: state.name, run: runOf(state.effect) });
         state.running?.controller.abort();
         state.running = undefined;
@@ -299,6 +376,7 @@ export function createEffectRunner(effects: Readonly<Record<string, LogicEffect>
         info: () => states.map((state) => ({ name: state.name, ...(state.token === undefined ? {} : { token: state.token }), running: state.running !== undefined, cached: state.cache.size })),
         stop() {
             for (const state of states) state.running?.controller.abort();
+            for (const queue of writeQueues.values()) queue.running?.abort();
         }
     };
 }

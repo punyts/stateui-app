@@ -14,7 +14,9 @@ export const MAX_ROUTE_LENGTH = 512;
 export class EdgeFailure extends Error {
     constructor(
         message: string,
-        readonly status?: number
+        readonly status?: number,
+        /** The route's answer to the refused call, when it sent one */
+        readonly value?: JsonValue
     ) {
         super(message);
     }
