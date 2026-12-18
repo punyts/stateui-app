@@ -75,6 +75,11 @@ export interface RootCatalogEntry extends EntryBase, ShapeExtras, SearchKeys {
     commands: string[];
     /** True when a node of this component may carry `layout` */
     layout: boolean;
+    /**
+     * True when the component draws its `children` itself in an arrangement of its own (`takesChildren`, or a
+     * `childComponents` list), so an editor offers to add to it as to a component with `layout`
+     */
+    takesChildren: boolean;
 }
 
 /** The catalog entry of a composed component: its default tree, without the `exposes` key, and the exposed paths */
@@ -118,6 +123,11 @@ export interface Catalog {
     locales: string[];
     /** The theme tokens a node override may set and the shipped overlays; see `buildThemeSection` */
     theme: ThemeSection;
+    /**
+     * The properties of each shared shape partial (`paint`, `transform`, `motion`…) by its name, so a reader can tell
+     * the properties a component merged from a partial from its own
+     */
+    partials: Record<string, string[]>;
 }
 
 const SIZES: Readonly<Record<string, CatalogSize>> = {
@@ -305,6 +315,7 @@ export function rootEntry(component: ScannedComponent, shape: CatalogShape, size
             events: shape.events,
             commands: shape.commands,
             layout: shape.layout,
+            ...(shape.takesChildren === true ? { takesChildren: true } : {}),
             ...(shape.childComponents === undefined ? {} : { childComponents: shape.childComponents }),
             ...(shape.commandValues === undefined ? {} : { commandValues: shape.commandValues }),
             ...(shape.commandNeeds === undefined ? {} : { commandNeeds: shape.commandNeeds }),
@@ -319,6 +330,7 @@ export function rootEntry(component: ScannedComponent, shape: CatalogShape, size
         events: shape.events,
         commands: shape.commands,
         layout: shape.layout,
+        takesChildren: shape.takesChildren === true || shape.childComponents !== undefined,
         locales: Object.keys(component.locales),
         example: exampleNode(component.name, shape),
         ...extrasOf(shape)
@@ -378,10 +390,11 @@ export function composedEntry(
 /** The catalog and the text of `catalog.json`: entries sorted by name, the list of languages sorted, the theme section, four-space indent, LF newline at the end */
 export function emitCatalog(
     entries: readonly ComponentCatalogEntry[],
-    theme: ThemeSection
+    theme: ThemeSection,
+    partials: Record<string, string[]> = {}
 ): { catalog: Catalog; text: string } {
     const components = [...entries].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
     const locales = [...new Set(components.flatMap((entry) => entry.locales))].sort();
-    const catalog: Catalog = { components, locales, theme };
+    const catalog: Catalog = { components, locales, theme, partials };
     return { catalog, text: `${JSON.stringify(catalog, null, 4)}\n` };
 }

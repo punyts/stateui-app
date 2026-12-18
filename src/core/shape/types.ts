@@ -206,6 +206,12 @@ export interface Shape {
     /** True when the component lays out children, so a node may carry `layout` */
     layout: boolean;
     /**
+     * True when the component draws the nodes of its `children` itself, in an arrangement of its own and with no
+     * `layout` (a toolbar's row, the panels of tabs). A component with `childComponents` takes children too. Absent
+     * when the component takes none of its own
+     */
+    takesChildren?: boolean;
+    /**
      * The placement fields a node under this component may carry, when the component has no `layout` (tabs: `_tab`,
      * `icon`, `badge`). Absent when the component declares none; a shape cannot have both `layout` and `placement`
      */

@@ -1,6 +1,13 @@
 # Changelog
 
 ## Unreleased
+- **A shape can say it takes children it arranges itself.** `takesChildren: true` in a state file marks a component
+  that draws the nodes of its `children` with no `layout` (a toolbar, tabs); the catalog entry's `takesChildren` is
+  true for it and for one with `childComponents`, so an editor can offer to add to it. Test: `catalog.test.ts`
+  ("should say a component takes children …").
+- **The catalog lists the shared shape partials' properties.** `catalog.json`'s `partials` names each partial's
+  properties, so a reader can tell the properties a component merged from `paint`, `transform` or `motion` from its
+  own. Test: `build.test.ts` ("should merge the shared shape partials …").
 - **The core runtime package's gate rises to 263,400 bytes.** The panel's `stow` brings `core` to 263,286 bytes
   gzipped (`runtime-bundle/build.ts`, `CORE_GZIP_LIMIT`). Covered by the bundle build.
 - **`sum` multiplies two fields.** `sum(map, field, times)` adds each record's `field` times its `times` field, such as a

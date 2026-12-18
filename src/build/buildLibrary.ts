@@ -33,6 +33,24 @@ import { emitOverlay, inFile, overlayFileName, readOverlay } from './overlays.js
 import type { ReadOverlay } from './overlays.js';
 import type { BuildOptions, BuildResult, BuiltComponent } from './types.js';
 
+/** The property names of each shared shape partial, by name; a partial that does not parse has none */
+function partialProperties(partials: ShapePartials): Record<string, string[]> {
+    const names: Record<string, string[]> = {};
+    for (const [name, source] of [...partials].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
+        let value: unknown = source;
+        if (typeof source === 'string') {
+            try {
+                value = JSON.parse(source);
+            } catch {
+                value = undefined;
+            }
+        }
+        const properties = typeof value === 'object' && value !== null ? (value as Record<string, unknown>)['properties'] : undefined;
+        names[name] = typeof properties === 'object' && properties !== null ? Object.keys(properties) : [];
+    }
+    return names;
+}
+
 async function listFiles(root: string, relative = ''): Promise<string[]> {
     const entries = await readdir(join(root, relative), { withFileTypes: true });
     const paths: string[] = [];
@@ -400,7 +418,7 @@ export async function buildLibrary(sourceDir: string, outDir: string, options: B
     output.set('index.d.ts', emitIndexTypes());
     const themeSection = buildThemeSection({ descriptions: options.tokenDescriptions });
     errors.push(...themeSection.errors);
-    const { catalog, text } = emitCatalog(entries, themeSection.theme);
+    const { catalog, text } = emitCatalog(entries, themeSection.theme, partialProperties(partials));
     output.set('catalog.json', text);
 
     const files = [...output.keys()].sort();

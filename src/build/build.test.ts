@@ -360,7 +360,8 @@ describe('buildLibrary', () => {
 
         expect(result.errors).toEqual([]);
         expect(result.catalog.components.map((entry) => entry.tier)).toEqual(['root', 'shape']);
-        expect(result.catalog).toEqual(expected.catalog);
+        expect({ ...result.catalog, partials: {} }).toEqual(expected.catalog);
+        expect(result.catalog.partials).toEqual({ paint: ['fill', 'stroke'] });
         const marked = result.catalog.components.find((entry) => entry.name === 'marker');
         expect(marked?.tier === 'shape' && marked.shape.properties.stroke?.default).toBe('black');
     });

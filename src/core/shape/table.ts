@@ -701,6 +701,14 @@ export const SHAPE_KEYS: readonly KeyRule<Shape>[] = [
         }
     },
     {
+        name: 'takesChildren',
+        type: 'boolean',
+        required: false,
+        rule(value, shape) {
+            if (value === true) shape.takesChildren = true;
+        }
+    },
+    {
         name: 'placement',
         type: 'object',
         required: false,

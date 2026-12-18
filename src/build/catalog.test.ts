@@ -147,6 +147,21 @@ describe('rootEntry', () => {
 
         for (const key of ['tokens', 'placement', 'exposes']) expect(keys).not.toContain(key);
     });
+
+    it('should say a component takes children when its shape says so or lists the components its children may be', () => {
+        // Arrange
+        const strip = parsed({ summary: 'x', takesChildren: true });
+        const list = parsed({ summary: 'x', childComponents: ['item'] });
+        const leaf = parsed({ summary: 'x' });
+
+        // Act
+        const entries = [strip, list, leaf].map((each) => rootEntry(scanned('table'), each, 'atom'));
+
+        // Assert
+        expect(entries.map((entry) => entry.takesChildren)).toEqual([true, true, false]);
+        expect(entries[0]?.shape.takesChildren).toBe(true);
+        expect('takesChildren' in (entries[2]?.shape ?? {})).toBe(false);
+    });
 });
 
 describe('shared and own properties', () => {

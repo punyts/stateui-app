@@ -142,6 +142,7 @@
             "events": [],
             "commands": [],
             "layout": false,
+            "takesChildren": false,
             "locales": [],
             "example": {
                 "component": "fieldRow"
@@ -241,6 +242,7 @@
             ],
             "commands": [],
             "layout": false,
+            "takesChildren": false,
             "locales": [],
             "example": {
                 "component": "textLabel"
@@ -2172,5 +2174,6 @@
                 }
             ]
         }
-    }
+    },
+    "partials": {}
 }
