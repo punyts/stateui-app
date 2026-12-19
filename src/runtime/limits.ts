@@ -9,8 +9,8 @@ export const MAX_NONCE_LENGTH = 128;
 /** Longest change id, in characters */
 export const MAX_CHANGE_ID_LENGTH = 128;
 
-/** Largest `load`: a document (1 MiB), its data snapshot (512 KiB), articulation and icons, with room for the envelope */
-export const MAX_LOAD_BYTES = 3 * 1024 * 1024;
+/** Largest `load`: a document at its limit (16 MiB), its data snapshot, articulation and icons, with room for the envelope */
+export const MAX_LOAD_BYTES = 24 * 1024 * 1024;
 
 /**
  * Largest `write` message: one segment of a media record as base64url text (2 MiB of bytes is about 2.7 MiB of text)

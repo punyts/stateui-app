@@ -24,7 +24,7 @@ function documentOfBytes(bytes: number): AppDocument {
 
 describe('closed limits', () => {
     it('chooses the documented values', () => {
-        expect([MAX_NODES, MAX_DEPTH, MAX_DOCUMENT_BYTES, MAX_DATA_BYTES]).toEqual([20000, 32, 4194304, 3145728]);
+        expect([MAX_NODES, MAX_DEPTH, MAX_DOCUMENT_BYTES, MAX_DATA_BYTES]).toEqual([20000, 32, 16777216, 12582912]);
     });
 
     it('accepts a small document', () => {

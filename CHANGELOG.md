@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+- **A document may be 16 MiB, its data 12 MiB and a `load` 24 MiB.** `MAX_DOCUMENT_BYTES` went from 4 MiB to
+  16 MiB, `MAX_DATA_BYTES` from 3 MiB to 12 MiB and `MAX_LOAD_BYTES` from 3 MiB to 24 MiB, so an app over large shared
+  datasets (the business catalog's diagram, 6 MB) loads. Test: `src/core/limits.test.ts`.
 - **The logic engine reads each value once per turn, and the runtime observes each watched node once.** A mounted
   app's logic copies a read from the store's stored value where no alias lies below it (`peek`) and shares it until the
   logic writes, a change reaches it or the turn ends; the runtime observes only nodes not observed yet, so watching
