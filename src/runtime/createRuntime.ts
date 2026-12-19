@@ -233,7 +233,8 @@ export interface RuntimeCore {
  * - `ping` is answered with `pong`, and `inspect` with `inspected` (the nodes on screen, for an editor over the frame).
  * - `command` runs a component command with the runner the dispatcher uses for `on` (`target` is a `$.app` node path;
  *   the other system commands are refused). `locale` applies a language overlay (`switchLocale`,
- *   from the document's `locales` and `options.componentOverlays`) and leaves `$.data` alone. `theme` applies the
+ *   from the document's `locales` and `options.componentOverlays`) and leaves `$.data` alone. `theme` with the kind `theme`
+ *   switches the active theme (`$.theme.active.theme`; a name the app does not have is set back), and otherwise applies the
  *   overlay `name` of `kind` (`applyOverlay`: the overlays `themeOverlays` layers for the theme active then, the
  *   `appThemes` entry `$.theme.active.theme` names or else the document's `theme.tokens` and `themes`). A failure posts `error` and changes nothing. With no application mounted these,
  *   `write` and `event` are counted as `unhandled`.
@@ -643,6 +644,11 @@ export function createRuntime(options: RuntimeCoreOptions): RuntimeCore {
         const store = mounted?.store;
         if (!store) {
             dropped.unhandled += 1;
+            return;
+        }
+        // The kind `theme` switches the active theme of an app with `appThemes`, as a picker linked to it does
+        if (message.kind === THEME_KEY) {
+            store.set(`$.theme.active.${THEME_KEY}` as never, message.name as never);
             return;
         }
         // `system` is no overlay: written as the active name, the mode (or motion) follows the device again

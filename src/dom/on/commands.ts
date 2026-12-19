@@ -76,7 +76,8 @@ function isRowValue(value: JsonValue | undefined): value is string {
 
 /**
  * A command's argument: the value at `from` when it is set, else `value`, where `$row` and `$row.path` are read from
- * the record the slot shows and anything else is as written
+ * the record the slot shows, also inside an object or a list (an intent naming the row's fields), and anything else is
+ * as written
  */
 function valueOf(command: OnCommand, context: CommandContext): JsonValue | undefined {
     if (command.from !== undefined) {
@@ -87,10 +88,12 @@ function valueOf(command: OnCommand, context: CommandContext): JsonValue | undef
         return read === undefined ? undefined : cloneJson(read as JsonValue);
     }
     const value = command.value;
-    if (!isRowValue(value)) return value;
-    if (context.rowPath === undefined) throw new CommandFailure(`${value} is used outside a row template`);
-    const read: unknown = context.store.get(`${context.rowPath}${value.slice('$row'.length)}`);
-    return read as JsonValue | undefined;
+    if (isRowValue(value)) {
+        if (context.rowPath === undefined) throw new CommandFailure(`${value} is used outside a row template`);
+        const read: unknown = context.store.get(`${context.rowPath}${value.slice('$row'.length)}`);
+        return read as JsonValue | undefined;
+    }
+    return value !== null && typeof value === 'object' ? withRows(value, context) : value;
 }
 
 /** `navigate` params: `$row` and `$row.path` values read from the record the slot shows, at any depth */

@@ -95,6 +95,26 @@ export function componentNames(value: unknown, found: Set<string> = new Set()): 
     return found;
 }
 
+/** A path of a component's function, which names the component (`$.components.<component>.functions.<name>`) */
+const FUNCTION_PATH = /^\$\.components\.([A-Za-z][A-Za-z0-9]*)\.functions\./;
+
+/**
+ * The components whose functions `value` runs: every string at any depth that is the path of a component's function,
+ * as a logic unit names one in `run` or `function`. A page whose logic runs them needs their package, though it may
+ * draw none of them
+ */
+export function functionComponents(value: unknown, found: Set<string> = new Set()): Set<string> {
+    if (typeof value === 'string') {
+        const named = FUNCTION_PATH.exec(value);
+        if (named) found.add(named[1] as string);
+    } else if (Array.isArray(value)) {
+        for (const item of value) functionComponents(item, found);
+    } else if (isRecord(value)) {
+        for (const item of Object.values(value)) functionComponents(item, found);
+    }
+    return found;
+}
+
 /**
  * The component whose package draws vector images. A node that sets or links a property with the `vectorImage`
  * validator (an `image` or `avatar` drawn from shapes) needs that package, though its own component is in another
@@ -188,7 +208,10 @@ export function createPackageSet(window: Window, options: PackageSetOptions): Pa
         functions: () => catalogs.slice(),
         prepare(values) {
             const names = new Set<string>();
-            for (const value of values) componentNames(value, names);
+            for (const value of values) {
+                componentNames(value, names);
+                if (isRecord(value)) functionComponents(value['logic'], names);
+            }
             if (values.some((value) => setsVectorImage(value, library))) names.add(VECTOR_COMPONENT);
             const packages = new Set([...names].flatMap((component) => owner.get(component) ?? []));
             if (options.manifest[LOGIC_PACKAGE] !== undefined && values.some(hasLogic)) packages.add(LOGIC_PACKAGE);

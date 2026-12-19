@@ -364,6 +364,43 @@ describe('createLogicEngine: document writes', () => {
         expect((routes.calls[1]?.call.body as JsonObject)['revision']).toBe(2);
     });
 
+    it('should take a null request as none, so clearing a write sends nothing more', async () => {
+        // Arrange
+        const routes = heldRoutes();
+        const memory = stateHost({ data: { editor: { revision: 1 } } }, { request: routes.request });
+        const engine = createLogicEngine(WRITES, memory.host);
+        engine.start();
+
+        // Act
+        send(memory, engine, '$.data.editor.nodes.request', { app: 'shop', operations: ['a'] });
+        await flush();
+        send(memory, engine, '$.data.editor.nodes.request', null);
+        routes.calls[0]?.answer({ status: 200, value: { revision: 2 } });
+        await flush();
+        send(memory, engine, '$.data.editor.nodes.request', { app: 'shop', operations: ['b'] });
+        await flush();
+
+        // Assert
+        expect(routes.calls.map((each) => (each.call.body as JsonObject)['operations'])).toEqual([['a'], ['b']]);
+    });
+
+    it('should fail a write its route cannot take and send the next one', async () => {
+        // Arrange
+        const routes = heldRoutes();
+        const memory = stateHost({ data: { editor: { revision: 1 } } }, { request: routes.request });
+        const engine = createLogicEngine(WRITES, memory.host);
+        engine.start();
+
+        // Act
+        send(memory, engine, '$.data.editor.nodes.request', { operations: ['a'] });
+        send(memory, engine, '$.data.editor.views.request', { app: 'shop', what: 'logic', units: ['b'] });
+        await flush();
+
+        // Assert
+        expect((memory.get('$.data.editor.nodes.status') as JsonObject)['state']).toBe('error');
+        expect(routes.calls.map((each) => each.call.path)).toEqual(['/edit/shop/views/logic']);
+    });
+
     it('should keep the held revision when an answer carries an older one, and go on after a refusal', async () => {
         // Arrange
         const routes = heldRoutes();

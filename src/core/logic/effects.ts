@@ -7,7 +7,7 @@ import { covers } from './working.js';
 import { EdgeFailure, edgeCall } from '../route/edge.js';
 import { edgeAnswer } from './request.js';
 import { MAX_EFFECT_CACHE, MAX_HISTORY_STEPS } from './types.js';
-import type { LogicChange, LogicEffect, LogicEffectAnswer, LogicEffectError, LogicEffectInfo, LogicEffectStatus, LogicFailure, LogicHost, LogicWrite } from './types.js';
+import type { LogicChange, LogicEdgeCall, LogicEffect, LogicEffectAnswer, LogicEffectError, LogicEffectInfo, LogicEffectStatus, LogicFailure, LogicHost, LogicWrite } from './types.js';
 
 /** The value as JSON with the keys of every object sorted, so equal values give equal text */
 export function canonicalJson(value: JsonValue): string {
@@ -454,7 +454,16 @@ export function createEffectRunner(effects: Readonly<Record<string, LogicEffect>
             next();
             return;
         }
-        host.request(edgeCall(state.effect, cloneJson(request)), controller.signal)
+        let edge: LogicEdgeCall;
+        try {
+            edge = edgeCall(state.effect, cloneJson(request));
+        } catch (error) {
+            // A request the route cannot take fails its effect; the queue goes on
+            deps.apply(state.name, failedWrites(state, token, error), `${state.name} failed`);
+            next();
+            return;
+        }
+        host.request(edge, controller.signal)
             .then((answer) => edgeAnswer(state.effect, answer))
             .then(
                 (answer) => {
@@ -484,7 +493,8 @@ export function createEffectRunner(effects: Readonly<Record<string, LogicEffect>
     /** Acts on a new request: cancels the running call, then answers from the cache or calls; a document write waits its turn */
     const request = (state: EffectState): void => {
         const value = host.get(at(state.effect.request));
-        const token = value === undefined ? undefined : requestToken(value);
+        // A null request is none, as an absent one is: a page clears a request by writing null
+        const token = value === undefined || value === null ? undefined : requestToken(value);
         if (!state.seen) {
             state.seen = true;
             // an answer already in state (a reload, another window) is kept
