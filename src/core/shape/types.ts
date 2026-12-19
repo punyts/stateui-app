@@ -1,3 +1,4 @@
+import type { PropertyCondition } from './condition.js';
 import type { ComponentCategory, RuntimePackageName } from './categories.js';
 import type { ComponentToken } from '../theme/types.js';
 import type { JsonValue } from '../types.js';
@@ -148,6 +149,16 @@ export interface PropertyShape {
     row: boolean;
     /** True when the property is a runtime property other nodes may link to by node reference (`#orders.current`) */
     exposed: boolean;
+    /** The conditions on the component's other properties under which it reads this one; absent means always */
+    appliesWhen?: PropertyCondition[];
+    /** The property is the component's state, which it writes back as it is used (a drawer's `open`, a field's `value`) */
+    state?: true;
+    /** A content property that adds a part of the component (a title, a caption) when it is filled in */
+    part?: true;
+    /** A content property that names one of the component's own controls or is one of its messages */
+    wording?: true;
+    /** The component or the page around it writes the property, and logic or a link reads it: it is linked, never typed */
+    written?: true;
     /** Set on a `node` property: the components the slot accepts; a node of any other component in it is `SUI-NODE-CHILD`. Absent means any */
     childComponents?: string[];
 }

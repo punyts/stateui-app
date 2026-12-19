@@ -69,6 +69,29 @@ function plain(value: unknown): JsonValue | undefined {
 export function startBrowserLogic(options: BrowserLogicOptions): (() => void) | undefined {
     const { store, document } = options;
     if (document.logic === undefined) return undefined;
+    /**
+     * A plain copy of what the store holds at a path, read as the store holds it where no alias lies at or below it:
+     * copying a large value (a node, a part read) through the store's proxies costs a proxy per object; a path with an
+     * alias below it is read through them, so the copy shows what each alias reaches
+     */
+    const held = (path: string): JsonValue | undefined => {
+        const target = store.resolve(path);
+        const aliased = store.aliases(path).length > 0 || (target !== path && store.aliases(target).length > 0);
+        return plain(aliased ? store.get(path) : store.peek(path));
+    };
+    /**
+     * The logic's reads, copied once and shared until the logic writes, a change reaches it, or the turn ends: the engine
+     * reads a changed value once for every unit and match, and only reads what it gets
+     */
+    const reads = new Map<string, JsonValue | undefined>();
+    const forget = (): void => reads.clear();
+    const read = (path: string): JsonValue | undefined => {
+        if (reads.has(path)) return reads.get(path);
+        if (reads.size === 0) queueMicrotask(forget);
+        const value = held(path);
+        reads.set(path, value);
+        return value;
+    };
     const trees: Record<string, ResolvedTree> = {};
     for (const [name, screen] of Object.entries(document.screens ?? {})) {
         const result = resolveNode(cloneJson(screen.root as unknown as JsonValue) as unknown as Node, options.library, document.composed, { path: `$.screens.${name}` });
@@ -104,9 +127,9 @@ export function startBrowserLogic(options: BrowserLogicOptions): (() => void) | 
         ...(options.request ? { request: options.request } : {}),
         ...(options.leave ? { leave: options.leave } : {}),
         ...(options.command ? { command: options.command } : {}),
-        get: (path) => (beforeChange?.has(path) ? beforeChange.get(path) : plain(store.get(path))),
+        get: (path) => (beforeChange?.has(path) ? beforeChange.get(path) : read(path)),
         commit(writes: readonly LogicWrite[]) {
-            const before = writes.map((write) => plain(store.get(write.path)));
+            const before = writes.map((write) => read(write.path));
             const done: number[] = [];
             try {
                 writes.forEach((one, position) => {
@@ -116,6 +139,8 @@ export function startBrowserLogic(options: BrowserLogicOptions): (() => void) | 
             } catch (error) {
                 for (const position of done.reverse()) write((writes[position] as LogicWrite).path, before[position]);
                 throw error;
+            } finally {
+                forget();
             }
         },
         resolve: index.resolve,
@@ -166,12 +191,13 @@ export function startBrowserLogic(options: BrowserLogicOptions): (() => void) | 
         if (kept.length > 0) engine.changes(kept);
     };
     const listener = (path: string, value: unknown, oldValue: unknown, action: string, origin?: string): void => {
+        forget();
         const synced = origin === SYNC_ORIGIN && options.side !== undefined;
         if ((origin !== undefined && !synced) || action.endsWith('-child') || action === 'relink') return;
         if (synced && BRANCH.test(path)) return;
         if (store.resolve(path) !== path) return;
         const old = plain(oldValue);
-        const change: LogicChange = action === 'delete' || value === undefined ? { path } : { path, value: plain(value) as JsonValue };
+        const change: LogicChange = action === 'delete' || value === undefined ? { path } : { path, value: held(path) as JsonValue };
         if (old !== undefined) change.previous = old;
         // The app's own writes (a press, a field) are explicit; a synced change is the result of other logic, as the logic's own are
         if (!synced) change.explicit = true;
@@ -188,6 +214,7 @@ export function startBrowserLogic(options: BrowserLogicOptions): (() => void) | 
         stopped = true;
         engine.stop();
         store.off(watched, listener);
+        reads.clear();
     };
 }
 

@@ -1,6 +1,20 @@
 # Changelog
 
 ## Unreleased
+- **The logic engine reads each value once per turn, and the runtime observes each watched node once.** A mounted
+  app's logic copies a read from the store's stored value where no alias lies below it (`peek`) and shares it until the
+  logic writes, a change reaches it or the turn ends; the runtime observes only nodes not observed yet, so watching
+  goes quiet. Selecting a node in the editor went from about 600 ms to about 150 ms. Test:
+  `src/runtime/startRuntime.browser.test.ts`, "should go quiet once the watched nodes are observed, observing none
+  again while nothing changes".
+- **Property shapes say when they apply and what they are: `appliesWhen`, `state`, `part`, `wording`, `written`.**
+  `appliesWhen` is one condition or a list on another property of the component (`equals`, `notEquals`, `oneOf`,
+  `set`), read by `propertyApplies` and `waitsFor` (`core/shape/condition.ts`, exported from `/core` and `/document`);
+  a linked property's condition holds, and a condition on a property that does not apply fails. The build checks each
+  condition (the property exists, the value fits, no cycle) and the markers' combinations. `ui_validate` warns with
+  `SUI-STATE-UNUSED` when a node sets a property to other than its default where it does not apply. The inspector
+  groups start with State and end with Wording. The core runtime gate is 267 400 bytes. Test:
+  `src/core/shape/condition.test.ts`.
 - **Pattern params name fields of a model: `field`, `fields` and `codes`.** A param names with `of` the param it reads
   its model from; `pick` chooses the field a model gives (`label`, `text`, `date`, `end`, `code`, `number`, `parent`; on
   `fields` only `number`), `rows` the paths written as `$row.<field>`, `count` how many fields, and `each` the entry

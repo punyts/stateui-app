@@ -7,6 +7,7 @@ import { tokenLayer } from '../theme/defaults.js';
 import { PREFIXES, RESERVED_KEYS } from '../types.js';
 import type { JsonValue } from '../types.js';
 import { fitsProperty, typesOf } from './fit.js';
+import { readConditions } from './condition.js';
 import { COMMAND_NEEDS, MAX_PATTERN_LENGTH, MAX_SUMMARY_LENGTH, PAYLOAD_KINDS, PROPERTY_TYPES } from './types.js';
 import type { CommandNeed, PayloadKind, PropertyShape, PropertyType, Shape } from './types.js';
 import type { ComponentToken } from '../theme/types.js';
@@ -309,6 +310,29 @@ export const PROPERTY_KEYS: readonly KeyRule<PropertyDraft>[] = [
         }
     },
     {
+        name: 'appliesWhen',
+        type: 'any',
+        required: false,
+        rule(value, draft, context) {
+            const conditions = readConditions(value);
+            if (conditions === undefined) {
+                context.errors.push(invalid(context, 'appliesWhen'));
+                return;
+            }
+            draft.appliesWhen = conditions;
+        }
+    },
+    ...(['state', 'part', 'wording', 'written'] as const).map(
+        (name): KeyRule<PropertyDraft> => ({
+            name,
+            type: 'boolean',
+            required: false,
+            rule(value, draft) {
+                if (value === true) draft[name] = true;
+            }
+        })
+    ),
+    {
         name: 'childComponents',
         type: 'array',
         required: false,
@@ -338,6 +362,11 @@ function checkCombination(draft: PropertyDraft, where: string, context: RuleCont
     if (draft.reflect && (context.nested || types.some((type) => NOT_REFLECTED.includes(type)))) problem('reflect');
     if (draft.runtime && (context.nested || draft.default === undefined || draft.required)) problem('runtime');
     if (draft.exposed && !draft.runtime) problem('exposed');
+    if ((draft.appliesWhen || draft.state || draft.part || draft.wording || draft.written) && context.nested) problem('appliesWhen');
+    if (draft.state && (draft.runtime || draft.written)) problem('state');
+    if (draft.part && (draft.kind !== 'content' || (draft.default !== undefined && draft.default !== ''))) problem('part');
+    if (draft.wording && draft.kind !== 'content') problem('wording');
+    if (draft.written && (draft.runtime || draft.required || draft.default === undefined)) problem('written');
 }
 
 function readProperty(name: string, input: JsonValue, context: RuleContext): PropertyShape | undefined {
@@ -385,7 +414,10 @@ function fitsValueType(property: PropertyShape, value: JsonValue): boolean {
     return fitsProperty({ ...property, required: false, validators: {}, values: undefined }, value);
 }
 
-/** Reads a table of properties; a `requiredWhen` must name another property of the same table */
+/**
+ * Reads a table of properties; a `requiredWhen` must name another property of the same table, and so must each
+ * condition of an `appliesWhen`, with a value the property it names takes, and with no cycle
+ */
 function readProperties(input: { [key: string]: JsonValue }, context: RuleContext): Record<string, PropertyShape> {
     const properties: Record<string, PropertyShape> = {};
     for (const [name, value] of Object.entries(input)) {
@@ -400,7 +432,24 @@ function readProperties(input: { [key: string]: JsonValue }, context: RuleContex
             );
         }
     }
+    for (const [name, property] of Object.entries(properties)) {
+        for (const [index, condition] of (property.appliesWhen ?? []).entries()) {
+            const other = properties[condition.property];
+            const values = 'equals' in condition ? [condition.equals] : 'notEquals' in condition ? [condition.notEquals] : 'oneOf' in condition ? condition.oneOf : [];
+            const fits = other !== undefined && values.every((value) => fitsValueType(other, value as JsonValue) && (other.values === undefined || other.values.some((each) => JSON.stringify(each) === JSON.stringify(value))));
+            if (condition.property === name || !fits || conditionCycle(properties, name)) {
+                context.errors.push(buildError('SUI-BUILD-SHAPE', { file: context.file, name: `${locate(context, name)}.appliesWhen.${index}` }));
+            }
+        }
+    }
     return properties;
+}
+
+/** True when following the properties `appliesWhen` names from `name` comes back to it */
+function conditionCycle(properties: Readonly<Record<string, PropertyShape>>, name: string): boolean {
+    const walk = (at: string, seen: ReadonlySet<string>): boolean =>
+        (properties[at]?.appliesWhen ?? []).some((condition) => condition.property === name || (!seen.has(condition.property) && walk(condition.property, new Set([...seen, condition.property]))));
+    return walk(name, new Set([name]));
 }
 
 function readNames(value: JsonValue, context: RuleContext, key: string): string[] {

@@ -92,6 +92,10 @@ export const ERROR_CATALOG = {
     'SUI-STATE-RUNTIME': {
         template: 'Property "{name}" at {path} is written by the controller of "{component}"; a node cannot set it'
     },
+    'SUI-STATE-UNUSED': {
+        template: 'Property "{name}" at {path} is not read by "{component}" with the value of {other} the node has: set it only where it applies',
+        severity: 'warning'
+    },
     'SUI-STATE-FILLED': {
         template: 'Property "{name}" at {path} asks for a filled icon, but "{other}" has no filled variant; the outline is drawn',
         severity: 'warning'

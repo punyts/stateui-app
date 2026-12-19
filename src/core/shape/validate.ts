@@ -8,6 +8,7 @@ import { fitsAnyType, fitsProperty, fitsType, isScalar, typesOf } from './fit.js
 import { MAX_PATTERN_INPUT } from './types.js';
 import { pluralFormsProblem } from '../text/fill.js';
 import type { PropertyShape, Shape } from './types.js';
+import { LINKED, propertyApplies } from './condition.js';
 
 /**
  * Node keys the tree owns; their content is checked with the document (the `layout` and `placement` validators),
@@ -148,6 +149,17 @@ function reportUnknown(walk: Walk, shape: Shape, name: string, path: string): vo
             other: supported.length > 0 ? supported.join(', ') : 'none'
         })
     );
+}
+
+/** Warns of each property the node sets to other than its default that its component does not read as the node is set (`appliesWhen`) */
+function checkApplies(properties: Record<string, PropertyShape>, present: ReadonlySet<string>, linked: ReadonlySet<string>, values: JsonObject, base: string, walk: Walk): void {
+    const valueOf = (name: string): unknown => (linked.has(name) ? LINKED : Object.hasOwn(values, name) ? values[name] : properties[name]?.default);
+    for (const name of present) {
+        // A node merged with its component's defaults holds every property: only a value other than the default is set
+        if (properties[name]?.appliesWhen === undefined || JSON.stringify(values[name]) === JSON.stringify(properties[name].default) || propertyApplies(name, properties as never, valueOf)) continue;
+        const path = `${base}.${name}`;
+        walk.errors.push(buildError('SUI-STATE-UNUSED', { name, path, statePath: path, component: walk.component, other: properties[name].appliesWhen!.map((condition) => condition.property).join(', ') }));
+    }
 }
 
 /** Reports every required property and every conditionally required property that has no value or link */
@@ -382,6 +394,7 @@ export function validateNode(shape: Shape, node: Node, statePath: string, contex
     }
 
     checkRequired(shape.properties, present, linked, node, statePath, walk);
+    checkApplies(shape.properties, present, linked, node, statePath, walk);
     if (!context.insideRow) scanRow(shape, node, statePath, walk);
     return walk.errors;
 }

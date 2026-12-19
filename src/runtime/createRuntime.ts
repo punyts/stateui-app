@@ -743,6 +743,23 @@ export function createRuntime(options: RuntimeCoreOptions): RuntimeCore {
     let lastWatched = '';
     let watchFrame = 0;
     const watchResize = typeof ResizeObserver === 'function' ? new ResizeObserver(() => reportWatched()) : undefined;
+    // Observing an element reports its size once, so only elements not observed yet are observed: observing them all
+    // again on each report would report again and walk the page every frame, for as long as anything is watched
+    const observed = new Set<Element>();
+    function observeOnly(elements: readonly Element[]): void {
+        if (!watchResize) return;
+        const keep = new Set(elements);
+        for (const element of observed) {
+            if (keep.has(element)) continue;
+            watchResize.unobserve(element);
+            observed.delete(element);
+        }
+        for (const element of keep) {
+            if (observed.has(element)) continue;
+            watchResize.observe(element);
+            observed.add(element);
+        }
+    }
     function reportWatched(): void {
         if (watched.length === 0 || watchFrame !== 0) return;
         // A timer, not an animation frame: a frame the page has clipped away gets no animation frames, and it must still
@@ -750,13 +767,8 @@ export function createRuntime(options: RuntimeCoreOptions): RuntimeCore {
         watchFrame = Number(setTimeout(() => {
             watchFrame = 0;
             const found = mineOf(watched);
-            watchResize?.disconnect();
-            if (watchResize) {
-                watchResize.observe(options.inPage === true ? host : doc.documentElement);
-                for (const element of found.values()) watchResize.observe(element);
-            }
             for (const element of floating) if (!element.isConnected) floating.delete(element);
-            if (watchResize) for (const element of floating) watchResize.observe(element);
+            observeOnly([options.inPage === true ? host : doc.documentElement, ...found.values(), ...floating]);
             const nodes = [...found.entries()].map(([path, element]) => ({ path, rect: hostRect(rectOf(element)) }));
             const popovers = [...floating].slice(0, MAX_FLOATING).map((element) => hostRect(rectOf(element)));
             const text = JSON.stringify([nodes, popovers]);
@@ -770,6 +782,7 @@ export function createRuntime(options: RuntimeCoreOptions): RuntimeCore {
         lastWatched = '';
         if (watched.length === 0) {
             watchResize?.disconnect();
+            observed.clear();
             return;
         }
         reportWatched();

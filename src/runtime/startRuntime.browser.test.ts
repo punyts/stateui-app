@@ -282,6 +282,23 @@ describe('startRuntime in Chromium', () => {
         expect(ofType('watched').length).toBe(2);
     });
 
+    it('should go quiet once the watched nodes are observed, observing none again while nothing changes', async () => {
+        // Arrange
+        const document: AppDocument = { app: { component: 'panel', children: { first: { component: 'label', text: 'one' } } } as AppDocument['app'] };
+        send(message('load', { document }));
+        await tick();
+        send(message('watch', { paths: ['$.app.children.first'] }));
+        await new Promise((resolve) => setTimeout(resolve, 120));
+        const observe = vi.spyOn(ResizeObserver.prototype, 'observe');
+
+        // Act
+        await new Promise((resolve) => setTimeout(resolve, 200));
+
+        // Assert
+        expect(observe).not.toHaveBeenCalled();
+        observe.mockRestore();
+    });
+
     it('should add the box of an open popover to what it tells of the watched nodes, and drop it once closed', async () => {
         // Arrange
         send(message('load', { document: { app: { component: 'panel', children: { first: { component: 'label', text: 'one' } } } } as AppDocument }));

@@ -1,4 +1,6 @@
 export { buildDefaults } from './defaults.js';
+export { LINKED, conditionHolds, filled, propertyApplies, readConditions, waitsFor } from './condition.js';
+export type { PropertyCondition } from './condition.js';
 export { parseShape } from './parse.js';
 export type { ParseShapeOptions, ShapeResult } from './parse.js';
 export { SHAPE_PARTIAL_KEYS, SHAPE_PARTIAL_NAME, applyShapeIncludes } from './includes.js';
