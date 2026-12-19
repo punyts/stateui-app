@@ -39,7 +39,7 @@ describe('propertiesView', () => {
         expect(JSON.stringify(view.replace['_text'])).toContain('{"link":"_text"}');
     });
 
-    it("should draw a text's translations only once its button opens them, each keeping what was typed, then setting the intent that names it", () => {
+    it("should draw a text's translations in a popover that opens from its button, each keeping what was typed, then setting the intent that names it", () => {
         // Arrange
         const info = node({ _text: 'Hello' }, { languages: ['en', 'de'], translations: { _text: { de: 'Hallo' } } });
         const opened = propertiesWrite(info, scope(), { translations: '_text' }, null, WORDS) as PropertiesWrite;
@@ -49,11 +49,12 @@ describe('propertiesView', () => {
         const view = propertiesView(info, scope(), opened.held, null, WORDS);
 
         // Assert
-        expect(JSON.stringify(closed.replace['_text'])).not.toContain('Text in German');
+        expect(JSON.stringify(closed.replace['_text'])).toContain('"component":"popover","anchor":"end","width":"md","open":false');
         expect(JSON.stringify(closed.replace['_text'])).toContain('"_title":"Translations (1)"');
         const drawn = JSON.stringify(view.replace['_text']);
+        expect(drawn).toContain('"open":true');
         expect(drawn).toContain('"_label":"Text in German","value":"Hallo"');
-        expect(drawn).toContain('{"command":"set","target":"$.data.inspect.propertiesTyped.tr__text_l_de","from":".slots.text.children.f__text.children.translations.children.fields.children.l_de.value"},{"command":"set","target":"$.data.inspect.propertiesIntent","value":{"translate":"_text","code":"de","typed":"tr__text_l_de"}}');
+        expect(drawn).toContain('{"command":"set","target":"$.data.inspect.propertiesTyped.tr__text_l_de","from":".slots.text.children.f__text.children.translate.children.pop.body.children.fields.children.l_de.value"},{"command":"set","target":"$.data.inspect.propertiesIntent","value":{"translate":"_text","code":"de","typed":"tr__text_l_de"}}');
     });
 });
 

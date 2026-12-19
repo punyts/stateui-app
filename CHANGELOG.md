@@ -2,9 +2,9 @@
 
 ## Unreleased
 - **A text's translations open from a button, which can add a language.** The properties section draws each text
-  (a name starting with exactly one `_`, `isTextName`) with a "Translations ({count})" button; pressed, it shows a
+  (a name starting with exactly one `_`, `isTextName`) with a "Translations ({count})" button that opens a popover beside it with a
   field per language and "Add a language", which draws an empty field for a language of `TRANSLATION_LANGUAGES`
-  (`/core`). The held state gains `translating` and `adding`; the intents are `{ translations }` and
+  (`/core`). The held state gains `translating` and `adding`; the intents are `{ translations, open }` (the popover's open and close) and
   `{ addLanguage, value }`. Words `showTranslations`, `addLanguage`, `noTranslations` replace `translations`.
   Breaking. Test: `src/core/document/propertiesSection.test.ts`.
 - **A property names the events that write it (`writtenOn`), and the Style tab reads a node's token overrides.**

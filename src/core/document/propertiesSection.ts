@@ -381,8 +381,7 @@ function translatedText(name: string, label: string, value: unknown, info: NodeR
         field: { component: 'textField', size: 'sm', _label: own, value: typeof value === 'string' ? value : '', placement: { grow: 1 }, on: { change: on.typed({ own: name }, `own_${name}`, 'children.own.children.field') } },
         link: { component: 'button', variant: 'soft', size: 'sm', icon: 'link', iconPosition: 'only', _title: fill(words['link'], { label }), on: { press: on.intent({ link: name }) } }
     }, { align: 'end' });
-    const translate = { component: 'button', variant: open ? 'soft' : 'ghost', tone: 'neutral', size: 'sm', icon: open ? 'chevron-up' : 'chevron-down', iconPosition: 'end', _title: fill(words['showTranslations'], { count: String(count) }), on: { press: on.intent({ translations: name }) } };
-    if (!open) return column({ own: ownRow, translate: row({ button: translate }) });
+    const title = fill(words['showTranslations'], { count: String(count) });
     // The fields sit in a panel of their own ahead of the choice, so a language added draws above the choice
     const translations: Node = {};
     if (languages.length === 0) translations['none'] = muted(words['noTranslations'] ?? '');
@@ -395,7 +394,7 @@ function translatedText(name: string, label: string, value: unknown, info: NodeR
             _label: fill(words['translationOf'], { label, language: languageName(code, words['locale']) }),
             value: typeof held[code] === 'string' ? held[code] : '',
             ...(typeof placeholder === 'string' && { _placeholder: placeholder }),
-            on: { change: on.typed({ translate: name, code }, `tr_${name}_${key}`, `children.translations.children.fields.children.${key}`) }
+            on: { change: on.typed({ translate: name, code }, `tr_${name}_${key}`, `children.translate.children.pop.body.children.fields.children.${key}`) }
         };
     });
     const more = TRANSLATION_LANGUAGES.filter((code) => code !== translating.base && !languages.includes(code));
@@ -407,10 +406,17 @@ function translatedText(name: string, label: string, value: unknown, info: NodeR
             _label: words['addLanguage'] ?? '',
             options: [{ value: UNSET, label: '…' }, ...more.map((code) => ({ value: code, label: languageName(code, words['locale']) }))],
             value: UNSET,
-            on: { change: on.typed({ addLanguage: name }, `add_${name}`, 'children.translations.children.add') }
+            on: { change: on.typed({ addLanguage: name }, `add_${name}`, 'children.translate.children.pop.body.children.add') }
         };
     }
-    return column({ own: ownRow, translate: row({ button: translate }), translations: column(box, { padding: 'sm', bordered: true }) });
+    // A popover beside the button, out toward the board; its open and close name the text, so the held state follows it
+    const pop = {
+        component: 'popover', anchor: 'end', width: 'md', open, _label: title,
+        trigger: { component: 'button', variant: open ? 'soft' : 'ghost', tone: 'neutral', size: 'sm', icon: 'chevron-right', iconPosition: 'end', _title: title },
+        body: column(box),
+        on: { open: on.intent({ translations: name, open: true }), close: on.intent({ translations: name, open: false }) }
+    };
+    return column({ own: ownRow, translate: row({ pop }) });
 }
 
 /** The names of the route params a link gives (its params), null when they are known only when it runs */
@@ -493,7 +499,8 @@ export function propertiesWrite(info: NodeRead | null | undefined, scope: Scope 
     if (intent['cancel'] === true) return holding({ ...state, linking: null });
     if (name('translations') !== null) {
         const property = name('translations') as string;
-        return holding({ ...state, translating: state.translating === property ? null : property, adding: [] });
+        if (intent['open'] === false) return state.translating === property ? holding({ ...state, translating: null, adding: [] }) : null;
+        return state.translating === property ? null : holding({ ...state, translating: property, adding: [] });
     }
     if (name('addLanguage') !== null) {
         const code = intent['value'];
