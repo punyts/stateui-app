@@ -1,6 +1,11 @@
 # Changelog
 
 ## Unreleased
+- **A theme message sets the active theme, a null request is none, and command values read rows at any depth.** A
+  runtime message of the theme kind sets `$.theme.active.theme`. A request effect whose request is `null` makes no
+  call, as an absent one; a request the route cannot take fails its effect and the queue goes on. A command's `value`
+  that is an object or a list reads `$row` fields inside it. A page loads the packages of the component functions its
+  logic runs (`functionComponents`), though it draws none of them. Tests: `request.test.ts`, `packages.test.ts`.
 - **The write effects keep an Undo history.** A `LogicRevision` with `history` (a state path) and `step` (a request
   field) makes a write whose request carries the step a step of `{ undo, redo, replayed }` (at most
   `MAX_HISTORY_STEPS`, 20); the step field is not sent. Writing `undo` or `redo` at `<history>.run` replays the
