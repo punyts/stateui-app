@@ -3,7 +3,7 @@ import type { EditorSource, Library } from './reads.js';
 
 const library: Library = {
     shapes: { panel: {}, text: {}, toolbar: { takesChildren: true }, button: {} },
-    components: { text: { name: 'text', summary: 'Text', properties: {}, events: {}, layout: false, groups: {} } },
+    components: { text: { name: 'text', summary: 'Text', properties: {}, events: {}, tokens: [], layout: false, groups: {} } },
     locale: { library: {}, codes: [], overlays: () => ({}) }
 };
 
@@ -58,7 +58,7 @@ describe('the editor reads', () => {
 
         // Assert
         expect(screens).toMatchObject({ revision: 7, start: 'home' });
-        expect(file.components['text']).toEqual({ name: 'text', summary: 'Text', properties: {}, events: {}, layout: false, groups: {} });
+        expect(file.components['text']).toEqual({ name: 'text', summary: 'Text', properties: {}, events: {}, tokens: [], layout: false, groups: {} });
         expect(file.overlays['de']).toEqual({ text: { de: { hello: 'de' } } });
     });
 

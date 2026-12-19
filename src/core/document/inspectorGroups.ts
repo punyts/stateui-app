@@ -1,5 +1,5 @@
 /** The groups of a property inspector, in the order drawn */
-export const INSPECTOR_GROUPS = ['state', 'text', 'settings', 'options', 'look', 'motion', 'wording'] as const;
+export const INSPECTOR_GROUPS = ['values', 'text', 'settings', 'options', 'look', 'motion', 'wording', 'style'] as const;
 export type InspectorGroup = (typeof INSPECTOR_GROUPS)[number];
 
 type Entry = Readonly<Record<string, unknown>>;
@@ -7,12 +7,12 @@ type Entry = Readonly<Record<string, unknown>>;
 const typesOf = (shape: Entry): string[] => (Array.isArray(shape['type']) ? shape['type'].filter((each): each is string => typeof each === 'string') : typeof shape['type'] === 'string' ? [shape['type']] : []);
 
 /**
- * The group a property inspector draws a property in: the component's state in State, its own wording in Wording, a
+ * The group a property inspector draws a property in: a value its events write (`writtenOn`) in Values, its own wording in Wording, a
  * text (`_` first, or content) in Text, a property the component places in Look or Motion there, a lone boolean in
  * Options and anything else in Settings
  */
 export function inspectorGroup(name: string, shape: Entry, groups: Entry): InspectorGroup {
-    if (shape['state'] === true) return 'state';
+    if (Array.isArray(shape['writtenOn'])) return 'values';
     if (shape['wording'] === true) return 'wording';
     if (name.startsWith('_') || shape['kind'] === 'content') return 'text';
     if (groups[name] === 'look' || groups[name] === 'motion') return groups[name];

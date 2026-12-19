@@ -151,8 +151,8 @@ export interface PropertyShape {
     exposed: boolean;
     /** The conditions on the component's other properties under which it reads this one; absent means always */
     appliesWhen?: PropertyCondition[];
-    /** The property is the component's state, which it writes back as it is used (a drawer's `open`, a field's `value`) */
-    state?: true;
+    /** The events the component writes the property on as it is used (a drawer's `open` on open and close, a field's `value` on change): an action of the event reads it */
+    writtenOn?: string[];
     /** A content property that adds a part of the component (a title, a caption) when it is filled in */
     part?: true;
     /** A content property that names one of the component's own controls or is one of its messages */

@@ -322,7 +322,20 @@ export const PROPERTY_KEYS: readonly KeyRule<PropertyDraft>[] = [
             draft.appliesWhen = conditions;
         }
     },
-    ...(['state', 'part', 'wording', 'written'] as const).map(
+    {
+        name: 'writtenOn',
+        type: 'array',
+        required: false,
+        rule(value, draft, context) {
+            const names = Array.isArray(value) && value.length > 0 && value.every((each) => typeof each === 'string' && each !== '') ? [...new Set(value as string[])] : undefined;
+            if (names === undefined) {
+                context.errors.push(invalid(context, 'writtenOn'));
+                return;
+            }
+            draft.writtenOn = names;
+        }
+    },
+    ...(['part', 'wording', 'written'] as const).map(
         (name): KeyRule<PropertyDraft> => ({
             name,
             type: 'boolean',
@@ -362,8 +375,8 @@ function checkCombination(draft: PropertyDraft, where: string, context: RuleCont
     if (draft.reflect && (context.nested || types.some((type) => NOT_REFLECTED.includes(type)))) problem('reflect');
     if (draft.runtime && (context.nested || draft.default === undefined || draft.required)) problem('runtime');
     if (draft.exposed && !draft.runtime) problem('exposed');
-    if ((draft.appliesWhen || draft.state || draft.part || draft.wording || draft.written) && context.nested) problem('appliesWhen');
-    if (draft.state && (draft.runtime || draft.written)) problem('state');
+    if ((draft.appliesWhen || draft.writtenOn || draft.part || draft.wording || draft.written) && context.nested) problem('appliesWhen');
+    if (draft.writtenOn && (draft.runtime || draft.written)) problem('writtenOn');
     if (draft.part && (draft.kind !== 'content' || (draft.default !== undefined && draft.default !== ''))) problem('part');
     if (draft.wording && draft.kind !== 'content') problem('wording');
     if (draft.written && (draft.runtime || draft.required || draft.default === undefined)) problem('written');
@@ -612,6 +625,11 @@ export function finishShape(shape: Shape, context: RuleContext): void {
     for (const command of Object.keys(shape.commandNeeds ?? {})) {
         if (!shape.commands.includes(command)) {
             context.errors.push(buildError('SUI-BUILD-SHAPE', { file: context.file, name: `commandNeeds.${command}` }));
+        }
+    }
+    for (const [name, property] of Object.entries(shape.properties)) {
+        if ((property.writtenOn ?? []).some((event) => !shape.events.includes(event))) {
+            context.errors.push(buildError('SUI-BUILD-SHAPE', { file: context.file, name: `properties.${name}.writtenOn` }));
         }
     }
     for (const event of Object.keys(shape.eventPayloads ?? {})) {

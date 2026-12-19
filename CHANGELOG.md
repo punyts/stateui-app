@@ -1,6 +1,13 @@
 # Changelog
 
 ## Unreleased
+- **A property names the events that write it (`writtenOn`), and the Style tab reads a node's token overrides.**
+  Breaking: `"state": true` is replaced by `"writtenOn": [events]`; the build refuses an event the component lacks,
+  an empty list, or `writtenOn` with `runtime`, `written` or a nested property. The inspector groups are `values`
+  (written-on properties), text, settings, options, look, motion, wording, `style`. `styleLines` and `withStyle`
+  (`/document`) give each component token its own value and the theme's tokens one step from its default, and set or
+  clear one in a node's theme; the editor library carries each component's `tokens`. Tests:
+  `src/core/document/styleSection.test.ts`, `src/core/document/reads.test.ts`.
 - **A document may be 16 MiB, its data 12 MiB and a `load` 24 MiB.** `MAX_DOCUMENT_BYTES` went from 4 MiB to
   16 MiB, `MAX_DATA_BYTES` from 3 MiB to 12 MiB and `MAX_LOAD_BYTES` from 3 MiB to 24 MiB, so an app over large shared
   datasets (the business catalog's diagram, 6 MB) loads. Test: `src/core/limits.test.ts`.

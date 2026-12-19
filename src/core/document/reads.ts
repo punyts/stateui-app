@@ -29,6 +29,8 @@ export interface InspectorComponent {
     readonly summary: unknown;
     readonly properties: unknown;
     readonly events: unknown;
+    /** The component's tokens, each `{ path, type, default }`, which a node's `theme` overrides (the Style tab) */
+    readonly tokens: unknown;
     readonly layout: boolean;
     /**
      * The inspector group of each property merged from a shared set: `look` for the shared appearance properties (tone,
@@ -94,7 +96,7 @@ export function editorLibrary(catalog: EditorLibrary['catalog'], component: (nam
     for (const entry of catalog.components) {
         const view = component(entry.name);
         if (view !== undefined) {
-            components[entry.name] = { name: entry.name, summary: view['summary'], properties: view['properties'], events: view['events'], layout: view['layout'] === true, groups: groupsOf(entry, catalog['partials'], view['properties']) };
+            components[entry.name] = { name: entry.name, summary: view['summary'], properties: view['properties'], events: view['events'], tokens: view['tokens'] ?? [], layout: view['layout'] === true, groups: groupsOf(entry, catalog['partials'], view['properties']) };
         }
         for (const code of entry.locales) {
             const texts = overlay(entry.name, code);
