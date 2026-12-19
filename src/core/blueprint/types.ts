@@ -410,10 +410,23 @@ export const PATTERN_KINDS = ['screen'] as const;
 
 export type PatternKind = (typeof PATTERN_KINDS)[number];
 
-/** The types of a pattern param; `path` is a state path string, such as `$.data.products` */
-export const PATTERN_PARAM_TYPES = ['string', 'number', 'boolean', 'path'] as const;
+/**
+ * The types of a pattern param. `path` is a state path string, such as `$.data.products`. `field` is a field name of
+ * the model of the dataset the `path` param its `of` names binds; `fields` an ordered list of them; `codes` an
+ * ordered list of the codes of the code field the `field` param its `of` names
+ */
+export const PATTERN_PARAM_TYPES = ['string', 'number', 'boolean', 'path', 'field', 'fields', 'codes'] as const;
 
 export type PatternParamType = (typeof PATTERN_PARAM_TYPES)[number];
+
+/**
+ * What a `field` param left out takes from the model: its label field (`name`, `title`, `number` or the first
+ * required text), a second text field, its first date, its second date, its status (the first code field) or its first
+ * number
+ */
+export const PATTERN_FIELD_PICKS = ['label', 'text', 'date', 'end', 'code', 'number', 'parent'] as const;
+
+export type PatternFieldPick = (typeof PATTERN_FIELD_PICKS)[number];
 
 /** A value a pattern takes, written at its paths */
 export interface PatternParam {
@@ -422,6 +435,25 @@ export interface PatternParam {
     required?: boolean;
     paths: string[];
     description: string;
+    /** `field` and `fields`: the `path` param whose dataset's model holds the fields; `codes`: the `field` param of the code field */
+    of?: string;
+    /** `field`: what it takes from the model when it is left out */
+    pick?: PatternFieldPick;
+    /** `field`: more paths, where the value is written as the row link `$row.<field>` (a card's title in a repeated row) */
+    rows?: string[];
+    /** `fields`: how many fields it takes from the model when it is left out */
+    count?: number;
+    /**
+     * `fields` and `codes`: the value is written as an object keyed by field name or code, each entry a copy of this
+     * object with `{field}`, `{code}` and `{label}` in its texts replaced, and a value `"{options}"` replaced by a code
+     * field's codes as `{ code: { _label } }` (left out for any other field); without it the names are written as a list
+     */
+    each?: JsonObject;
+}
+
+/** What a pattern reads of a bound dataset's model: its fields in order, each with its type, its label and, for a code field, its codes and their labels in order */
+export interface PatternModel {
+    fields: Record<string, { type: string; label?: string; required?: boolean; codes?: Record<string, string> }>;
 }
 
 /** A screen pattern (the `*.pattern.json` format); the kind stands in for a category */

@@ -1,5 +1,5 @@
-import { PATTERN_KINDS, PATTERN_PARAM_TYPES } from '../blueprint/types.js';
-import type { PatternKind, PatternParam, PatternParamType, PatternPart, PatternSlot } from '../blueprint/types.js';
+import { PATTERN_FIELD_PICKS, PATTERN_KINDS, PATTERN_PARAM_TYPES } from '../blueprint/types.js';
+import type { PatternFieldPick, PatternKind, PatternModel, PatternParam, PatternParamType, PatternPart, PatternSlot } from '../blueprint/types.js';
 import { buildError } from '../errors/index.js';
 import type { BuildError } from '../errors/index.js';
 import { entryShape, resolveNode } from '../resolve/index.js';
@@ -16,7 +16,16 @@ import { VERSION_KEY, versionProblems } from '../versions/hash.js';
 /** The keys of a `*.pattern.json`; `kind` may be left out, the folder names it */
 const PATTERN_KEYS = ['kind', 'summary', 'purposes', 'tree', 'slots', 'params', VERSION_KEY] as const;
 const SLOT_KEYS = ['path', 'description'] as const;
-const PARAM_KEYS = ['type', 'default', 'required', 'paths', 'description'] as const;
+const PARAM_KEYS = ['type', 'default', 'required', 'paths', 'description', 'of', 'pick', 'rows', 'count', 'each'] as const;
+
+/** A field name or code a `field`, `fields` or `codes` param holds */
+const NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
+
+/** The field types a `fields` param left out takes from the model: values a table or card shows as they are */
+const SHOWN_TYPES = new Set(['string', 'integer', 'number', 'boolean', 'date', 'dateTime', 'code', 'quantity', 'url', 'email', 'phone']);
+
+/** The field names a model's label field usually has, in the order they are preferred */
+const LABEL_NAMES = ['name', 'title', 'number', 'code', 'label'];
 
 /** The component of an app's root node; never in a screen */
 const APP = 'app';
@@ -82,7 +91,19 @@ export function fitsParamType(type: PatternParamType, value: JsonValue | undefin
             return typeof value === 'boolean';
         case 'path':
             return typeof value === 'string' && STATE_PATH.test(value);
+        case 'field':
+            return typeof value === 'string' && NAME.test(value);
+        case 'fields':
+        case 'codes':
+            return Array.isArray(value) && value.every((item) => typeof item === 'string' && NAME.test(item));
     }
+}
+
+/** The type a param's `of` names: a `path` param for `field` and `fields`, a `field` param for `codes` */
+function ofType(type: PatternParamType): PatternParamType | undefined {
+    if (type === 'field' || type === 'fields') return 'path';
+    if (type === 'codes') return 'field';
+    return undefined;
 }
 
 function isParamType(value: unknown): value is PatternParamType {
@@ -141,11 +162,30 @@ class PatternReader {
             }
             this.unknownKeys(param, PARAM_KEYS, at);
             const before = this.errors.length;
-            const { type, required, paths, description } = param;
+            const { type, required, paths, description, of, pick, rows, count, each } = param;
             if (!isParamType(type)) this.problem(`${at}.type`, `must be one of ${quoted(PATTERN_PARAM_TYPES)}`);
+            const wants = isParamType(type) ? ofType(type) : undefined;
+            if (wants === undefined && of !== undefined) this.problem(`${at}.of`, 'only a "field", "fields" or "codes" param names another');
+            if (wants !== undefined) {
+                const target = typeof of === 'string' && Object.hasOwn(value, of) ? value[of] : undefined;
+                if (!isObject(target) || target.type !== wants) this.problem(`${at}.of`, `must name a "${wants}" param of this pattern`);
+            }
+            if (pick !== undefined && (type === 'field' ? !(PATTERN_FIELD_PICKS as readonly string[]).includes(pick as string) : type !== 'fields' || pick !== 'number')) {
+                this.problem(`${at}.pick`, `a "field" param picks one of ${quoted(PATTERN_FIELD_PICKS)}, a "fields" param only "number"`);
+            }
+            if (rows !== undefined && (type !== 'field' || !Array.isArray(rows) || !rows.every(isTreePath))) {
+                this.problem(`${at}.rows`, 'only a "field" param has rows, a list of paths in the tree');
+            }
+            if (count !== undefined && (type !== 'fields' || !Number.isInteger(count) || (count as number) < 1)) {
+                this.problem(`${at}.count`, 'only a "fields" param has a count, a whole number of at least 1');
+            }
+            if (each !== undefined && ((type !== 'fields' && type !== 'codes') || !isObject(each))) {
+                this.problem(`${at}.each`, 'only a "fields" or "codes" param has an entry, an object');
+            }
             if (required !== undefined && typeof required !== 'boolean') this.problem(`${at}.required`, 'must be true or false');
-            if (!Array.isArray(paths) || paths.length === 0 || !paths.every(isTreePath)) {
-                this.problem(`${at}.paths`, 'must list one or more paths in the tree');
+            const hasRows = Array.isArray(rows) && rows.length > 0;
+            if (!Array.isArray(paths) || (paths.length === 0 && !hasRows) || !paths.every(isTreePath)) {
+                this.problem(`${at}.paths`, 'must list one or more paths in the tree, or none when rows lists some');
             }
             if (!oneLine(description)) this.problem(`${at}.description`, 'must be one line of text');
             if (Object.hasOwn(param, 'default')) {
@@ -159,7 +199,12 @@ class PatternReader {
                 ...(Object.hasOwn(param, 'default') ? { default: param.default as JsonValue } : {}),
                 ...(required === true ? { required: true } : {}),
                 paths: [...(paths as string[])],
-                description: description as string
+                description: description as string,
+                ...(typeof of === 'string' ? { of } : {}),
+                ...(pick !== undefined ? { pick: pick as PatternFieldPick } : {}),
+                ...(Array.isArray(rows) ? { rows: [...(rows as string[])] } : {}),
+                ...(count !== undefined ? { count: count as number } : {}),
+                ...(isObject(each) ? { each: structuredClone(each) } : {})
             };
         }
         return params;
@@ -250,6 +295,9 @@ export function checkPattern(pattern: PatternPart, library: ComponentLibrary, fi
         for (const [index, path] of param.paths.entries()) {
             if (!exposedPathResolves(resolved, path, library)) problem(`$.params.${name}.paths.${index}`, `"${path}" does not resolve in the tree`);
         }
+        for (const [index, path] of (param.rows ?? []).entries()) {
+            if (!exposedPathResolves(resolved, path, library)) problem(`$.params.${name}.rows.${index}`, `"${path}" does not resolve in the tree`);
+        }
     }
     return errors;
 }
@@ -310,13 +358,83 @@ function writeAt(tree: JsonObject, path: string, value: JsonValue): void {
     }
 }
 
+/** The model a pattern reads for a bound dataset's path: the path a `path` param holds, or a record below it */
+export type PatternModels = (path: string) => PatternModel | undefined;
+
+/** A field a pick takes from a model, not one already taken */
+function picked(model: PatternModel, pick: PatternFieldPick | undefined, taken: ReadonlySet<string>): string | undefined {
+    const fields = Object.entries(model.fields).filter(([name]) => !taken.has(name));
+    const named = (types: readonly string[]): string[] => fields.filter(([, field]) => types.includes(field.type)).map(([name]) => name);
+    const texts = named(['string']);
+    switch (pick) {
+        case 'label':
+        case undefined:
+            return LABEL_NAMES.find((name) => texts.includes(name)) ?? texts.find((name) => model.fields[name]?.required === true) ?? texts[0];
+        case 'text':
+            return texts[0];
+        case 'date':
+            return named(['date', 'dateTime'])[0];
+        case 'end':
+            return named(['date', 'dateTime']).find((name) => /end|until|due|out/i.test(name)) ?? named(['date', 'dateTime'])[0];
+        case 'parent':
+            return fields.find(([name]) => name === 'parent')?.[0] ?? named(['reference'])[0];
+        case 'code': {
+            const codes = named(['code']);
+            return codes.includes('status') ? 'status' : codes[0];
+        }
+        case 'number':
+            return named(NUMBER_TYPES)[0];
+    }
+}
+
+/** The number types a `number` pick takes */
+const NUMBER_TYPES = ['integer', 'number', 'quantity', 'money', 'decimal'];
+
+/** The first fields of a model a table or card shows, its label field first; with the `number` pick its number fields only */
+function shownFields(model: PatternModel, count: number, pick?: PatternFieldPick): string[] {
+    if (pick === 'number') return Object.entries(model.fields).filter(([, field]) => NUMBER_TYPES.includes(field.type)).map(([name]) => name).slice(0, count);
+    const label = picked(model, 'label', new Set());
+    const rest = Object.entries(model.fields).filter(([name, field]) => name !== label && SHOWN_TYPES.has(field.type)).map(([name]) => name);
+    return [...(label === undefined ? [] : [label]), ...rest].slice(0, count);
+}
+
+/** A copy of an entry with `{field}`, `{code}` and `{label}` replaced in its texts, and `"{options}"` by the options or left out */
+function entryOf(each: JsonValue, words: Readonly<Record<string, string>>, options?: JsonObject): JsonValue | undefined {
+    if (each === '{options}') return options;
+    if (typeof each === 'string') return each.replace(/\{(field|code|label)\}/g, (all, word: string) => words[word] ?? all);
+    if (Array.isArray(each)) return each.map((item) => entryOf(item, words, options)).filter((item) => item !== undefined) as JsonValue[];
+    if (isObject(each)) {
+        const entries = Object.entries(each).map(([key, item]) => [key, entryOf(item, words, options)] as const);
+        return Object.fromEntries(entries.filter(([, item]) => item !== undefined)) as JsonObject;
+    }
+    return each;
+}
+
+/** A code field's codes as the options a table column or a term shows them by: `{ code: { _label } }` */
+function optionsOf(model: PatternModel | undefined, field: string): JsonObject | undefined {
+    const codes = model?.fields[field]?.codes;
+    return codes === undefined ? undefined : Object.fromEntries(Object.entries(codes).map(([code, label]) => [code, { _label: label }]));
+}
+
+/** A field's words for an entry: its name and its label, or its name when the model has no label */
+function labelOf(model: PatternModel | undefined, field: string): string {
+    return model?.fields[field]?.label ?? field;
+}
+
+/** The order params are written in: a param after the one its `of` names */
+const PARAM_ORDER: Readonly<Record<PatternParamType, number>> = { string: 0, number: 0, boolean: 0, path: 0, field: 1, fields: 1, codes: 2 };
+
 /**
  * Copies a pattern with its params: each given value, or the param's default, is written at every path of its param
- * in a copy of the tree, and the slots come back as `{ name, path, description }`. An unknown param name, a missing
- * required param and a value that does not fit its param's type are each a `SUI-PATTERN-PARAM` naming the param, and
- * then no tree comes back. The pattern is not changed
+ * in a copy of the tree, and the slots come back as `{ name, path, description }`. With `models`, a `field`,
+ * `fields` or `codes` param reads the model of the dataset its `path` param binds: a given field or code the model
+ * does not have is refused, and one left out takes the model's (its `pick`, its first `count` shown fields, or the
+ * codes of its code field) before the param's default. A `fields` or `codes` param with `each` is written as an
+ * object keyed by name with each entry's `{field}`, `{code}` and `{label}` filled. An unknown param name, a
+ * missing required param and a value that does not fit its param's type are each a `SUI-PATTERN-PARAM` naming the
+ * param, and then no tree comes back. The pattern is not changed
  */
-export function applyPattern(pattern: PatternPart, values: Readonly<JsonObject> = {}): ApplyPatternResult {
+export function applyPattern(pattern: PatternPart, values: Readonly<JsonObject> = {}, models?: PatternModels): ApplyPatternResult {
     const errors: BuildError[] = [];
     const known = Object.keys(pattern.params);
     for (const name of Object.keys(values)) {
@@ -326,18 +444,66 @@ export function applyPattern(pattern: PatternPart, values: Readonly<JsonObject> 
         }
     }
     const tree = structuredClone(pattern.tree) as Node;
-    for (const [name, param] of Object.entries(pattern.params)) {
+    const chosen = new Map<string, JsonValue>();
+    const modelOf = (name: string | undefined): PatternModel | undefined => {
+        const param = name === undefined ? undefined : pattern.params[name];
+        if (param === undefined || name === undefined) return undefined;
+        if (param.type === 'field') return modelOf(param.of);
+        const path = chosen.get(name);
+        return typeof path === 'string' && models !== undefined ? models(path) : undefined;
+    };
+    const taken = new Map<string, Set<string>>();
+    const order = Object.entries(pattern.params).sort(([, a], [, b]) => PARAM_ORDER[a.type] - PARAM_ORDER[b.type]);
+    for (const [name, param] of order) {
         const given = Object.hasOwn(values, name);
-        if (!given && param.default === undefined) {
+        const model = param.type === 'codes' ? modelOf(param.of) : param.type === 'field' || param.type === 'fields' ? modelOf(param.of) : undefined;
+        let value: JsonValue | undefined = given ? values[name] : undefined;
+        if (!given && model !== undefined) {
+            const used = taken.get(param.of ?? '') ?? new Set<string>();
+            if (param.type === 'field') value = picked(model, param.pick, used);
+            if (param.type === 'fields') value = shownFields(model, param.count ?? 5, param.pick);
+            if (param.type === 'codes') {
+                const field = chosen.get(param.of ?? '');
+                const codes = typeof field === 'string' ? model.fields[field]?.codes : undefined;
+                value = codes === undefined ? undefined : Object.keys(codes);
+            }
+        }
+        value ??= param.default;
+        if (value === undefined) {
             errors.push(buildError('SUI-PATTERN-PARAM', { name, reason: `is required (type "${param.type}")` }));
             continue;
         }
-        const value = given ? values[name] : param.default;
         if (!fitsParamType(param.type, value)) {
             errors.push(buildError('SUI-PATTERN-PARAM', { name, reason: `must be of type "${param.type}"` }));
             continue;
         }
-        for (const path of param.paths) writeAt(tree, path, structuredClone(value) as JsonValue);
+        if (given && model !== undefined && (param.type === 'field' || param.type === 'fields')) {
+            const missing = (Array.isArray(value) ? value : [value]).filter((field) => !Object.hasOwn(model.fields, field as string));
+            if (missing.length > 0) {
+                errors.push(buildError('SUI-PATTERN-PARAM', { name, reason: `names ${quoted(missing as string[])}, not a field of the model of "${param.of}"` }));
+                continue;
+            }
+        }
+        if (param.type === 'field' && typeof value === 'string') {
+            const used = taken.get(param.of ?? '') ?? new Set<string>();
+            used.add(value);
+            taken.set(param.of ?? '', used);
+        }
+        chosen.set(name, value);
+        let written: JsonValue = value;
+        if (param.each !== undefined && Array.isArray(value)) {
+            const field = param.type === 'codes' ? chosen.get(param.of ?? '') : undefined;
+            const codes = typeof field === 'string' ? model?.fields[field]?.codes : undefined;
+            written = Object.fromEntries(value.map((item) => {
+                const key = item as string;
+                const words: Record<string, string> = param.type === 'codes'
+                    ? { code: key, label: codes?.[key] ?? key }
+                    : { field: key, label: labelOf(model, key) };
+                return [key, entryOf(param.each as JsonObject, words, param.type === 'fields' ? optionsOf(model, key) : undefined) as JsonValue];
+            }));
+        }
+        for (const path of param.paths) writeAt(tree, path, structuredClone(written) as JsonValue);
+        if (param.type === 'field') for (const path of param.rows ?? []) writeAt(tree, path, `$row.${value as string}`);
     }
     const slots = Object.entries(pattern.slots).map(([name, slot]) => ({ name, path: slot.path, description: slot.description }));
     if (errors.length > 0) return { slots, errors };

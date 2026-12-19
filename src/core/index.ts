@@ -5,7 +5,7 @@
 export * from './runtimeIndex.js';
 export * from './media/index.js';
 export { applyPattern, checkPattern, checkPatternPurposes, fitsParamType, patternComponents, readPattern } from './convention/index.js';
-export type { AppliedSlot, ApplyPatternResult, PatternPurposes, ReadPatternResult } from './convention/index.js';
+export type { AppliedSlot, ApplyPatternResult, PatternModels, PatternPurposes, ReadPatternResult } from './convention/index.js';
 export { anchorsProblem, MAX_ANCHOR_COORDINATE, MAX_ANCHORS } from './shape/anchors.js';
 export type { ShapeAnchors } from './shape/anchors.js';
 export { MAX_SOCKET_COORDINATE, MAX_SOCKETS, socketsProblem } from './convention/index.js';
@@ -136,6 +136,7 @@ export {
     PACK_LICENCES,
     PART_KINDS,
     PATTERN_KINDS,
+    PATTERN_FIELD_PICKS,
     PATTERN_PARAM_TYPES,
     declarationProblems,
     isFieldType,
@@ -264,8 +265,10 @@ export type {
     PartRef,
     PartVersion,
     PatternKind,
+    PatternModel,
     PatternParam,
     PatternParamType,
+    PatternFieldPick,
     PatternPart,
     PatternSlot,
     PersonBinding,

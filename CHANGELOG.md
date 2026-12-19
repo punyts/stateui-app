@@ -1,6 +1,12 @@
 # Changelog
 
 ## Unreleased
+- **Pattern params name fields of a model: `field`, `fields` and `codes`.** A param names with `of` the param it reads
+  its model from; `pick` chooses the field a model gives (`label`, `text`, `date`, `end`, `code`, `number`, `parent`; on
+  `fields` only `number`), `rows` the paths written as `$row.<field>`, `count` how many fields, and `each` the entry
+  written per field or code with `{field}`, `{label}`, `{code}` and `"{options}"`. `applyPattern(pattern, values, models)`
+  fills a param left out from the model and refuses a field the model does not have (`SUI-PATTERN-PARAM`). Test:
+  `src/core/convention/patterns.test.ts`.
 - **A theme message sets the active theme, a null request is none, and command values read rows at any depth.** A
   runtime message of the theme kind sets `$.theme.active.theme`. A request effect whose request is `null` makes no
   call, as an absent one; a request the route cannot take fails its effect and the queue goes on. A command's `value`

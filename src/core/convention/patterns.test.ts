@@ -145,8 +145,8 @@ describe('readPattern', () => {
     });
 
     it.each([
-        ['of an unknown type', { type: 'date', default: 'x', paths: ['_title'], description: 'd' }, '$.params.p.type: must be one of "string", "number", "boolean", "path"'],
-        ['with no paths', { type: 'string', default: 'x', paths: [], description: 'd' }, '$.params.p.paths: must list one or more paths in the tree'],
+        ['of an unknown type', { type: 'date', default: 'x', paths: ['_title'], description: 'd' }, '$.params.p.type: must be one of "string", "number", "boolean", "path", "field", "fields", "codes"'],
+        ['with no paths', { type: 'string', default: 'x', paths: [], description: 'd' }, '$.params.p.paths: must list one or more paths in the tree, or none when rows lists some'],
         ['with a default that does not fit', { type: 'number', default: 'twelve', paths: ['_title'], description: 'd' }, '$.params.p.default: does not fit the type "number"'],
         ['with a path default that is not a state path', { type: 'path', default: 'products', paths: ['_title'], description: 'd' }, '$.params.p.default: does not fit the type "path"'],
         ['with neither a default nor required', { type: 'string', paths: ['_title'], description: 'd' }, '$.params.p: needs a "default" or "required": true']
@@ -327,5 +327,114 @@ describe('applyPattern', () => {
 
         // Assert
         expect(result.errors.map((error) => error.message)).toEqual(['Pattern param "pageSize" must be of type "number"']);
+    });
+});
+
+describe('applyPattern with a model', () => {
+    const board: PatternPart = {
+        kind: 'screen', summary: 'A board', purposes: ['a', 'b', 'c'], slots: {},
+        tree: { component: 'panel', children: { board: { component: 'board', '<-records': '$.data.records', columnField: 'status', labelField: 'title', columns: {} } } },
+        params: {
+            records: { type: 'path', default: '$.data.records', paths: ['children.board.<-records'], description: 'The records' },
+            label: { type: 'field', of: 'records', pick: 'label', default: 'title', paths: ['children.board.labelField'], description: 'The card title' },
+            column: { type: 'field', of: 'records', pick: 'code', default: 'status', paths: ['children.board.columnField'], description: 'The column field' },
+            columns: { type: 'codes', of: 'column', default: [], each: { _title: '{label}' }, paths: ['children.board.columns'], description: 'The columns' },
+            shown: { type: 'fields', of: 'records', count: 2, default: [], paths: ['children.board.shown'], description: 'The card lines' }
+        }
+    };
+    const runs = {
+        fields: {
+            productName: { type: 'string', label: 'Product' },
+            number: { type: 'string', label: 'Number', required: true },
+            plannedQuantity: { type: 'integer', label: 'Planned' },
+            workCenter: { type: 'reference', label: 'Work center' },
+            stage: { type: 'code', label: 'Stage', codes: { planned: 'Planned', running: 'Running', done: 'Done' } }
+        }
+    };
+    const models = (path: string) => (path === '$.data.productionRuns' ? runs : undefined);
+
+    it('should fill the fields and codes left out from the model of the bound dataset', () => {
+        // Arrange and Act
+        const result = applyPattern(board, { records: '$.data.productionRuns' }, models);
+
+        // Assert
+        expect(result.errors).toEqual([]);
+        const node = (result.tree?.children as JsonObject).board as JsonObject;
+        expect(node.labelField).toBe('number');
+        expect(node.columnField).toBe('stage');
+        expect(node.columns).toEqual({ planned: { _title: 'Planned' }, running: { _title: 'Running' }, done: { _title: 'Done' } });
+        expect(node.shown).toEqual(['number', 'productName']);
+    });
+
+    it('should refuse a field the model of the bound dataset does not have', () => {
+        // Arrange and Act
+        const result = applyPattern(board, { records: '$.data.productionRuns', label: 'nickname' }, models);
+
+        // Assert
+        expect(result.tree).toBeUndefined();
+        expect(result.errors.map((error) => error.message)).toEqual(['Pattern param "label" names "nickname", not a field of the model of "records"']);
+    });
+
+    it('should write a fields param with an entry as an object keyed by field, labelled from the model', () => {
+        // Arrange
+        const table: PatternPart = { ...board, params: { records: board.params.records!, cols: { type: 'fields', of: 'records', default: [], each: { _title: '{label}', field: '{field}' }, paths: ['children.board.columns'], description: 'The columns' } } };
+
+        // Act
+        const result = applyPattern(table, { records: '$.data.productionRuns', cols: ['plannedQuantity', 'number'] }, models);
+
+        // Assert
+        expect(((result.tree?.children as JsonObject).board as JsonObject).columns).toEqual({ plannedQuantity: { _title: 'Planned', field: 'plannedQuantity' }, number: { _title: 'Number', field: 'number' } });
+    });
+
+    it('should take the defaults when the dataset has no model to read', () => {
+        // Arrange and Act
+        const result = applyPattern(board, {});
+
+        // Assert
+        expect(result.errors).toEqual([]);
+        const node = (result.tree?.children as JsonObject).board as JsonObject;
+        expect(node.labelField).toBe('title');
+        expect(node.columns).toEqual({});
+    });
+});
+
+describe('readPattern with model params', () => {
+    it('should refuse an of that names no param of the right type', () => {
+        // Arrange
+        const json = { kind: 'screen', summary: 'A list', purposes: ['a', 'b', 'c'], tree: { component: 'panel' },
+            params: { label: { type: 'field', of: 'missing', default: 'name', paths: ['_title'], description: 'The label' } } };
+
+        // Act
+        const result = readPattern(json, 'list.pattern.json', 'screen');
+
+        // Assert
+        expect(result.errors.map((error) => error.message)).toEqual(['Pattern list.pattern.json is not valid at $.params.label.of: must name a "path" param of this pattern']);
+    });
+});
+
+describe('applyPattern rows and options', () => {
+    it('should write a field as a row link at its rows and a code field\'s options in each entry', () => {
+        // Arrange
+        const pattern: PatternPart = {
+            kind: 'screen', summary: 'Cards', purposes: ['a', 'b', 'c'], slots: {},
+            tree: { component: 'panel', children: { grid: { component: 'recordGrid', '<-records': '$.data.records', row: { component: 'card', '<-_title': '$row.title' } } } },
+            params: {
+                records: { type: 'path', default: '$.data.records', paths: ['children.grid.<-records'], description: 'The records' },
+                label: { type: 'field', of: 'records', pick: 'label', default: 'title', paths: ['children.grid.labelField'], rows: ['children.grid.row.<-_title'], description: 'The title' },
+                terms: { type: 'fields', of: 'records', count: 2, default: [], each: { _term: '{label}', field: '{field}', options: '{options}' }, paths: ['children.grid.terms'], description: 'The terms' }
+            }
+        };
+        const model = { fields: { name: { type: 'string', label: 'Name' }, stage: { type: 'code', label: 'Stage', codes: { open: 'Open', shut: 'Shut' } } } };
+
+        // Act
+        const result = applyPattern(pattern, { records: '$.data.rooms' }, () => model);
+
+        // Assert
+        const grid = (result.tree?.children as JsonObject).grid as JsonObject;
+        expect((grid.row as JsonObject)['<-_title']).toBe('$row.name');
+        expect(grid.terms).toEqual({
+            name: { _term: 'Name', field: 'name' },
+            stage: { _term: 'Stage', field: 'stage', options: { open: { _label: 'Open' }, shut: { _label: 'Shut' } } }
+        });
     });
 });
