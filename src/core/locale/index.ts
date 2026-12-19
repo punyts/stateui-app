@@ -1,6 +1,6 @@
 export { buildAppOverlay } from './buildAppOverlay.js';
 export { extractBaseOverlay, isContentKey } from './extractBaseOverlay.js';
-export { DEFAULT_LOCALE, LANGUAGE_CODE, isLanguageCode } from './languageCode.js';
+export { DEFAULT_LOCALE, LANGUAGE_CODE, TRANSLATION_LANGUAGES, isLanguageCode, isTextName } from './languageCode.js';
 export { appLanguages, matchLanguage } from './matchLanguage.js';
 export { unknownLanguage } from './errors.js';
 export { validateDocumentLocales } from './documentValidator.js';

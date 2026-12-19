@@ -239,6 +239,8 @@ export {
     DEFAULT_LOCALE,
     extractBaseOverlay,
     LANGUAGE_CODE,
+    TRANSLATION_LANGUAGES,
+    isTextName,
     findUntranslated,
     isContentKey,
     isLanguageCode,

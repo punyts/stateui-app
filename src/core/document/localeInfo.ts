@@ -1,5 +1,6 @@
 import { buildAppOverlay, DEFAULT_LOCALE, extractBaseOverlay, extractLinks, libraryFromCatalog, resolveNode, screenPath, validateLocaleOverlay } from '../index.js';
 import type { CatalogSource, ComponentLibrary, ComponentOverlays, DocumentComposed, JsonObject, Node } from '../index.js';
+import { isTextName } from '../locale/languageCode.js';
 
 type JsonRecord = Record<string, unknown>;
 
@@ -371,7 +372,7 @@ export function nodeLocale(document: JsonRecord, body: JsonRecord, library: Loca
         if (resolved !== undefined && isRecord(node)) {
             const componentTexts = componentTextsOf(found, resolved, library, composed);
             for (const [key, value] of Object.entries(node)) {
-                if (!key.startsWith('_') || typeof value !== 'string' || value === '' || key in translations) continue;
+                if (!isTextName(key) || typeof value !== 'string' || value === '' || key in translations) continue;
                 if (resolved.linkedPaths.includes(`${path}.${key}`)) continue;
                 translations[key] = textsAt(found.overlays, [...segments, key]);
                 words[key] = textsAt(componentTexts, [...segments, key]);

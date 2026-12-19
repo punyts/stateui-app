@@ -4,6 +4,7 @@ import type { ComputedChoice } from './computedValue.js';
 import { dataKind } from './dataChoices.js';
 import type { Scope, ScopeComputed } from './editInfo.js';
 import { UNSET } from './layoutSection.js';
+import { TRANSLATION_LANGUAGES, isTextName } from '../locale/languageCode.js';
 import { describeLink, linkDrawn, linkGroups, linkWrites, unlinkWrites } from './linkChoices.js';
 import type { LinkGroup, LinkProperty, LinkTarget } from './linkChoices.js';
 import { screenFits } from './pressActions.js';
@@ -38,9 +39,9 @@ export const PROPERTIES_WORDS = [
     'link', 'linkedTo', 'linkChange', 'unlink', 'unlinkWhat', 'emptyUntilChosen', 'notTranslated', 'nothingFits', 'noData', 'openStatenet',
     'noList', 'linkFrom', 'linkField', 'expressionField', 'expressionHint', 'computedApply', 'cancel', 'fromRow', 'fromSelected',
     'allRecords', 'fromSync', 'syncStatus', 'syncMode', 'syncWaiting', 'fromParts', 'computed', 'countOf', 'sumOf', 'smallestOf',
-    'largestOf', 'expressionOf', 'expression', 'setByRule', 'remove', 'openLogic', 'inDefault', 'translations', 'translationOf',
+    'largestOf', 'expressionOf', 'expression', 'setByRule', 'remove', 'openLogic', 'inDefault', 'translationOf',
     'expressionBraces', 'expressionBrackets', 'expressionFunction', 'expressionData', 'expressionNoField', 'expressionReads',
-    'ruleRemove', 'keep', 'notSet'
+    'ruleRemove', 'keep', 'notSet', 'showTranslations', 'addLanguage', 'noTranslations'
 ] as const;
 
 /** The Link chooser open on a property: the group chosen in From, and an expression shown with what is wrong with it */
@@ -57,6 +58,10 @@ export interface PropertiesHeld {
     readonly linking: Linking | null;
     /** A rule being removed, by the property it computes, waiting for Remove or Keep */
     readonly removing: string | null;
+    /** The text whose translations are open, by its property */
+    readonly translating: string | null;
+    /** The languages added to that text here, each drawn as an empty field until it is typed in */
+    readonly adding: readonly string[];
     /** The literal each link replaced (`<path>.<name>`), which Unlink writes back */
     readonly kept: Readonly<Record<string, unknown>>;
 }
@@ -119,9 +124,11 @@ export function heldProperties(info: NodeRead | null | undefined, held: unknown)
     const given = isRecord(held) ? held : {};
     const kept = isRecord(given['kept']) ? given['kept'] : {};
     const path = isRecord(info) ? info.path : '';
-    if (given['path'] !== path) return { path, linking: null, removing: null, kept };
+    if (given['path'] !== path) return { path, linking: null, removing: null, translating: null, adding: [], kept };
     const linking = isRecord(given['linking']) && typeof given['linking']['name'] === 'string' ? (given['linking'] as unknown as Linking) : null;
-    return { path, linking, removing: typeof given['removing'] === 'string' ? given['removing'] : null, kept };
+    const translating = typeof given['translating'] === 'string' ? given['translating'] : null;
+    const adding = translating !== null && Array.isArray(given['adding']) ? given['adding'].filter((code): code is string => typeof code === 'string') : [];
+    return { path, linking, removing: typeof given['removing'] === 'string' ? given['removing'] : null, translating, adding, kept };
 }
 
 /** The rule that sets a property of the node by its name (`scope.computed`), undefined when none does */
@@ -129,9 +136,9 @@ function computedAt(scope: Scope | null | undefined, name: string): ScopeCompute
     return ((scope && scope.computed) || []).find((each) => each.property === name);
 }
 
-/** Whether a property is a text the app holds translations of */
+/** Whether a property is a text the app holds translations of: its name starts with exactly one `_` */
 function translatable(info: NodeRead, name: string): boolean {
-    return name.startsWith('_') && isRecord(info.translations) && Object.hasOwn(info.translations, name);
+    return isTextName(name) && isRecord(info.translations) && Object.hasOwn(info.translations, name);
 }
 
 /** A text's plural forms (`{ one, other }`): the field cannot edit them, so they get no translations here */
@@ -273,7 +280,7 @@ class Commands {
 }
 
 const button = (title: string, on: JsonRecord[], more: Node = {}): Node => ({ component: 'button', variant: 'soft', size: 'sm', _title: title, ...more, on: { press: on } });
-const row = (children: Node): Node => ({ component: 'panel', padding: 'none', layout: { type: 'row', gap: 'sm' }, children });
+const row = (children: Node, layout: Node = {}): Node => ({ component: 'panel', padding: 'none', layout: { type: 'row', gap: 'sm', ...layout }, children });
 const column = (children: Node, more: Node = {}): Node => ({ component: 'panel', padding: 'none', layout: { type: 'column', gap: 'sm' }, ...more, children });
 const muted = (text: string): Node => ({ component: 'text', muted: true, _text: text });
 
@@ -287,7 +294,7 @@ function linkedLine(name: string, label: string, target: string, scope: Scope | 
         })
     };
     if (describeLink(target, (scope ?? {}) as unknown as JsonRecord)['kind'] === 'selected') children['empty'] = muted(words['emptyUntilChosen'] ?? '');
-    if (name.startsWith('_')) children['notTranslated'] = muted(words['notTranslated'] ?? '');
+    if (isTextName(name)) children['notTranslated'] = muted(words['notTranslated'] ?? '');
     return column(children);
 }
 
@@ -306,7 +313,7 @@ function computedLine(name: string, label: string, computed: ScopeComputed, scop
         linkedTo: { component: 'text', _text: fill(words['linkedTo'], { label, target: said }) },
         ...(removing && { ask: { component: 'text', _text: fill(words['ruleRemove'], { unit: lastKey(computed.unit) }) } }),
         buttons: row(buttons),
-        ...(name.startsWith('_') && { notTranslated: muted(words['notTranslated'] ?? '') })
+        ...(isTextName(name) && { notTranslated: muted(words['notTranslated'] ?? '') })
     });
 }
 
@@ -359,13 +366,27 @@ function linkChooser(label: string, groups: readonly ChooserGroup[], scope: Scop
     return { component: 'panel', padding: 'none', bordered: true, layout: { type: 'column', gap: 'sm' }, children };
 }
 
-/** A text's own field (in the default language while the board shows another), then a field per language */
-function translatedText(name: string, label: string, value: unknown, info: NodeRead, translating: ReturnType<typeof languagesOf>, words: Words, on: Commands): Node {
+/**
+ * A text's own field (in the default language while the board shows another) with a button showing how many
+ * translations it has; while that is open, a field per language and a choice that adds one
+ */
+function translatedText(name: string, label: string, value: unknown, info: NodeRead, translating: ReturnType<typeof languagesOf>, state: PropertiesHeld, words: Words, on: Commands): Node {
     const own = translating.shown ? fill(words['inDefault'], { label, language: languageName(translating.base, words['locale']) }) : label;
     const held = (isRecord(info.translations) && isRecord(info.translations[name]) ? info.translations[name] : {}) as JsonRecord;
     const library = (isRecord(info.library) && isRecord(info.library[name]) ? info.library[name] : {}) as JsonRecord;
-    const translations: Node = { title: { component: 'text', textRole: 'label', _text: words['translations'] ?? '' } };
-    translating.languages.forEach((code) => {
+    const open = state.translating === name;
+    const languages = [...translating.languages, ...(open ? state.adding : [])].filter((code, index, list) => code !== translating.base && list.indexOf(code) === index);
+    const count = languages.filter((code) => typeof held[code] === 'string' && held[code] !== '').length;
+    const ownRow = row({
+        field: { component: 'textField', size: 'sm', _label: own, value: typeof value === 'string' ? value : '', placement: { grow: 1 }, on: { change: on.typed({ own: name }, `own_${name}`, 'children.own.children.field') } },
+        link: { component: 'button', variant: 'soft', size: 'sm', icon: 'link', iconPosition: 'only', _title: fill(words['link'], { label }), on: { press: on.intent({ link: name }) } }
+    }, { align: 'end' });
+    const translate = { component: 'button', variant: open ? 'soft' : 'ghost', tone: 'neutral', size: 'sm', icon: open ? 'chevron-up' : 'chevron-down', iconPosition: 'end', _title: fill(words['showTranslations'], { count: String(count) }), on: { press: on.intent({ translations: name }) } };
+    if (!open) return column({ own: ownRow, translate: row({ button: translate }) });
+    // The fields sit in a panel of their own ahead of the choice, so a language added draws above the choice
+    const translations: Node = {};
+    if (languages.length === 0) translations['none'] = muted(words['noTranslations'] ?? '');
+    languages.forEach((code) => {
         const placeholder = library[code];
         const key = `l_${code.replace(/[^\w]/g, '_')}`;
         translations[key] = {
@@ -374,16 +395,22 @@ function translatedText(name: string, label: string, value: unknown, info: NodeR
             _label: fill(words['translationOf'], { label, language: languageName(code, words['locale']) }),
             value: typeof held[code] === 'string' ? held[code] : '',
             ...(typeof placeholder === 'string' && { _placeholder: placeholder }),
-            on: { change: on.typed({ translate: name, code }, `tr_${name}_${key}`, `children.translations.children.${key}`) }
+            on: { change: on.typed({ translate: name, code }, `tr_${name}_${key}`, `children.translations.children.fields.children.${key}`) }
         };
     });
-    return column({
-        own: row({
-            field: { component: 'textField', size: 'sm', _label: own, value: typeof value === 'string' ? value : '', placement: { grow: 1 }, on: { change: on.typed({ own: name }, `own_${name}`, 'children.own.children.field') } },
-            link: { component: 'button', variant: 'soft', size: 'sm', icon: 'link', iconPosition: 'only', _title: fill(words['link'], { label }), on: { press: on.intent({ link: name }) } }
-        }),
-        translations: column(translations)
-    });
+    const more = TRANSLATION_LANGUAGES.filter((code) => code !== translating.base && !languages.includes(code));
+    const box: Node = { fields: column(translations) };
+    if (more.length > 0) {
+        box['add'] = {
+            component: 'selectField',
+            size: 'sm',
+            _label: words['addLanguage'] ?? '',
+            options: [{ value: UNSET, label: '…' }, ...more.map((code) => ({ value: code, label: languageName(code, words['locale']) }))],
+            value: UNSET,
+            on: { change: on.typed({ addLanguage: name }, `add_${name}`, 'children.translations.children.add') }
+        };
+    }
+    return column({ own: ownRow, translate: row({ button: translate }), translations: column(box, { padding: 'sm', bordered: true }) });
 }
 
 /** The names of the route params a link gives (its params), null when they are known only when it runs */
@@ -424,7 +451,7 @@ export function propertiesView(info: NodeRead | null | undefined, scope: Scope |
             // A link's screen is one of the app's: a choice, with a screen that is no longer there kept as it is named
             const given = linkParams(settings);
             choices[name] = { [UNSET]: { _label: words['notSet'] ?? '' }, ...Object.fromEntries((scope.screens || []).filter((screen) => screenFits(screen, given)).map((screen) => [screen.name, { _label: screen.title }])) };
-        } else if (translatable(info, name) && translating.languages.length > 0 && !plural(value)) replace[name] = translatedText(name, label, value, info, translating, words, on);
+        } else if (translatable(info, name) && !plural(value)) replace[name] = translatedText(name, label, value, info, translating, state, words, on);
     }
     return {
         hidden: false,
@@ -464,6 +491,17 @@ export function propertiesWrite(info: NodeRead | null | undefined, scope: Scope 
         return holding({ ...state, linking: opened, removing: null });
     }
     if (intent['cancel'] === true) return holding({ ...state, linking: null });
+    if (name('translations') !== null) {
+        const property = name('translations') as string;
+        return holding({ ...state, translating: state.translating === property ? null : property, adding: [] });
+    }
+    if (name('addLanguage') !== null) {
+        const code = intent['value'];
+        if (typeof code !== 'string' || !TRANSLATION_LANGUAGES.includes(code)) return null;
+        const property = name('addLanguage') as string;
+        const adding = state.translating === property ? state.adding : [];
+        return holding({ ...state, translating: property, adding: adding.includes(code) ? adding : [...adding, code] });
+    }
     if (intent['keep'] === true) return holding({ ...state, removing: null });
     if (intent['openData'] === true) return { ...holding({ ...state, linking: null }), view: 'statenet' };
     if (name('logic') !== null) {

@@ -1,6 +1,12 @@
 # Changelog
 
 ## Unreleased
+- **A text's translations open from a button, which can add a language.** The properties section draws each text
+  (a name starting with exactly one `_`, `isTextName`) with a "Translations ({count})" button; pressed, it shows a
+  field per language and "Add a language", which draws an empty field for a language of `TRANSLATION_LANGUAGES`
+  (`/core`). The held state gains `translating` and `adding`; the intents are `{ translations }` and
+  `{ addLanguage, value }`. Words `showTranslations`, `addLanguage`, `noTranslations` replace `translations`.
+  Breaking. Test: `src/core/document/propertiesSection.test.ts`.
 - **A property names the events that write it (`writtenOn`), and the Style tab reads a node's token overrides.**
   Breaking: `"state": true` is replaced by `"writtenOn": [events]`; the build refuses an event the component lacks,
   an empty list, or `writtenOn` with `runtime`, `written` or a nested property. The inspector groups are `values`
