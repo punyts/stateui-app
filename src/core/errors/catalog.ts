@@ -124,6 +124,9 @@ export const ERROR_CATALOG = {
     'SUI-LINK-TARGET': {
         template: 'Link "{key}" at {path} has target {target}; it must start with $.data or $row, be $.runtime.sync, $.runtime.requests, $.theme.active.theme, mode, brand or motion, or $.locale, or be a node reference (#name.path or .path)'
     },
+    'SUI-LINK-SETTING': {
+        template: 'Link "{key}" at {path} reads {target}, which "{component}" does not write: a link reaches $.data, or what a component writes as it is used (its value, selection, open state); set another node\'s settings with logic'
+    },
     'SUI-LINK-SERVER': {
         template: 'Link "{key}" at {path} has target {target}; $.server is server-only and never reaches the browser'
     },

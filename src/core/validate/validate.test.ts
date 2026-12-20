@@ -20,7 +20,7 @@ const LIBRARY: ComponentLibrary = {
         shape: shapeOf({
             _value: { type: 'string', kind: 'content', default: '' },
             width: { type: 'string', default: 'm', values: ['s', 'm', 'l'] },
-            label: { type: 'string', default: '' }
+            label: { type: 'string', default: '', written: true }
         })
     },
     button: {
@@ -44,7 +44,7 @@ const LIBRARY: ComponentLibrary = {
         tier: 'root',
         tag: 'ui-records',
         shape: shapeOf({
-            title: { type: 'string', default: '' },
+            title: { type: 'string', default: '', written: true },
             current: { type: 'any', runtime: true, exposed: true, default: {} },
             concealed: { type: 'any', runtime: true, default: {} },
             columns: {
@@ -421,7 +421,7 @@ describe('validateDocument', () => {
         expect(codes(document)).toEqual([]);
     });
 
-    it('should report SUI-LINK-MISSING for a node reference to a missing property or a runtime one that is not exposed, and accept a stored one', () => {
+    it('should report SUI-LINK-MISSING for a node reference to a missing property or a runtime one that is not exposed, and accept a stored one it writes', () => {
         // Arrange
         const document = doc({
             component: 'panel',
@@ -441,6 +441,14 @@ describe('validateDocument', () => {
             ['SUI-LINK-MISSING', '$.app.children.b'],
             ['SUI-LINK-MISSING', '$.app.children.c']
         ]);
+    });
+
+    it("should report SUI-LINK-SETTING for a node reference to another node's setting, which logic sets instead", () => {
+        const document = doc({ component: 'panel', children: { a: { component: 'text', '@id': 'a' }, b: { component: 'text', '<-width': '#a.width' } } });
+
+        const errors = validateDocument(document, LIBRARY).errors;
+
+        expect(errors.map((error) => [error.code, error.statePath])).toEqual([['SUI-LINK-SETTING', '$.app.children.b']]);
     });
 
     it('should report SUI-LINK-CYCLE for links of stored properties that lead back to themselves, and accept a chain', () => {

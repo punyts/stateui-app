@@ -14,7 +14,7 @@ function shapeOf(properties: Record<string, unknown>): Shape {
     return result.shape as Shape;
 }
 
-const FIELD = shapeOf({ value: { type: 'string', default: '' }, label: { type: 'string', default: '' } });
+const FIELD = shapeOf({ value: { type: 'string', default: '', written: true }, label: { type: 'string', default: '' } });
 const LIBRARY: ComponentLibrary = {
     panel: { tier: 'root', tag: 'ui-panel', shape: shapeOf({}) },
     field: { tier: 'root', tag: 'ui-field', shape: FIELD }

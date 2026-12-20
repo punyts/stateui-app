@@ -113,7 +113,8 @@ export function actionChoices(scope: Record<string, unknown>, path: string, even
     const MARK = '\u0001';
     const marked = { ...scope, parts: everyPart.map((part, index) => ({ ...part, suggested: MARK + index, named: offered(part) ? true : part['named'] })) };
     for (const [type, takes] of kinds) {
-        for (const group of linkGroups(marked, path, '', { type: takes })) {
+        // Any property of a part, settings included: an event's set is how one node changes another's settings
+        for (const group of linkGroups(marked, path, '', { type: takes }, true)) {
             if (group.kind === 'sync' || group.single !== undefined) continue;
             for (const target of group.targets) {
                 if (target.word !== undefined || target.property === 'hidden') continue;

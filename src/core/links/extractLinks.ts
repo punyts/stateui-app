@@ -29,6 +29,16 @@ const PEERS_ROOT = '$peers';
 /** `$.server` and the paths below it: server-only, so never a link target */
 const SERVER_TARGET = /^\$\.server(\.|$)/;
 
+/** What a node reference reaches: its state path, and whether it is an exposed runtime property, a stored one or a setting */
+interface Reached {
+    target: string;
+    exposed?: string;
+    stored?: true;
+    row?: true;
+    /** The component whose setting (a stored property it never writes) the reference reaches */
+    setting?: string;
+}
+
 /** True for a target a link may have: `$.data`, `$row`, `$.runtime.sync`, `$.runtime.requests`, `$.theme.active.<kind>`, `$.locale`, a node reference (`#name.path`, `.path`) or `$peers` and one */
 function isLinkTarget(target: string): boolean {
     return PEERS_TARGET.test(target) || DATA_TARGET.test(target) || ROW_TARGET.test(target) || SYNC_TARGET.test(target) || REQUESTS_TARGET.test(target) || THEME_TARGET.test(target) || NODE_REFERENCE.test(target);
@@ -103,7 +113,7 @@ class Extractor {
      * in, not the slot. Undefined when the node does not exist or its shape has no such property, or the property is
      * content or a runtime property it does not expose. Without a library the reference stays as written
      */
-    private reference(target: string): { target: string; exposed?: string; stored?: true; row?: true } | undefined {
+    private reference(target: string): Reached | undefined {
         if (this.options.library === undefined) return { target };
         const parsed = parseTarget(target);
         // In a row template, a name of a node of the row itself is that node in each slot: the slot resolves it
@@ -116,8 +126,12 @@ class Extractor {
         return this.property(parsed ? resolveTarget(parsed, chain, chain[0]?.path ?? ROOT_PATH, undefined, this.named) : undefined);
     }
 
-    /** A located property as a link target, as `reference` gives it; undefined when it is not one a link may reach */
-    private property(located: ReturnType<typeof resolveTarget>): { target: string; exposed?: string; stored?: true } | undefined {
+    /**
+     * A located property as a link target, as `reference` gives it; undefined when it is not one a link may reach. A
+     * stored property the component never writes itself (a setting, such as `disabled` or `variant`) is marked
+     * `setting`: a link may not read it, though a `$peers` link and a row's own names may
+     */
+    private property(located: ReturnType<typeof resolveTarget>): Reached | undefined {
         if (located?.kind !== 'property') return undefined;
         const property = shapeOf(this.options, located.node.component)?.properties[located.property];
         if (property === undefined || property.kind === 'content') return undefined;
@@ -127,7 +141,8 @@ class Extractor {
         }
         // A stored property (a field's value, a screen's filter) links to the node's own state path
         if (property.runtime) return undefined;
-        return { target: [`${located.path}.${located.property}`, ...located.rest].join('.'), stored: true };
+        const written = (property.writtenOn ?? []).length > 0 || property.written === true;
+        return { target: [`${located.path}.${located.property}`, ...located.rest].join('.'), stored: true, ...(!written && { setting: located.node.component }) };
     }
 
     /**
@@ -176,6 +191,10 @@ class Extractor {
         }
         if (resolved === undefined) {
             this.errors.push(buildError('SUI-LINK-MISSING', { target, path, statePath: path }));
+            return;
+        }
+        if (resolved.setting !== undefined) {
+            this.errors.push(buildError('SUI-LINK-SETTING', { key, target, component: resolved.setting, path, statePath: path }));
             return;
         }
         // The component creates the exposed property after links are applied, and a stored property the definition

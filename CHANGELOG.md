@@ -1,6 +1,13 @@
 # Changelog
 
 ## Unreleased
+- **A link may not read another node's settings: `SUI-LINK-SETTING`.** Breaking. A node reference that resolves to a
+  stored property its component does not write (no `writtenOn`, not `written`) is refused; a link reads `$.data`,
+  `$row`, the app's paths, or what a component writes as it is used (an exposed runtime property, a written stored one).
+  Settings change through logic and events. The scope's part properties carry `written`, and the Link chooser's parts
+  group offers only those. The properties section no longer draws a link button beside a text's field and gives the
+  Data tab's Show data `links`, `linkOptions`, `linkChosen` and `linksHidden`; the word `showDataIn` replaces
+  `link`. Tests: `links/references.test.ts`, `validate/validate.test.ts`, `document/propertiesSection.test.ts`.
 - **A text's translations open from a button, which can add a language.** The properties section draws each text
   (a name starting with exactly one `_`, `isTextName`) with a "Translations ({count})" button that opens a popover beside it with a
   field per language and "Add a language", which draws an empty field for a language of `TRANSLATION_LANGUAGES`

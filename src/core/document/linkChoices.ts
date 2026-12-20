@@ -2,7 +2,8 @@
  * What a property of a part may be linked to, as the inspector's Link chooser offers it, and the writes of a link and
  * an Unlink. The choices come from what the node may name (`GET /edit/<id>/scope`), so every choice is one the
  * validator takes with no error and no warning: a target of a type the property does not take is not offered, a
- * property `SUI-LINK-OWN` watches is offered the parts of the screen only, `$row` only inside a row template, and a
+ * property `SUI-LINK-OWN` watches is offered the parts of the screen only, a part's property only when the part writes it
+ * (`SUI-LINK-SETTING`), `$row` only inside a row template, and a
  * part's property whose links lead back to the property is not offered (`SUI-LINK-CYCLE`).
  *
  * These functions are also the page script's own (statenet's `LINK_CHOICES_JS` is their text). So each must stay self-contained,
@@ -100,9 +101,11 @@ export function linkFits(name: string, property: LinkProperty, type: unknown): b
  * the app, Parts of this screen, The connection. A property `SUI-LINK-OWN` watches gets Parts of this screen only. A
  * part's property is left out when its links lead back to the property (a loop the store refuses), following each
  * part's `links` and the node's own (`scope.links`, `scope.name`). A group with no target is left out. A part in a row template is never offered from outside it, and a part of the
- * other tree (the app node, from a screen) only once it has a name, which a write of the same tree could not give it
+ * other tree (the app node, from a screen) only once it has a name, which a write of the same tree could not give it.
+ * `settings` offers every property of the parts, for a place an event sets (pressActions); a link is offered only
+ * what a part writes
  */
-export function linkGroups(scope: Record<string, unknown>, path: string, name: string, property: LinkProperty): LinkGroup[] {
+export function linkGroups(scope: Record<string, unknown>, path: string, name: string, property: LinkProperty, settings = false): LinkGroup[] {
     const treeOf = (at: string): string => {
         const found = /^\$\.(app|screens\.[^.]+)/.exec(at);
         return found ? (found[1] ?? '') : '';
@@ -187,7 +190,8 @@ export function linkGroups(scope: Record<string, unknown>, path: string, name: s
     for (const part of parts) {
         const records = list(part['records']).map((record) => record['name']);
         for (const each of list(part['properties'])) {
-            if (records.includes(each['name']) || !linkFits(name, property, each['type']) || loops(part, String(each['name']))) continue;
+            // Only what the part writes as it is used (its value, selection, open state), never a setting (SUI-LINK-SETTING)
+            if ((!settings && each['written'] !== true) || records.includes(each['name']) || !linkFits(name, property, each['type']) || loops(part, String(each['name']))) continue;
             shown.push({ path: '#' + String(part['suggested']) + '.' + String(each['name']), part: String(part['label'] || part['name']), property: String(each['name']), ...naming(part) });
         }
     }

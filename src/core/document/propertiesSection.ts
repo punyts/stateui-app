@@ -36,7 +36,7 @@ type Node = Record<string, unknown>;
 /** The words the section's composition gives it, by name; `intentAt` and `typedAt` are paths, `locale` the editor's language */
 export const PROPERTIES_WORDS = [
     'intentAt', 'typedAt', 'locale',
-    'link', 'linkedTo', 'linkChange', 'unlink', 'unlinkWhat', 'emptyUntilChosen', 'notTranslated', 'nothingFits', 'noData', 'openStatenet',
+    'showDataIn', 'linkedTo', 'linkChange', 'unlink', 'unlinkWhat', 'emptyUntilChosen', 'notTranslated', 'nothingFits', 'noData', 'openStatenet',
     'noList', 'linkFrom', 'linkField', 'expressionField', 'expressionHint', 'computedApply', 'cancel', 'fromRow', 'fromSelected',
     'allRecords', 'fromSync', 'syncStatus', 'syncMode', 'syncWaiting', 'fromParts', 'computed', 'countOf', 'sumOf', 'smallestOf',
     'largestOf', 'expressionOf', 'expression', 'setByRule', 'remove', 'openLogic', 'inDefault', 'translationOf',
@@ -81,6 +81,21 @@ export interface PropertiesView {
     readonly hide: readonly string[];
     readonly choices: JsonRecord;
     readonly replace: JsonRecord;
+    /** The Data tab's Show data: hidden with no part or nothing to show data in */
+    readonly linksHidden: boolean;
+    /** Each linked property: what it reads in words, and whether Unlink has a value to write back */
+    readonly links: readonly ShownLink[];
+    /** The properties that may show data and do not yet: "Show data in…", the first choosing none */
+    readonly linkOptions: readonly { readonly value: string; readonly label: string }[];
+    /** What "Show data in…" shows: always its first choice, so a choice made opens the chooser and the field reads none again */
+    readonly linkChosen: string;
+}
+
+/** A linked property as the Data tab's Show data lists it */
+export interface ShownLink {
+    readonly name: string;
+    readonly line: string;
+    readonly unlinkHidden: boolean;
 }
 
 /** A translation written through the Locale view's route */
@@ -378,8 +393,7 @@ function translatedText(name: string, label: string, value: unknown, info: NodeR
     const languages = [...translating.languages, ...(open ? state.adding : [])].filter((code, index, list) => code !== translating.base && list.indexOf(code) === index);
     const count = languages.filter((code) => typeof held[code] === 'string' && held[code] !== '').length;
     const ownRow = row({
-        field: { component: 'textField', size: 'sm', _label: own, value: typeof value === 'string' ? value : '', placement: { grow: 1 }, on: { change: on.typed({ own: name }, `own_${name}`, 'children.own.children.field') } },
-        link: { component: 'button', variant: 'soft', size: 'sm', icon: 'link', iconPosition: 'only', _title: fill(words['link'], { label }), on: { press: on.intent({ link: name }) } }
+        field: { component: 'textField', size: 'sm', _label: own, value: typeof value === 'string' ? value : '', placement: { grow: 1 }, on: { change: on.typed({ own: name }, `own_${name}`, 'children.own.children.field') } }
     }, { align: 'end' });
     const title = fill(words['showTranslations'], { count: String(count) });
     // The fields sit in a panel of their own ahead of the choice, so a language added draws above the choice
@@ -426,7 +440,7 @@ function linkParams(settings: JsonRecord): string[] | null {
     return isRecord(params) ? Object.keys(params) : [];
 }
 
-const VIEW_EMPTY: PropertiesView = { hidden: true, shapes: {}, groups: {}, values: {}, hide: [], choices: {}, replace: {} };
+const VIEW_EMPTY: PropertiesView = { hidden: true, shapes: {}, groups: {}, values: {}, hide: [], choices: {}, replace: {}, linksHidden: true, links: [], linkOptions: [], linkChosen: UNSET };
 
 /** The properties section of the node `info` reads, with the scope, what it holds and the languages besides the app's */
 export function propertiesView(info: NodeRead | null | undefined, scope: Scope | null | undefined, held: unknown, languages: unknown, words: Words): PropertiesView {
@@ -443,6 +457,9 @@ export function propertiesView(info: NodeRead | null | undefined, scope: Scope |
     const choices: JsonRecord = {};
     const replace: JsonRecord = {};
     const groups = isRecord(info.component.groups) ? info.component.groups : {};
+    // The Data tab's Show data: what is linked, and what else may show data (only a property something may be offered to)
+    const links: ShownLink[] = [];
+    const linkOptions: { value: string; label: string }[] = [];
     for (const [name, shape] of entries) {
         const label = labelFor(name);
         const on = lines.within(inspectorFieldAt(name, inspectorGroup(name, shape, groups)));
@@ -450,6 +467,10 @@ export function propertiesView(info: NodeRead | null | undefined, scope: Scope |
         const value = name in settings ? settings[name] : shape.default;
         if (name in settings) values[name] = settings[name];
         const computed = computedAt(scope, name);
+        if (typeof linked === 'string') {
+            const unlinkable = unlinkWrites(info.path, name, settings, properties, state.kept[`${info.path}.${name}`]) !== null;
+            links.push({ name, line: fill(words['linkedTo'], { label, target: linkWords(linked, scope, words) }), unlinkHidden: !unlinkable });
+        } else if (!computed && chooserGroups(scope, info, name, shape).length > 0) linkOptions.push({ value: name, label });
         if (state.linking?.name === name) replace[name] = linkChooser(label, chooserGroups(scope, info, name, shape), scope, info.path, state.linking, words, on);
         else if (computed && typeof linked !== 'string') replace[name] = computedLine(name, label, computed, scope, state.removing === name, words, on);
         else if (typeof linked === 'string') replace[name] = linkedLine(name, label, linked, scope, unlinkWrites(info.path, name, settings, properties, state.kept[`${info.path}.${name}`]) !== null, words, on);
@@ -466,7 +487,11 @@ export function propertiesView(info: NodeRead | null | undefined, scope: Scope |
         values,
         hide: [],
         choices,
-        replace
+        replace,
+        linksHidden: links.length === 0 && linkOptions.length === 0,
+        links,
+        linkOptions: linkOptions.length === 0 ? [] : [{ value: UNSET, label: words['showDataIn'] ?? '' }, ...linkOptions],
+        linkChosen: UNSET
     };
 }
 
@@ -474,7 +499,7 @@ export function propertiesView(info: NodeRead | null | undefined, scope: Scope |
 const holding = (held: PropertiesHeld): PropertiesWrite => ({ what: '', operations: [], back: [], held });
 
 /**
- * The write of what the person did in the properties section (intent): `{ link }` opens the chooser on a property,
+ * The write of what the person did in the properties section (intent): `{ link }` (or `{ link: true, typed }`) opens the chooser on a property,
  * `{ cancel }` closes it, `{ from, value }` chooses a group, `{ field, value }` a target (a link or a computed value
  * written, or an expression to type), `{ apply, value }` shows the expression typed; `{ unlink }` takes a link away,
  * `{ remove }` asks to remove a computed value's rule, `{ removeSure }` removes it and `{ keep }` keeps it;
@@ -490,8 +515,10 @@ export function propertiesWrite(info: NodeRead | null | undefined, scope: Scope 
     const state = heldProperties(info, held);
     const linking = state.linking;
     const name = (key: string): string | null => (typeof intent[key] === 'string' && Object.hasOwn(properties, intent[key]) ? intent[key] : null);
-    if (name('link') !== null) {
-        const property = name('link') as string;
+    // `{ link: true, typed }`: the property chosen in the Data tab's "Show data in…", read from what it typed
+    const chosen = intent['link'] === true && typeof intent['value'] === 'string' && Object.hasOwn(properties, intent['value']) ? intent['value'] : null;
+    if (name('link') !== null || chosen !== null) {
+        const property = (chosen ?? name('link')) as string;
         const computed = computedAt(scope, property);
         const opened: Linking = computed?.choice ? { name: property, group: 'computed', ...(computed.choice.kind === 'expression' && { expression: computed.expression ?? '' }) } : { name: property, group: null };
         return holding({ ...state, linking: opened, removing: null });

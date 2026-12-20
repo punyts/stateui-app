@@ -21,7 +21,8 @@ const LIBRARY: ComponentLibrary = {
         shape: shapeOf({
             current: { type: 'any', runtime: true, exposed: true, default: {} },
             concealed: { type: 'any', runtime: true, default: {} },
-            title: { type: 'string', default: '' },
+            title: { type: 'string', default: '', written: true },
+            order: { type: 'string', default: 'asc' },
             row: { type: 'node', row: true }
         })
     },
@@ -170,7 +171,25 @@ describe('extractLinks with node references', () => {
         expect(result.links[0]?.target).toBe('$.runtime.nodes.app.current.name');
     });
 
-    it("should link a stored property of another node to that node's state path, both ways", () => {
+    it('should refuse a link to a stored property of another node that the component does not write, a setting', () => {
+        // Arrange
+        const app: Node = {
+            component: 'panel',
+            children: {
+                notes: { component: 'records', '@id': 'notes' },
+                preview: { component: 'descriptionList', '<-value': '#notes.order' }
+            }
+        };
+
+        // Act
+        const result = extract(app);
+
+        // Assert
+        expect(result.errors.map((error) => [error.code, error.statePath])).toEqual([['SUI-LINK-SETTING', '$.app.children.preview']]);
+        expect(result.links).toEqual([]);
+    });
+
+    it("should link a stored property of another node that it writes to that node's state path, both ways", () => {
         // Arrange
         const result = extract({
             component: 'panel',

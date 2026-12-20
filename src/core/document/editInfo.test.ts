@@ -8,7 +8,7 @@ const SHAPES = {
     text: { properties: { _text: { type: 'string', kind: 'content' }, hidden: { type: 'boolean' }, tone: { type: 'string' } }, shared: ['tone'], commands: [] },
     button: { properties: { _title: { type: 'string', kind: 'content' }, pressed: { type: 'object' }, disabled: { type: 'boolean' } }, commands: ['focus'] },
     textField: {
-        properties: { value: { type: 'string' }, _label: { type: 'string', kind: 'content' }, touched: { type: 'boolean', runtime: true }, error: { type: 'string', runtime: true, exposed: true } },
+        properties: { value: { type: 'string', writtenOn: ['change'] }, _label: { type: 'string', kind: 'content' }, touched: { type: 'boolean', runtime: true }, error: { type: 'string', runtime: true, exposed: true } },
         commands: ['validate', 'reset', 'focus', 'clear']
     },
     form: { properties: { actions: { type: 'node' }, status: { type: 'string', runtime: true } }, commands: ['submit', 'reset'] },
@@ -217,8 +217,9 @@ describe('What the inspector writes and what a node may name', () => {
             component: 'textField',
             label: 'Title',
             field: true,
-            // Stored properties and the runtime one the shape exposes; never content or what only the component keeps
-            properties: [{ name: 'value', type: 'string' }, { name: 'error', type: 'string' }],
+            // Stored properties and the runtime one the shape exposes; never content or what only the component keeps.
+            // What the component writes is marked: only that is offered to another node's link (SUI-LINK-SETTING)
+            properties: [{ name: 'value', type: 'string', written: true }, { name: 'error', type: 'string', written: true }],
             records: [],
             inRow: false,
             commands: ['validate', 'reset', 'focus', 'clear'],

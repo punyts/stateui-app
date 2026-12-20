@@ -458,7 +458,7 @@ export interface ScopePart {
     /** Whether its component is a field (its name ends in `Field`, the library's own rule) */
     readonly field: boolean;
     /** The properties a `#name` link may name: stored ones, and runtime ones the shape exposes; never content. `values` are a text's closed choices */
-    readonly properties: readonly { readonly name: string; readonly type: unknown; readonly values?: readonly string[] }[];
+    readonly properties: readonly { readonly name: string; readonly type: unknown; readonly values?: readonly string[]; readonly written?: true }[];
     /** Its exposed runtime records (a list's `current`), each with the binding of `$.data` its `items` link to; null when they link to none */
     readonly records: readonly { readonly name: string; readonly binding: string | null }[];
     /** The list's or table's `selectable`: its own value, else the shape's default; absent when its shape has none */
@@ -574,14 +574,16 @@ function commandsOf(shapes: Shapes, component: unknown): string[] {
     return Array.isArray(commands) ? commands.filter((command): command is string => typeof command === 'string') : [];
 }
 
-function nameableProperties(shapes: Shapes, component: unknown): { name: string; type: unknown; values?: string[] }[] {
-    const found: { name: string; type: unknown; values?: string[] }[] = [];
+function nameableProperties(shapes: Shapes, component: unknown): { name: string; type: unknown; values?: string[]; written?: true }[] {
+    const found: { name: string; type: unknown; values?: string[]; written?: true }[] = [];
     for (const [name, property] of Object.entries(shapeProperties(shapes, component))) {
         if (!isRecord(property) || name.startsWith('_') || property['kind'] === 'content' || property['type'] === 'node') continue;
         if (property['runtime'] === true && property['exposed'] !== true) continue;
         const values = property['values'];
         const closed = Array.isArray(values) && values.length > 0 && values.every((each) => typeof each === 'string') ? (values as string[]) : undefined;
-        found.push({ name, type: property['type'] ?? null, ...(closed !== undefined && { values: closed }) });
+        // What the component writes itself, which a link of another node may read (stateui-app's `SUI-LINK-SETTING`)
+        const written = property['exposed'] === true || property['written'] === true || (Array.isArray(property['writtenOn']) && property['writtenOn'].length > 0);
+        found.push({ name, type: property['type'] ?? null, ...(closed !== undefined && { values: closed }), ...(written && { written: true as const }) });
     }
     return found;
 }
@@ -860,7 +862,7 @@ export interface AppScopePart {
     readonly component: string;
     readonly label: string;
     /** The properties logic may read or write by `#name`: the nameable ones, and the text content (`_text`) */
-    readonly properties: readonly { readonly name: string; readonly type: unknown; readonly values?: readonly string[] }[];
+    readonly properties: readonly { readonly name: string; readonly type: unknown; readonly values?: readonly string[]; readonly written?: true }[];
     readonly commands: readonly string[];
 }
 

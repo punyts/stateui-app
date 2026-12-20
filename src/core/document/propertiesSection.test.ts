@@ -4,7 +4,7 @@ import type { PropertiesHeld, PropertiesWrite } from './propertiesSection.js';
 import type { NodeRead } from './reads.js';
 
 const PATH = '$.screens.home.children.title';
-const WORDS = { intentAt: '$.data.inspect.propertiesIntent', typedAt: '$.data.inspect.propertiesTyped', locale: 'en', linkedTo: '{label}: {target}', linkChange: 'Change', unlink: 'Unlink', linkFrom: 'From', linkField: 'Field', cancel: 'Cancel', translationOf: '{label} in {language}', link: 'Link {label}', countOf: 'Count of {dataset}', remove: 'Remove', keep: 'Keep', ruleRemove: 'Delete the rule {unit}?', showTranslations: 'Translations ({count})', addLanguage: 'Add a language', noTranslations: 'Not translated yet' };
+const WORDS = { intentAt: '$.data.inspect.propertiesIntent', typedAt: '$.data.inspect.propertiesTyped', locale: 'en', linkedTo: '{label}: {target}', linkChange: 'Change', unlink: 'Unlink', linkFrom: 'From', linkField: 'Field', cancel: 'Cancel', translationOf: '{label} in {language}', showDataIn: 'Show data in…', countOf: 'Count of {dataset}', remove: 'Remove', keep: 'Keep', ruleRemove: 'Delete the rule {unit}?', showTranslations: 'Translations ({count})', addLanguage: 'Add a language', noTranslations: 'Not translated yet' };
 
 function node(settings: Record<string, unknown> = {}, more: Partial<NodeRead> = {}): NodeRead {
     return {
@@ -37,6 +37,37 @@ describe('propertiesView', () => {
         expect(view.values).toEqual({ muted: true });
         expect(JSON.stringify(view.replace['_text'])).toContain('Text: Books › ');
         expect(JSON.stringify(view.replace['_text'])).toContain('{"link":"_text"}');
+    });
+
+    it("should give the Data tab's Show data each linked property's line and the properties that may show data, and no link button on a field", () => {
+        // Arrange
+        const linked = node({ '<-_text': '$.data.books' });
+        const unlinked = node({ _text: 'Hello' }, { languages: ['en', 'de'], translations: { _text: { de: 'Hallo' } } });
+
+        // Act
+        const shown = propertiesView(linked, scope(), null, null, WORDS);
+        const offered = propertiesView(unlinked, scope(), null, null, WORDS);
+
+        // Assert
+        expect(shown.linksHidden).toBe(false);
+        expect(shown.links.map((each) => each.name)).toEqual(['_text']);
+        expect(shown.links[0]?.line).toContain('Text: Books › ');
+        expect(offered.links).toEqual([]);
+        expect(offered.linkOptions[0]).toEqual({ value: '_unset', label: 'Show data in…' });
+        expect(offered.linkOptions.map((option) => option.value)).toContain('_text');
+        expect(offered.linkChosen).toBe('_unset');
+        expect(JSON.stringify(offered.replace['_text'])).toContain('Hello');
+        expect(JSON.stringify(offered.replace['_text'])).not.toContain('"icon":"link"');
+    });
+
+    it('should open the chooser on the property "Show data in…" typed, which the intent names', () => {
+        // Act
+        const opened = propertiesWrite(node({ _text: 'Hello' }), scope(), { link: true, typed: 'showDataIn' }, null, WORDS, { showDataIn: '_text' }) as PropertiesWrite;
+        const none = propertiesWrite(node({ _text: 'Hello' }), scope(), { link: true, typed: 'showDataIn' }, null, WORDS, { showDataIn: '_unset' });
+
+        // Assert
+        expect((opened.held as PropertiesHeld).linking).toEqual({ name: '_text', group: null });
+        expect(none).toBeNull();
     });
 
     it("should draw a text's translations in a popover that opens from its button, each keeping what was typed, then setting the intent that names it", () => {
