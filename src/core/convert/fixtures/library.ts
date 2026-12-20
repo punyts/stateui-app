@@ -30,13 +30,13 @@ export const CONVERT_TAGS = {
 /** The components the converter fixtures use, with the properties they set */
 export const CONVERT_LIBRARY: ComponentLibrary = deepFreeze({
     page: { tier: 'root', tag: CONVERT_TAGS.page, shape: shapeOf({ layout: true, properties: { _title: content, footer: { type: 'node' } } }) },
-    panel: { tier: 'root', tag: CONVERT_TAGS.panel, shape: shapeOf({ layout: true, properties: { _title: content } }) },
+    panel: { tier: 'root', tag: CONVERT_TAGS.panel, shape: shapeOf({ layout: true, properties: {} }) },
     form: { tier: 'root', tag: CONVERT_TAGS.form, shape: shapeOf({ layout: true, properties: {} }) },
     toolbar: { tier: 'root', tag: CONVERT_TAGS.toolbar, shape: shapeOf({ layout: true, properties: {} }) },
     textField: { tier: 'root', tag: CONVERT_TAGS.textField, shape: shapeOf({ properties: { _label: content, required: { type: 'boolean', default: false } } }) },
     selectField: { tier: 'root', tag: CONVERT_TAGS.selectField, shape: shapeOf({ properties: { _label: content, options: { type: 'object', default: {} } } }) },
     list: { tier: 'root', tag: CONVERT_TAGS.list, shape: shapeOf({ properties: { items: { type: ['array', 'object'] }, row: { type: 'node', row: true } } }) },
-    text: { tier: 'root', tag: CONVERT_TAGS.text, shape: shapeOf({ properties: { _text: content } }) },
+    text: { tier: 'root', tag: CONVERT_TAGS.text, shape: shapeOf({ shared: { textRole: {} }, properties: { _text: content } }) },
     modal: { tier: 'root', tag: CONVERT_TAGS.modal, shape: shapeOf({ properties: { open: { type: 'boolean', default: false }, _title: content } }) },
     button: { tier: 'root', tag: CONVERT_TAGS.button, shape: shapeOf({ events: ['press'], shared: { tone: {} }, properties: { _title: content } }) },
     tabs: {

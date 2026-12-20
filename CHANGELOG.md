@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- **The conversion fixtures' panel has no header properties.** The fixture library's panel shape has no properties and
+  its text shape shares `textRole`, as the catalog's do now. Test: `src/core/convert` tests.
 - **A link may not read another node's settings: `SUI-LINK-SETTING`.** Breaking. A node reference that resolves to a
   stored property its component does not write (no `writtenOn`, not `written`) is refused; a link reads `$.data`,
   `$row`, the app's paths, or what a component writes as it is used (an exposed runtime property, a written stored one).

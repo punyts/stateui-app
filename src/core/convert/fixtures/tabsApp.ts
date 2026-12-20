@@ -40,8 +40,7 @@ export const TABS_APP: AppDocument = deepFreeze({
     composed: {
         'Product Card': {
             component: 'panel',
-            _title: 'Product',
-            children: { name: { component: 'text', _text: 'A product' } },
+            children: { heading: { component: 'text', textRole: 'heading', _text: 'Product' }, name: { component: 'text', _text: 'A product' } },
             exposes: { 'children.name._text': 'The product name' }
         }
     },

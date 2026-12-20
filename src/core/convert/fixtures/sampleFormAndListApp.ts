@@ -13,8 +13,7 @@ export const SAMPLE_FORM_AND_LIST_APP: AppDocument = deepFreeze({
         children: {
             main: {
                 component: 'panel',
-                _title: 'Customer list',
-                children: {
+                children: { heading: { component: 'text', textRole: 'heading', _text: 'Customer list' },
                     form: {
                         component: 'form',
                         children: {
