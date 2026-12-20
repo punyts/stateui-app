@@ -31,7 +31,7 @@ export function composedRigErrors(rig: unknown, tree: JsonValue | undefined, pat
 
 /**
  * `SUI-RIG-CLIP` for each bone a clip record keys that its family lacks: a record with a `rig` that names a family
- * and `keys` (the `scene.model.clip` model). `path` is where the records are, keyed by record key (`$.data.clips`)
+ * and `keys` (the `universal.model.clip` model). `path` is where the records are, keyed by record key (`$.data.clips`)
  */
 export function clipRigErrors(records: JsonValue | undefined, path: string): BuildError[] {
     if (!isObject(records)) return [];

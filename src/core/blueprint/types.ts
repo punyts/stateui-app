@@ -397,6 +397,8 @@ export interface ComposedPart {
     rig?: RigFamilyName;
     /** A 3D prop's named points where a figure or another prop meets it, in metres (docs/design/scene-org.md) */
     sockets?: Record<string, { at: [number, number, number]; facing?: [number, number, number] }>;
+    /** The one app of the owner that may use it (docs/design/components-view.md); absent, every app of the owner may */
+    app?: string;
 }
 
 /** A place in a pattern where content goes */
