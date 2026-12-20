@@ -22,5 +22,6 @@ export * from '../document/eventsSection.js';
 export * from '../document/propertiesSection.js';
 export * from '../document/inspectorGroups.js';
 export * from '../document/styleSection.js';
+export * from '../document/makeComponent.js';
 export { LINKED, conditionHolds, filled, propertyApplies, readConditions, waitsFor } from '../shape/condition.js';
 export type { PropertyCondition } from '../shape/condition.js';

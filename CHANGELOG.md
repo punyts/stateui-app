@@ -1,6 +1,10 @@
 # Changelog
 
 ## Unreleased
+- **`makeComponent` turns a part into an owner component and the node that uses it.** The tree keeps the part's
+  content; its placement, name, links, events, inner names and `{{ }}` texts move to the node as overrides, and the
+  overridden paths and texts are exposed. `makeable` refuses a root; `componentMakeRequest` builds the editor's
+  request. Test: `src/core/document/makeComponent.test.ts`.
 - **The conversion fixtures' panel has no header properties.** The fixture library's panel shape has no properties and
   its text shape shares `textRole`, as the catalog's do now. Test: `src/core/convert` tests.
 - **A link may not read another node's settings: `SUI-LINK-SETTING`.** Breaking. A node reference that resolves to a
