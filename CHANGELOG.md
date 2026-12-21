@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- **`SUI-LAYOUT-UNSUPPORTED` says what to do.** The message adds that the component arranges its own children: remove
+  the layout, or put the children in a panel with that layout. Test: `src/core/layout/layout.test.ts`.
 - **A composed part names the one app that may use it.** `ComposedPart.app` (docs/design/components-view.md).
 - **`makeComponent` turns a part into an owner component and the node that uses it.** The tree keeps the part's
   content; its placement, name, links, events, inner names and `{{ }}` texts move to the node as overrides, and the
