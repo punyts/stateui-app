@@ -159,14 +159,14 @@ export const ERROR_CATALOG = {
     'SUI-LAYOUT-SHAPE': { template: 'The layout or placement at {path} is not an object' },
     'SUI-LAYOUT-TYPE': { template: 'The layout at {path} has an unknown or missing type; the types are {other}' },
     'SUI-LAYOUT-SETTING': { template: 'Unknown layout setting "{name}" at {path}: {reason}' },
-    'SUI-LAYOUT-VALUE': { template: 'Layout setting "{name}" at {path} has a value that is not allowed' },
+    'SUI-LAYOUT-VALUE': { template: 'Layout setting "{name}" at {path} has a value that is not allowed; it takes {reason}' },
     'SUI-LAYOUT-UNSUPPORTED': {
         template: 'Component "{component}" at {path} does not support a layout; it arranges its own children. Remove the layout, or put the children in a panel with that layout'
     },
     'SUI-LAYOUT-FIELD': {
         template: 'Placement field "{name}" at {path} does not fit the layout or placement shape of the parent'
     },
-    'SUI-LAYOUT-PLACEMENT': { template: 'Placement field "{name}" at {path} has a value that is not allowed' },
+    'SUI-LAYOUT-PLACEMENT': { template: 'Placement field "{name}" at {path} has a value that is not allowed; it takes {reason}' },
     'SUI-LAYOUT-REQUIRED': { template: 'Placement field "{name}" is required at {path}' },
     'SUI-LAYOUT-PARENT': {
         template: 'Placement at {path} sits under "{name}" at {other}, which has neither a layout nor a placement shape'

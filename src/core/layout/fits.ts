@@ -30,3 +30,21 @@ export function fitsField(spec: FieldSpec, value: JsonValue): boolean {
             return isSize(value);
     }
 }
+
+/** What a field takes, in words, for the message of a value it refuses: the closed list of an enum or the bounds of a number */
+export function describeField(spec: FieldSpec): string {
+    switch (spec.type) {
+        case 'enum':
+            return `one of ${spec.values.join(', ')}`;
+        case 'boolean':
+            return 'true or false';
+        case 'integer':
+            return `a whole number from ${spec.min} to ${spec.max}`;
+        case 'number':
+            return `a number from ${spec.min} to ${spec.max}`;
+        case 'dimension':
+            return 'a dimension such as 240px or 12rem';
+        case 'size':
+            return 'a size such as 240px, 50% or calc(100vh - 200px)';
+    }
+}

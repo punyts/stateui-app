@@ -2,13 +2,13 @@ import type { BuildError } from '../errors/index.js';
 import { entryShape } from '../resolve/index.js';
 import type { ComponentLibrary } from '../resolve/index.js';
 import { isObject } from '../resolve/merge.js';
-import { fitsProperty, nodeChildren } from '../shape/index.js';
+import { describeProperty, fitsProperty, nodeChildren } from '../shape/index.js';
 import type { Shape } from '../shape/index.js';
 import { PREFIXES, RESERVED_KEYS } from '../types.js';
 import type { JsonObject, JsonValue, Node } from '../types.js';
 import type { DocumentValidationContext } from '../validate/types.js';
 import { layoutError } from './errors.js';
-import { fitsField } from './fits.js';
+import { describeField, fitsField } from './fits.js';
 import { LAYOUTS, LAYOUT_TYPES, isLayoutType } from './lists.js';
 import type { LayoutType } from './lists.js';
 
@@ -103,7 +103,7 @@ function checkLayout(node: Node, path: string, shape: Shape | undefined, errors:
         if (spec === undefined) {
             errors.push(layoutError('SUI-LAYOUT-SETTING', { name, path: settingPath, statePath: settingPath, reason: allowedSettings(layout.type) }));
         } else if (!fitsField(spec, value)) {
-            errors.push(layoutError('SUI-LAYOUT-VALUE', { name, path: settingPath, statePath: settingPath }));
+            errors.push(layoutError('SUI-LAYOUT-VALUE', { name, path: settingPath, statePath: settingPath, reason: describeField(spec) }));
         }
     }
 }
@@ -121,12 +121,12 @@ function checkFields(placement: JsonObject, at: string, parent: Parent, type: La
         const details = { name, path: fieldPath, statePath: fieldPath };
         const property = declared !== undefined && Object.hasOwn(declared, name) ? declared[name] : undefined;
         if (property !== undefined) {
-            if (!fitsProperty(property, value)) errors.push(layoutError('SUI-LAYOUT-PLACEMENT', details));
+            if (!fitsProperty(property, value)) errors.push(layoutError('SUI-LAYOUT-PLACEMENT', { ...details, reason: describeProperty(property) }));
             continue;
         }
         const spec = fields !== undefined && Object.hasOwn(fields, name) ? fields[name] : undefined;
         if (spec === undefined) errors.push(layoutError('SUI-LAYOUT-FIELD', details));
-        else if (!fitsField(spec, value)) errors.push(layoutError('SUI-LAYOUT-PLACEMENT', details));
+        else if (!fitsField(spec, value)) errors.push(layoutError('SUI-LAYOUT-PLACEMENT', { ...details, reason: describeField(spec) }));
     }
 }
 

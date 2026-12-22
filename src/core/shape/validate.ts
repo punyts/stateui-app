@@ -4,7 +4,7 @@ import { buildError } from '../errors/index.js';
 import type { BuildError } from '../errors/index.js';
 import { META_KEYS, META_KEY_NAMES, PREFIXES, RESERVED_KEYS } from '../types.js';
 import type { JsonObject, JsonValue, Node } from '../types.js';
-import { fitsAnyType, fitsProperty, fitsType, isScalar, typesOf } from './fit.js';
+import { describeProperty, fitsAnyType, fitsProperty, fitsType, isScalar, typesOf } from './fit.js';
 import { MAX_PATTERN_INPUT } from './types.js';
 import { pluralFormsProblem } from '../text/fill.js';
 import type { PropertyShape, Shape } from './types.js';
@@ -106,8 +106,26 @@ function report(walk: Walk, code: StateCode, name: string, path: string): void {
  */
 const PROPERTY_ALIASES: Readonly<Record<string, readonly string[]>> = {
     type: ['inputType'],
-    value: ['checked', 'selected']
+    value: ['checked', 'selected'],
+    radius: ['corners'],
+    rounded: ['corners'],
+    borderRadius: ['corners'],
+    path: ['src'],
+    url: ['src', 'href'],
+    image: ['src'],
+    alt: ['_alt'],
+    text: ['_text'],
+    title: ['_title'],
+    label: ['_label'],
+    placeholder: ['_placeholder'],
+    caption: ['_caption'],
+    _title: ['_text', '_label'],
+    _text: ['_title', '_label'],
+    _label: ['_title', '_text']
 };
+
+/** The most property names a message of an unknown property lists when it finds no near one */
+const MAX_LISTED_PROPERTIES = 24;
 
 /**
  * The properties of `candidates` a writer most likely meant by `name`: its aliases the candidates have, then the
@@ -122,7 +140,15 @@ export function nearestProperties(name: string, candidates: readonly string[]): 
 function reportUnknownName(walk: Walk, name: string, path: string, candidates: readonly string[]): void {
     report(walk, 'SUI-STATE-UNKNOWN', name, path);
     const near = nearestProperties(name, candidates);
-    if (near.length > 0) (walk.errors[walk.errors.length - 1] as BuildError).message += `; nearest: ${near.join(', ')}`;
+    const error = walk.errors[walk.errors.length - 1] as BuildError;
+    if (near.length > 0) {
+        error.message += `; nearest: ${near.join(', ')}`;
+        return;
+    }
+    // No near name: list what the component takes, so the next write can pick one without a ui_component_get
+    const listed = candidates.slice(0, MAX_LISTED_PROPERTIES).join(', ');
+    const more = candidates.length > MAX_LISTED_PROPERTIES ? ` and ${candidates.length - MAX_LISTED_PROPERTIES} more` : '';
+    if (candidates.length > 0) error.message += `; it takes ${listed}${more}`;
 }
 
 /** The properties a node may set or link: every declared property but those the controller writes */
@@ -253,9 +279,13 @@ function checkValue(property: PropertyShape, value: JsonValue, name: string, pat
     }
     if (!fitsProperty(property, value)) {
         report(walk, 'SUI-STATE-INVALID', name, path);
+        const error = walk.errors[walk.errors.length - 1] as BuildError;
         if (property.validators.pattern !== undefined && typeof value === 'string' && value.length > MAX_PATTERN_INPUT) {
-            const error = walk.errors[walk.errors.length - 1] as BuildError;
             error.message += `: the value is ${value.length} characters, over the ${MAX_PATTERN_INPUT} a pattern-checked value may have`;
+        } else if (looksLikeStatePath(value)) {
+            error.message += `: a state path written as a value is a string; link the property with "${PREFIXES.link}${name}" to follow the path`;
+        } else {
+            error.message += `; it takes ${describeProperty(property)}`;
         }
         return;
     }
@@ -268,6 +298,11 @@ function checkValue(property: PropertyShape, value: JsonValue, name: string, pat
         const error = walk.errors[walk.errors.length - 1] as BuildError;
         error.message += `: "${value}" is neither one of the app's own icons nor an icon of the set`;
     }
+}
+
+/** True when a plain value reads as a state path (`$.data.products`, `$row.title`): the writer meant a link */
+function looksLikeStatePath(value: JsonValue): boolean {
+    return typeof value === 'string' && /^\$(?:\.|row\b|item\b)/.test(value);
 }
 
 function reportRow(walk: Walk, target: string, path: string): void {

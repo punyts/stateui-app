@@ -533,7 +533,50 @@ describe('validateNode', () => {
         expect(typo[0]?.message).toMatch(/; nearest: value$/);
         expect(type[0]?.message).toMatch(/; nearest: inputType$/);
         expect(value[0]?.message).toMatch(/; nearest: checked$/);
-        expect(far[0]?.message).toBe('Property "colour" at $.app.colour is not in the shape of "switchField"');
+        expect(far[0]?.message).toBe('Property "colour" at $.app.colour is not in the shape of "switchField"; it takes checked, hidden');
+    });
+
+    it('should name the property a writer from other systems meant: radius is corners, path is src', () => {
+        // Arrange
+        const image = shapeOf({ properties: { src: { type: 'string', default: '' }, ratio: { type: 'string', default: '' } }, shared: { corners: { default: 'square' } } });
+
+        // Act
+        const radius = validateNode(image, { component: 'image', radius: 'lg' }, '$.app');
+        const path = validateNode(image, { component: 'image', path: 'x' }, '$.app');
+
+        // Assert
+        expect(radius[0]?.message).toMatch(/; nearest: corners$/);
+        expect(path[0]?.message).toMatch(/; nearest: src$/);
+    });
+
+    it('should tell a writer to link a property whose value is a state path', () => {
+        // Arrange
+        const grid = shapeOf({ properties: { records: { type: ['array', 'object'], default: [] } } });
+
+        // Act
+        const errors = validateNode(grid, { component: 'recordGrid', records: '$.data.products' }, '$.app');
+
+        // Assert
+        expect(errors[0]?.code).toBe('SUI-STATE-INVALID');
+        expect(errors[0]?.message).toMatch(/link the property with "<-records"/);
+    });
+
+    it('should name what a property takes when its value does not fit', () => {
+        // Arrange
+        const button = shapeOf({
+            properties: {
+                fit: { type: 'string', default: 'cover', description: 'How the picture fills its box', values: ['cover', 'contain', 'fill'] },
+                count: { type: 'integer', default: 0, description: 'How many', validators: { range: { min: 0, max: 9 } } }
+            }
+        });
+
+        // Act
+        const size = validateNode(button, { component: 'button', fit: 'stretch' }, '$.app');
+        const count = validateNode(button, { component: 'button', count: 'many' }, '$.app');
+
+        // Assert
+        expect(size[0]?.message).toMatch(/; it takes one of cover, contain, fill$/);
+        expect(count[0]?.message).toMatch(/; it takes a whole number, at least 0 and at most 9$/);
     });
 
     it('should report names with $ or __ prefix as SUI-NODE-NAME', () => {

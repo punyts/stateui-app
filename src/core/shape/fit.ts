@@ -71,3 +71,39 @@ export function fitsProperty(property: PropertyShape, value: JsonValue): boolean
     if (property.values && !property.values.some((allowed) => JSON.stringify(allowed) === JSON.stringify(value))) return false;
     return passesValidators(value, property.validators);
 }
+
+/** The words for one property type in a message: what a value of it looks like */
+const TYPE_WORDS: Readonly<Record<PropertyType, string>> = {
+    string: 'a string',
+    icon: 'an icon name from ui_icons_list',
+    url: 'an https: URL or an SVG data URL',
+    number: 'a number',
+    integer: 'a whole number',
+    boolean: 'true or false',
+    array: 'a list',
+    object: 'an object',
+    node: 'a node with a component',
+    map: 'a map of keyed entries',
+    any: 'any value'
+};
+
+/** The most allowed values a message names before it ends the list with a count */
+const MAX_NAMED_VALUES = 16;
+
+/**
+ * What a property takes, in words, for the message of a value it refuses: its closed list of values (the shape's own,
+ * never a value of the document) or its types with their bounds
+ */
+export function describeProperty(property: PropertyShape): string {
+    const allowed = property.values ?? property.validators.oneOf;
+    if (allowed !== undefined && allowed.length > 0) {
+        const named = allowed.slice(0, MAX_NAMED_VALUES).map((value) => (typeof value === 'string' ? value : JSON.stringify(value)));
+        const more = allowed.length > MAX_NAMED_VALUES ? ` and ${allowed.length - MAX_NAMED_VALUES} more` : '';
+        return `one of ${named.join(', ')}${more}`;
+    }
+    const words = typesOf(property).map((type) => TYPE_WORDS[type]).join(' or ');
+    const range = property.validators.range;
+    if (range === undefined) return words;
+    const bounds = [range.min !== undefined ? `at least ${range.min}` : '', range.max !== undefined ? `at most ${range.max}` : ''].filter((part) => part !== '');
+    return bounds.length === 0 ? words : `${words}, ${bounds.join(' and ')}`;
+}

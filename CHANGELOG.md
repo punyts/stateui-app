@@ -1,6 +1,12 @@
 # Changelog
 
 ## Unreleased
+- **Shape and layout errors name their fix.** An unknown property says the nearest names or, with none near, the
+  properties the component takes; a value that does not fit says what the property takes (its values, type or range);
+  a `$.`, `$row` or `$item` string in a property says to link it with `<-`. `SUI-LAYOUT-VALUE` and
+  `SUI-LAYOUT-PLACEMENT` end "; it takes …". The aliases radius, rounded and borderRadius name `corners`, path, url and
+  image name `src`, and alt, text, title, label, placeholder and caption name their `_` content property. Tests:
+  `src/core/shape/shape.test.ts`, `src/core/layout/layout.test.ts`.
 - **`SUI-LAYOUT-UNSUPPORTED` says what to do.** The message adds that the component arranges its own children: remove
   the layout, or put the children in a panel with that layout. Test: `src/core/layout/layout.test.ts`.
 - **A composed part names the one app that may use it.** `ComposedPart.app` (docs/design/components-view.md).

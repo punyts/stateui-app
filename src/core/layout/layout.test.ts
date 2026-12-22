@@ -39,6 +39,17 @@ function panel(layout: unknown, placement?: unknown): Record<string, unknown> {
 }
 
 describe('layout lists', () => {
+    it('should name the values a layout setting takes when its value is refused', () => {
+        // Arrange
+        const document = { app: { component: 'panel', layout: { type: 'column', gap: 'xl' } } };
+
+        // Act
+        const errors = validateDocument(document, LIBRARY).errors;
+
+        // Assert
+        expect(errors[0]?.message).toBe('Layout setting "gap" at $.app.layout.gap has a value that is not allowed; it takes one of none, sm, md, lg');
+    });
+
     it('should list the five layout types', () => {
         expect(LAYOUT_TYPES).toEqual(['column', 'row', 'grid', 'region', 'adhoc', 'flow']);
         expect(isLayoutType('grid')).toBe(true);
