@@ -1,5 +1,5 @@
 import { isReported, report } from '@punyts/core';
-import type { AppBlueprint, DataBinding, IconPart, ModelPart, PartKind, PartRef, ThemePart } from '../blueprint/types.js';
+import type { AppBlueprint, AssetPart, DataBinding, IconAsset, ModelPart, PartKind, PartRef, ThemePart } from '../blueprint/types.js';
 import { facetError, isFacet, namedFacets, resolveTheme } from '../theme/facets.js';
 import type { ResolvedTheme } from '../theme/facets.js';
 import { REPORT, elapsed, reportClock } from '../report.js';
@@ -29,7 +29,7 @@ const KIND_WORDS: Readonly<Record<PartKind, string>> = {
     data: 'dataset',
     components: 'component',
     patterns: 'pattern',
-    icons: 'icon',
+    assets: 'asset',
     bundles: 'bundle'
 };
 
@@ -98,6 +98,14 @@ class Assembler {
             const tree = cloneJson(part.tree as unknown as JsonValue) as JsonObject;
             this.composed[name] = tree as Node;
             this.components(part.tree as unknown as JsonValue, `$.composed.${name}`);
+            return;
+        }
+        const asset = this.parts.assets !== undefined && Object.hasOwn(this.parts.assets, name) ? this.parts.assets[name] : undefined;
+        if (asset !== undefined && (asset.type === 'shape' || asset.type === 'prop')) {
+            // a shape or prop asset expands as a composed component does (docs/design/assets.md)
+            this.use('assets', name);
+            this.composed[name] = cloneJson(asset.tree as unknown as JsonValue) as JsonObject as Node;
+            this.components(asset.tree as unknown as JsonValue, `$.composed.${name}`);
             return;
         }
         const library = this.options.library;
@@ -231,11 +239,24 @@ function bindModules(blueprint: AppBlueprint, parts: PartSource, assembler: Asse
     return logic as unknown as LogicDocument;
 }
 
-/** The document's `icons`: each icon part's outline and filled paths, by its name */
-function documentIcons(icons: PartSource['icons']): NonNullable<AppDocument['icons']> {
+/** The document's `icons`: each icon asset's outline and filled paths, by its name */
+function documentIcons(assets: PartSource['assets'], assembler: Assembler): NonNullable<AppDocument['icons']> {
     const out: NonNullable<AppDocument['icons']> = {};
-    for (const [name, icon] of Object.entries(icons ?? {})) {
-        out[name] = { outline: cloneJson(icon.outline as unknown as JsonValue) as unknown as IconPart['outline'], ...(icon.filled !== undefined && { filled: cloneJson(icon.filled as unknown as JsonValue) as unknown as IconPart['outline'] }) };
+    for (const [name, asset] of Object.entries(assets ?? {})) {
+        if (asset.type !== 'icon') continue;
+        assembler.use('assets', name);
+        out[name] = { outline: cloneJson(asset.outline as unknown as JsonValue) as unknown as IconAsset['outline'], ...(asset.filled !== undefined && { filled: cloneJson(asset.filled as unknown as JsonValue) as unknown as IconAsset['outline'] }) };
+    }
+    return out;
+}
+
+/** The document's `assets`: each image and clip asset's model and records, by its name, which the runtime puts at `$.runtime.assets` */
+function documentAssets(assets: PartSource['assets'], assembler: Assembler): NonNullable<AppDocument['assets']> {
+    const out: NonNullable<AppDocument['assets']> = {};
+    for (const [name, asset] of Object.entries(assets ?? {}) as [string, AssetPart][]) {
+        if (asset.type !== 'image' && asset.type !== 'clip') continue;
+        assembler.use('assets', name);
+        out[name] = { model: asset.model, records: cloneJson(asset.records as unknown as JsonValue) as JsonObject };
     }
     return out;
 }
@@ -252,7 +273,7 @@ function documentIcons(icons: PartSource['icons']): NonNullable<AppDocument['ico
  * `exposes` (checked when the part is written; the runtime never reads them) or search keys; an owner component wins over a library component of the same name, as `composed` does. `app` is the
  * app node. A person binding starts as the model's defaults over an empty map (`applyDefaults(model, {})`), so a model
  * without defaults gives `{}`. `logic` is the app's own units followed by each module of `uses.logic`, instantiated
- * with its params (`instantiateModule`, units named `{module}:{unit}`); `icons` holds the owner's icon parts of `parts.icons` (the ones the app names), when there are any; a module whose needs are not bound under their
+ * with its params (`instantiateModule`, units named `{module}:{unit}`); `icons` holds the owner's icon assets of `parts.assets` (the ones the app names) and `assets` its image and clip assets, when there are any; a node whose component is a shape or prop asset expands as a composed component; a module whose needs are not bound under their
  * names to data of their models (`SUI-USES-NEEDS`, `SUI-USES-MODEL`) or whose params do not fit (`SUI-MODULE-PARAM`)
  * adds no units, and its errors carry the module as `part`.
  *
@@ -342,8 +363,10 @@ export function assembleApp(blueprint: AppBlueprint, parts: PartSource, options:
     if (marked.noHistory.length > 0) document.noHistory = marked.noHistory;
     if (marked.share.length > 0) document.share = marked.share;
     if (blueprint.uses?.external !== undefined && Object.keys(blueprint.uses.external).length > 0) document.external = cloneJson(blueprint.uses.external as unknown as JsonValue) as unknown as AppDocument['external'];
-    const icons = documentIcons(parts.icons);
+    const icons = documentIcons(parts.assets, assembler);
     if (Object.keys(icons).length > 0) document.icons = icons;
+    const assets = documentAssets(parts.assets, assembler);
+    if (Object.keys(assets).length > 0) document.assets = assets;
     if (blueprint.locale !== undefined) document.locale = blueprint.locale;
     if (blueprint.locales !== undefined) document.locales = cloneJson(blueprint.locales as unknown as JsonValue) as AppDocument['locales'];
 

@@ -1,6 +1,14 @@
 # Changelog
 
 ## Unreleased
+- **Assets are a part kind.** Breaking. `assets` (tree key `asset`) replaces `icons`: a flat body `{ type, taxonomy,
+  title?, summary?, tags?, purposes?, … }` whose `type` is one of `ASSET_TYPES` (icon, shape, prop, image, clip) and whose
+  `taxonomy` is a code under one of `ASSET_TAXONOMY_ROOTS`, checked by `assetPartProblems` (a prop's `rig` and `sockets` as a
+  composed component's; `IconPart` and
+  `iconPartProblems` are gone). Assembly expands a shape or a prop a node names as its `component`, puts icons in the
+  document's `icons` and images and clips in its new `assets`, which `mountApp` places at `$.runtime.assets.<name>`.
+  Tests: `src/core/assets/assetParts.test.ts`, `src/core/assemble/assemble.test.ts`, `src/core/blueprint/blueprint.test.ts`,
+  `src/core/models/bundle.test.ts`, `src/core/versions/versioned.test.ts`.
 - **Archetypes.** `ARCHETYPES` (app, deck, document, workbook, diagram, game2d, model3d, game3d) is what an app is
   built as; an app blueprint takes `archetype` and refuses an unknown one. `ARCHETYPE_OWNS` names the components and
   part-name prefixes each archetype owns, and `componentFits`, `nameFits` and `rankByArchetype` rank what fits first

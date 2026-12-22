@@ -66,6 +66,11 @@ export interface AppDocument {
     logic?: JsonObject;
     /** The app's own icons by name (`icons/appIcons.ts`); a name here wins over the icon set's */
     icons?: Record<string, AppIcon>;
+    /**
+     * The image and clip assets the app reads, by name (docs/design/assets.md): the runtime puts them at
+     * `$.runtime.assets`, so a node links `$.runtime.assets.<name>.records.<key>`
+     */
+    assets?: Record<string, { model: string; records: JsonObject }>;
     /** State paths whose changes reach everyone using the app but are never stored (a pointer, presence); `*` matches one segment */
     ephemeral?: string[];
     /** The paths the nodes mark `@local` (`meta/metadataPaths.ts`), written by assembly: they stay on the device */
@@ -116,7 +121,7 @@ export function isAppEvent(name: unknown): name is string {
     return typeof name === 'string' && ((APP_EVENTS as readonly string[]).includes(name) || NOTIFY_EVENT.test(name) || MESSAGE_EVENT.test(name));
 }
 
-export const DOCUMENT_KEYS = ['theme', 'themes', 'appThemes', 'locale', 'data', 'app', 'screens', 'start', 'composed', 'locales', 'logic', 'icons', 'ephemeral', 'local', 'secret', 'noHistory', 'share', 'external'] as const;
+export const DOCUMENT_KEYS = ['theme', 'themes', 'appThemes', 'locale', 'data', 'app', 'screens', 'start', 'composed', 'locales', 'logic', 'icons', 'assets', 'ephemeral', 'local', 'secret', 'noHistory', 'share', 'external'] as const;
 
 /** The node keys that are not component state */
 export const RESERVED_KEYS = {

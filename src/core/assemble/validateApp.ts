@@ -16,9 +16,17 @@ export interface ValidateAppOptions extends ValidateDocumentOptions {
 }
 
 /** The part that holds a state path of the assembled document */
-function partOf(path: string, document: AppDocument, blueprint: AppBlueprint, app: PartRef): PartRef {
+function partOf(path: string, document: AppDocument, blueprint: AppBlueprint, app: PartRef, parts: PartSource): PartRef {
     const [root, name] = path.split('.').slice(1);
-    if (root === 'composed' && name !== undefined && document.composed?.[name] !== undefined) return { kind: 'components', name };
+    if (root === 'composed') {
+        // a composed name may be dotted (`universal.bpmn.task`): the longest one the path starts with
+        const steps = path.split('.').slice(2);
+        for (let count = steps.length; count > 0; count--) {
+            const composed = steps.slice(0, count).join('.');
+            if (document.composed?.[composed] === undefined) continue;
+            return { kind: parts.assets !== undefined && Object.hasOwn(parts.assets, composed) ? 'assets' : 'components', name: composed };
+        }
+    }
     if ((root === 'theme' || root === 'themes') && document.theme !== undefined) {
         const theme = blueprint.uses?.themes?.[0];
         if (theme !== undefined) return { kind: 'themes', name: theme };
@@ -38,8 +46,9 @@ function partOf(path: string, document: AppDocument, blueprint: AppBlueprint, ap
 function rigErrors(blueprint: AppBlueprint, parts: PartSource, uses: readonly PartRef[]): BuildError[] {
     const errors: BuildError[] = [];
     for (const use of uses) {
-        if (use.kind !== 'components') continue;
-        const part = parts.components?.[use.name];
+        if (use.kind !== 'components' && use.kind !== 'assets') continue;
+        const found = use.kind === 'components' ? parts.components?.[use.name] : parts.assets?.[use.name];
+        const part = found !== undefined && 'tree' in found ? found : undefined;
         if (part?.rig !== undefined) errors.push(...composedRigErrors(part.rig, part.tree as unknown as JsonValue, `$.composed.${use.name}`));
     }
     for (const [binding, bound] of Object.entries(blueprint.uses?.data ?? {})) {
@@ -86,7 +95,7 @@ export function validateApp(
     ];
 
     const errors: AppValidationError[] = found.map((error) => {
-        const part = (error as AppValidationError).part ?? partOf(error.statePath ?? '$', assembled.document, blueprint, app);
+        const part = (error as AppValidationError).part ?? partOf(error.statePath ?? '$', assembled.document, blueprint, app, parts);
         return { ...error, part };
     });
     return { valid: isValid(errors), errors, document: assembled.document, uses: assembled.uses };

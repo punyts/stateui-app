@@ -1,4 +1,4 @@
-import type { ComposedPart, DatasetPart, IconPart, LensPart, LogicModule, ModelPart, PartRef, ReferencePart, ThemePart } from '../blueprint/types.js';
+import type { AssetPart, ComposedPart, DatasetPart, LensPart, LogicModule, ModelPart, PartRef, ReferencePart, ThemePart } from '../blueprint/types.js';
 import type { BuildError } from '../errors/index.js';
 import type { ComponentLibrary } from '../resolve/index.js';
 import type { AppDocument } from '../types.js';
@@ -13,8 +13,11 @@ export interface PartSource {
     lenses?: Readonly<Record<string, LensPart>>;
     datasets?: Readonly<Record<string, DatasetPart>>;
     components?: Readonly<Record<string, ComposedPart>>;
-    /** The owner's icon parts the app's nodes may name: they ride in the document's `icons` */
-    icons?: Readonly<Record<string, IconPart>>;
+    /**
+     * The owner's assets the app names: icons ride in the document's `icons`, shapes and props expand as composed
+     * components, images and clips ride in the document's `assets`
+     */
+    assets?: Readonly<Record<string, AssetPart>>;
 }
 
 export interface AssembleOptions {

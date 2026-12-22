@@ -75,7 +75,7 @@ export function fitsProperty(property: PropertyShape, value: JsonValue): boolean
 /** The words for one property type in a message: what a value of it looks like */
 const TYPE_WORDS: Readonly<Record<PropertyType, string>> = {
     string: 'a string',
-    icon: 'an icon name from ui_icons_list',
+    icon: 'an icon name from ui_assets_search',
     url: 'an https: URL or an SVG data URL',
     number: 'a number',
     integer: 'a whole number',

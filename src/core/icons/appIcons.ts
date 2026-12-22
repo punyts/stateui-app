@@ -68,7 +68,8 @@ function pathProblems(value: JsonValue | undefined, path: string): AppIconProble
     return problems;
 }
 
-function pathListProblems(value: JsonValue | undefined, path: string): AppIconProblem[] {
+/** What is wrong with a list of icon paths: 1 to `MAX_APP_ICON_PATHS` of them, each path data or `{ d, fill, stroke, opacity }` */
+export function pathListProblems(value: JsonValue | undefined, path: string): AppIconProblem[] {
     if (!Array.isArray(value) || value.length === 0 || value.length > MAX_APP_ICON_PATHS) {
         return [{ path, reason: `must be a list of 1 to ${MAX_APP_ICON_PATHS} paths` }];
     }
@@ -103,28 +104,6 @@ export function appIconProblems(value: JsonValue | undefined, path = '$.icons'):
         problems.push(...pathListProblems(icon['outline'], `${at}.outline`));
         if (icon['filled'] !== undefined) problems.push(...pathListProblems(icon['filled'], `${at}.filled`));
     }
-    return problems;
-}
-
-const ICON_PART_KEYS = ['category', 'tags', 'outline', 'filled', '@version'];
-
-/**
- * What is wrong with an icon part (`IconPart`): an `outline` list (and optionally `filled`) of 1 to
- * `MAX_APP_ICON_PATHS` paths, as an app icon's, and an optional `category` and `tags` (non-empty strings). The
- * part's `@version` is checked where every part's is. Empty when the icon is valid
- */
-export function iconPartProblems(value: JsonValue | undefined, path = '$'): AppIconProblem[] {
-    if (!isRecord(value)) return [{ path, reason: 'an icon is { "outline": [paths], "filled"?: [paths], "category"?, "tags"? }' }];
-    const problems: AppIconProblem[] = [];
-    for (const key of Object.keys(value)) {
-        if (!ICON_PART_KEYS.includes(key)) problems.push({ path: `${path}.${key}`, reason: `unknown key "${key}"` });
-    }
-    problems.push(...pathListProblems(value['outline'], `${path}.outline`));
-    if (value['filled'] !== undefined) problems.push(...pathListProblems(value['filled'], `${path}.filled`));
-    const category = value['category'];
-    if (category !== undefined && (typeof category !== 'string' || category.trim() === '')) problems.push({ path: `${path}.category`, reason: 'must be a non-empty string' });
-    const tags = value['tags'];
-    if (tags !== undefined && (!Array.isArray(tags) || !tags.every((tag) => typeof tag === 'string' && tag.trim() !== ''))) problems.push({ path: `${path}.tags`, reason: 'must be a list of non-empty strings' });
     return problems;
 }
 

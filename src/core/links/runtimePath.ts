@@ -2,6 +2,7 @@
 export const RUNTIME_PATHS = {
     nodes: '$.runtime.nodes',
     icons: '$.runtime.icons',
+    assets: '$.runtime.assets',
     empty: '$.runtime.empty',
     sync: '$.runtime.sync',
     requests: '$.runtime.requests'

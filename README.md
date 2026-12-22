@@ -648,15 +648,21 @@ see Functions below) for the rest. A cell sets a value in state; listeners (rule
   result (the app server checks shared dataset records against their model this way). Timers live in memory: they are armed
   again when the engine starts and `engine.stop()` cancels them.
 
-## App icons
-An owner keeps icons of its own, for glyphs the icons org does not have, as icon parts (`icons`, `IconPart`:
-`{ category?, tags?, outline: [paths], filled?: [paths] }`). The assembled document carries the ones an app names in
-`icons`, a map of name to `{ outline, filled? }` (`AppIcon`). A path is the `d` of an SVG path in a 24×24 view box, or
+## App assets
+An owner keeps assets (`assets`, `AssetPart`, docs/design/assets.md): content with no behaviour, each a flat body
+`{ type, taxonomy, title?, summary?, tags?, purposes?, … }` whose `type` is one of `ASSET_TYPES` (`icon`, `shape`,
+`prop`, `image`, `clip`) and whose `taxonomy` is a dotted code under one of `ASSET_TAXONOMY_ROOTS` (`ui`, `diagrams`,
+`illustration`, `nature`, `people`, `objects`, `places`, `textures`, `scenes`). `assetPartProblems(name, value, path)`
+(`src/core/assets/assetParts.ts`) checks one. An icon holds `outline` and `filled?`; a shape or a prop `tree` and
+`exposes` (a prop also `rig?` and `sockets?`) and is a node's `component`, expanded as a composed component is; an image
+or a clip holds `model` and `records` and rides in the document's `assets`, which `mountApp` puts at
+`$.runtime.assets.<name>` (an image node links `$.runtime.assets.<name>.records.image`).
+
+The assembled document carries the icons an app names in `icons`, a map of name to `{ outline, filled? }` (`AppIcon`). A path is the `d` of an SVG path in a 24×24 view box, or
 `{ d, fill?: true, stroke?: false, opacity? }` for a part the icon fills, draws without a stroke or fades; the icon
 component strokes an outline with the `icon.stroke` token, as it does the org's.
 
-- **Checked as content.** `iconPartProblems(value, path)` checks an icon part and `appIconProblems(value, path)` a
-  document's `icons` (`src/core/icons/appIcons.ts`): at most `MAX_APP_ICONS` (256, the most a runtime message carries) icons named in lower-case words
+- **Checked as content.** `appIconProblems(value, path)` checks a document's `icons` (`src/core/icons/appIcons.ts`): at most `MAX_APP_ICONS` (256, the most a runtime message carries) icons named in lower-case words
   joined by hyphens, 1 to `MAX_APP_ICON_PATHS` (32) paths a variant, and each path SVG path data that parses (the
   `pathData` validator: at most `MAX_PATH_DATA_LENGTH` characters), so no markup, `url(` or other attribute can ride in
   one. The document check reports a problem as `SUI-DOC-ICON` at its path. A blueprint has no `icons`.
@@ -664,8 +670,9 @@ component strokes an outline with the `icon.stroke` token, as it does the org's.
   wraps `isIconName`), and the runtime draws it in place of an org icon of the same name: `mountApp` starts
   `$.runtime.icons` with the document's icons, and the runtime never writes a host icon over one of them. A name that is
   neither is `SUI-STATE-INVALID`, whose message says so.
-- **Assembled from the parts.** `assembleApp` puts the icon parts of `PartSource.icons` (the ones the app names, loaded
-  by the server) into the document's `icons` without category, tags or release; with none it has no key.
+- **Assembled from the parts.** `assembleApp` puts the icon assets of `PartSource.assets` (the ones the app names, loaded
+  by the server) into the document's `icons` without taxonomy, tags or release, and the image and clip assets into its
+  `assets`; with none it has no key.
 
 ## App blueprints and owner parts
 The owner tree (`knowledge-base/design/stateui-owner-tree-and-tools.md` in the ai-minion repo) splits an app into a blueprint and

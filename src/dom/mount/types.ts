@@ -35,6 +35,7 @@ export interface AppState {
         nodes: JsonObject;
         /** Icon path data, written by the host's `load` message */
         icons: JsonObject;
+        assets: JsonObject;
         /** The shared empty record that record views and `current` point at; protected, so nothing writes into it */
         empty: JsonObject;
         /**

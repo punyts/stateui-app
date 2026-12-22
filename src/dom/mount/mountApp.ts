@@ -41,6 +41,27 @@ import type { AppState, MountContext, MountedApp, MountOptions, StartedContext }
 
 const APP_PATH = '$.app';
 
+/**
+ * The document's assets by dotted name as a nested map: `universal.texture.oak` at `universal` → `texture` → `oak`. A name
+ * that is a prefix of another keeps both: the longer one's step sits beside the shorter one's `model` and `records`
+ */
+function nestedAssets(assets: AppDocument['assets']): JsonObject {
+    const out: JsonObject = {};
+    for (const [name, asset] of Object.entries(assets ?? {})) {
+        const steps = name.split('.');
+        let at = out;
+        for (const step of steps.slice(0, -1)) {
+            const next = at[step];
+            at = (typeof next === 'object' && next !== null && !Array.isArray(next) ? next : (at[step] = {})) as JsonObject;
+        }
+        // a name that is a prefix of another (`a.b`, `a.b.c`) shares its object with the longer one's step
+        const last = steps[steps.length - 1] as string;
+        const held = at[last];
+        at[last] = { ...(typeof held === 'object' && held !== null && !Array.isArray(held) ? held : {}), ...(cloneJson(asset as unknown as JsonObject) as JsonObject) };
+    }
+    return out;
+}
+
 /** The request adapter of the page that holds `host`: its own origin, or none for a document outside a window */
 function rootEntry(library: ComponentLibrary, name: string): { tag: string; shape: Parameters<typeof reflectedProperties>[0] } | undefined {
     const entry = Object.hasOwn(library, name) ? library[name] : undefined;
@@ -104,6 +125,8 @@ function initialState(document: AppDocument, app: Node, mode: AppMode, screens: 
             nodes: {},
             // The document's own icons; the runtime adds the icon set's that the host sends
             icons: cloneJson((document.icons ?? {}) as unknown as JsonObject) as JsonObject,
+            // The image and clip assets the app reads, each at its dotted name (docs/design/assets.md)
+            assets: nestedAssets(document.assets),
             empty: {},
             device,
             sync: { mode, status: mode === 'standalone' ? 'standalone' : 'connecting', waiting: 0 },

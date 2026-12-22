@@ -10,7 +10,7 @@ import type { FacetKind } from '../theme/facets.js';
 import type { JsonObject, JsonValue, Node } from '../types.js';
 
 /** The roots of the owner tree that hold build-time parts and the owner's data, each keyed by part name */
-export const PART_KINDS = ['apps', 'themes', 'logic', 'models', 'references', 'lenses', 'data', 'components', 'patterns', 'icons', 'bundles'] as const;
+export const PART_KINDS = ['apps', 'themes', 'logic', 'models', 'references', 'lenses', 'data', 'components', 'patterns', 'assets', 'bundles'] as const;
 
 export type PartKind = (typeof PART_KINDS)[number];
 
@@ -301,17 +301,57 @@ export interface BundleTerms {
     price?: PackPrice;
 }
 
-/**
- * An icon part (`icons`): its outline paths in a 24×24 view box, a filled variant when it has one, and what a search
- * finds it by. A node names it by the part's name, as it names any icon; the owner's icon parts win over the icons org's
- */
-export interface IconPart {
-    category?: string;
+/** The types of an asset: each is drawn or read differently, so the list is closed (docs/design/assets.md) */
+export const ASSET_TYPES = ['icon', 'shape', 'prop', 'image', 'clip'] as const;
+export type AssetType = (typeof ASSET_TYPES)[number];
+
+/** What every asset has: its type, where it sits in the taxonomy, and what a search finds it by */
+interface AssetCommon {
+    /** A dotted taxonomy code under one of `ASSET_TAXONOMY_ROOTS` (`diagrams.bpmn.activities`) */
+    taxonomy: string;
+    title?: string;
+    summary?: string;
     tags?: string[];
-    outline: AppIcon['outline'];
-    filled?: AppIcon['filled'];
+    purposes?: string[];
     '@version'?: PartVersion;
 }
+
+/**
+ * An icon asset: its outline paths in a 24×24 view box and a filled variant when it has one. A node names it by the
+ * asset's name, as it names any icon; the owner's icon assets win over the icons org's
+ */
+export interface IconAsset extends AssetCommon {
+    type: 'icon';
+    outline: AppIcon['outline'];
+    filled?: AppIcon['filled'];
+}
+
+/**
+ * A drawn asset: a 2D shape (a `drawGroup` tree) or a 3D prop or figure (a `group3d` tree), placed as a node whose
+ * `component` is the asset's name, which expands as a composed component does
+ */
+export interface DrawnAsset extends AssetCommon {
+    type: 'shape' | 'prop';
+    tree: Node;
+    exposes: ExposedPath[];
+    /** A figure's rig family, whose bones its skins keep to (docs/design/scene-org.md) */
+    rig?: RigFamilyName;
+    /** A prop's named points where a figure or another prop meets it, in metres (docs/design/scene-org.md) */
+    sockets?: Record<string, { at: [number, number, number]; facing?: [number, number, number] }>;
+}
+
+/**
+ * A recorded asset: an image (one record `image` of `universal.media.image`) or a family's animation clips, records of
+ * a model. An app reads it at `$.runtime.assets.<name>`, as `"<-raster": "$.runtime.assets.<name>.records.image"`
+ */
+export interface RecordsAsset extends AssetCommon {
+    type: 'image' | 'clip';
+    model: string;
+    records: Record<string, JsonObject>;
+}
+
+/** An asset part (`assets`): content an app draws or reads, with no behaviour of its own */
+export type AssetPart = IconAsset | DrawnAsset | RecordsAsset;
 
 /** One value of a reference set, keyed by its code */
 export interface ReferenceValue {

@@ -4,7 +4,7 @@ import type { BuildError } from '../errors/index.js';
 import { createLogicEngine } from '../logic/engine.js';
 import type { LogicDocument, LogicHost, LogicWrite } from '../logic/types.js';
 import { cloneJson, isObject } from '../resolve/merge.js';
-import type { AppDocument, JsonObject, JsonValue } from '../types.js';
+import type { AppDocument, JsonObject, JsonValue, Node } from '../types.js';
 import { validateDocument } from '../validate/index.js';
 import { STORE_APP, STORE_LIBRARY, STORE_PARTS } from './fixtures/storeApp.js';
 import { assembleApp, declaredDataPaths, nearestNames, validateApp } from './index.js';
@@ -522,17 +522,38 @@ describe('nearestNames', () => {
     });
 });
 
-describe('assembleApp icons', () => {
-    it("should carry the owner's icon parts it is given into the document's icons, without their category, tags or release", () => {
+describe('assembleApp assets', () => {
+    it("should carry the owner's icon assets it is given into the document's icons, without their taxonomy, tags or release", () => {
         // Arrange
-        const icons = { chat: { category: 'Shop', tags: ['talk'], outline: ['M4 5h16v11H9l-5 4z'], '@version': { version: '1.0.0', hash: 'sha256:0' } } };
+        const assets = { chat: { type: 'icon', taxonomy: 'ui.shop', tags: ['talk'], outline: ['M4 5h16v11H9l-5 4z'], '@version': { version: '1.0.0', hash: 'sha256:0' } } } as unknown as PartSource['assets'];
 
         // Act
-        const { document, errors } = assembleApp(copy(STORE_APP), { ...STORE_PARTS, icons });
+        const { document, errors, uses } = assembleApp(copy(STORE_APP), { ...STORE_PARTS, assets });
 
         // Assert
         expect(errors).toEqual([]);
         expect(document.icons).toEqual({ chat: { outline: ['M4 5h16v11H9l-5 4z'] } });
+        expect(uses).toContainEqual({ kind: 'assets', name: 'chat' });
+    });
+
+    it("should expand a node whose component is a shape asset as a composed component, and carry image assets into the document's assets", () => {
+        // Arrange
+        const app = copy(STORE_APP);
+        const screen = Object.values(app.screens ?? {})[0] as { root: Node };
+        screen.root = { component: 'universal.flowchart.step' } as Node;
+        const assets = {
+            'universal.flowchart.step': { type: 'shape', taxonomy: 'diagrams.flowchart', tree: { component: 'drawGroup', children: {} }, exposes: [] },
+            'universal.texture.oak': { type: 'image', taxonomy: 'textures.wood', model: 'universal.media.image', records: { image: { title: 'Oak', width: 4, height: 4 } } }
+        } as unknown as PartSource['assets'];
+
+        // Act
+        const { document, errors, uses } = assembleApp(app, { ...STORE_PARTS, assets });
+
+        // Assert
+        expect(errors).toEqual([]);
+        expect(document.composed?.['universal.flowchart.step']).toEqual({ component: 'drawGroup', children: {} });
+        expect(document.assets).toEqual({ 'universal.texture.oak': { model: 'universal.media.image', records: { image: { title: 'Oak', width: 4, height: 4 } } } });
+        expect(uses).toEqual(expect.arrayContaining([{ kind: 'assets', name: 'universal.flowchart.step' }, { kind: 'assets', name: 'universal.texture.oak' }]));
     });
 
     it('should leave icons out of the document of an app without any', () => {

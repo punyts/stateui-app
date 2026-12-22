@@ -6,6 +6,8 @@ export * from './runtimeIndex.js';
 export { ANY_ARCHETYPE, ARCHETYPE_OWNS, ARCHETYPES, DEFAULT_ARCHETYPE, componentFits, isArchetype, isArchetypeScope, nameFits, rankByArchetype } from './archetype/archetypes.js';
 export type { Archetype, ArchetypeOwns, ArchetypeScope } from './archetype/archetypes.js';
 export * from './media/index.js';
+export { ASSET_TAXONOMY_ROOTS, assetPartProblems, assetSearchWords, isAssetType, isTaxonomyCode } from './assets/assetParts.js';
+export type { AssetProblem, AssetTaxonomyRoot } from './assets/assetParts.js';
 export { applyPattern, checkPattern, checkPatternPurposes, fitsParamType, patternComponents, readPattern } from './convention/index.js';
 export type { AppliedSlot, ApplyPatternResult, PatternModels, PatternPurposes, ReadPatternResult } from './convention/index.js';
 export { anchorsProblem, MAX_ANCHOR_COORDINATE, MAX_ANCHORS } from './shape/anchors.js';
@@ -135,6 +137,7 @@ export {
     FIELD_TYPES,
     LENS_OPERATIONS,
     MODEL_FIELD_TYPES,
+    ASSET_TYPES,
     PACK_LICENCES,
     PART_KINDS,
     PATTERN_KINDS,
@@ -243,7 +246,11 @@ export type {
     BundleTerms,
     PackLicence,
     PackPrice,
-    IconPart,
+    AssetPart,
+    AssetType,
+    DrawnAsset,
+    IconAsset,
+    RecordsAsset,
     DatasetPart,
     DeclarationProblem,
     FieldDeclaration,
