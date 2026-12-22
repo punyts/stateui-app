@@ -2,6 +2,7 @@ import { buildError } from '../errors/index.js';
 import type { BuildError } from '../errors/index.js';
 import { isObject } from '../resolve/merge.js';
 import type { JsonObject, JsonValue, Node } from '../types.js';
+import { ARCHETYPES, isArchetype } from '../archetype/archetypes.js';
 import { ephemeralProblems } from '../ephemeral/ephemeral.js';
 import { declarationProblems, isKeyName } from './declaration.js';
 import { isPartName, isScreenName } from './names.js';
@@ -9,7 +10,7 @@ import { isLanguageCode } from '../locale/languageCode.js';
 import type { AppBlueprint } from './types.js';
 import { VERSION_KEY, versionProblems } from '../versions/hash.js';
 
-const BLUEPRINT_KEYS = ['title', 'uses', 'start', 'app', 'screens', 'logic', 'locale', 'locales', 'ephemeral', VERSION_KEY];
+const BLUEPRINT_KEYS = ['title', 'archetype', 'uses', 'start', 'app', 'screens', 'logic', 'locale', 'locales', 'ephemeral', VERSION_KEY];
 const USES_KEYS = ['themes', 'data', 'logic', 'external'];
 
 /** The state roots another app's path may be read under */
@@ -64,6 +65,7 @@ class Reader {
         this.knownKeys(json, BLUEPRINT_KEYS, '$');
         this.errors.push(...versionProblems(json, 'apps'));
         this.optionalText(json['title'], '$.title');
+        if (json['archetype'] !== undefined && !isArchetype(json['archetype'])) this.shape('$.archetype', `must be one of ${ARCHETYPES.join(', ')}`);
         if (json['uses'] !== undefined) this.uses(json['uses'], '$.uses');
         this.node(json['app'], '$.app');
         const screens = this.screens(json['screens'], '$.screens');

@@ -1,3 +1,4 @@
+import type { Archetype } from '../archetype/archetypes.js';
 import type { RigFamilyName } from '../shape/rigs.js';
 import type { ExposedPath } from '../convention/composed.js';
 import type { AppIcon } from '../icons/appIcons.js';
@@ -113,6 +114,8 @@ export interface BlueprintScreen {
 /** An app definition: its own nodes and logic plus references to the owner's parts */
 export interface AppBlueprint {
     title?: string;
+    /** What the app is built as (`ARCHETYPES`); `app` when absent */
+    archetype?: Archetype;
     uses?: BlueprintUses;
     /** The screen shown first, a key of `screens`; absent exactly when the app has no screens */
     start?: string;

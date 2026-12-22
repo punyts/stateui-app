@@ -3,6 +3,8 @@
  * blueprints, patterns, assembly and conversion. Importing it registers the `logic` document validator
  */
 export * from './runtimeIndex.js';
+export { ANY_ARCHETYPE, ARCHETYPE_OWNS, ARCHETYPES, DEFAULT_ARCHETYPE, componentFits, isArchetype, isArchetypeScope, nameFits, rankByArchetype } from './archetype/archetypes.js';
+export type { Archetype, ArchetypeOwns, ArchetypeScope } from './archetype/archetypes.js';
 export * from './media/index.js';
 export { applyPattern, checkPattern, checkPatternPurposes, fitsParamType, patternComponents, readPattern } from './convention/index.js';
 export type { AppliedSlot, ApplyPatternResult, PatternModels, PatternPurposes, ReadPatternResult } from './convention/index.js';

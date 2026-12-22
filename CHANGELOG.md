@@ -1,6 +1,10 @@
 # Changelog
 
 ## Unreleased
+- **Archetypes.** `ARCHETYPES` (app, deck, document, workbook, diagram, game2d, model3d, game3d) is what an app is
+  built as; an app blueprint takes `archetype` and refuses an unknown one. `ARCHETYPE_OWNS` names the components and
+  part-name prefixes each archetype owns, and `componentFits`, `nameFits` and `rankByArchetype` rank what fits first
+  without leaving anything out (`any` fits everything). Test: `src/core/archetype/archetypes.test.ts`.
 - **Shape and layout errors name their fix.** An unknown property says the nearest names or, with none near, the
   properties the component takes; a value that does not fit says what the property takes (its values, type or range);
   a `$.`, `$row` or `$item` string in a property says to link it with `<-`. `SUI-LAYOUT-VALUE` and
