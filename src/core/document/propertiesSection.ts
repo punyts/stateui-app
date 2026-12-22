@@ -1,4 +1,4 @@
-import { LOGIC_FUNCTION_NAMES } from '../logic/values.js';
+import { LOGIC_FUNCTION_NAMES, compileExpression } from '../logic/values.js';
 import { computedChoices, computedRule, computedTakes, expressionCalls, expressionFieldMiss, expressionPaths, expressionProblem } from './computedValue.js';
 import type { ComputedChoice } from './computedValue.js';
 import { dataKind } from './dataChoices.js';
@@ -40,7 +40,7 @@ export const PROPERTIES_WORDS = [
     'noList', 'linkFrom', 'linkField', 'expressionField', 'expressionHint', 'computedApply', 'cancel', 'fromRow', 'fromSelected',
     'allRecords', 'fromSync', 'syncStatus', 'syncMode', 'syncWaiting', 'fromParts', 'computed', 'countOf', 'sumOf', 'smallestOf',
     'largestOf', 'expressionOf', 'expression', 'setByRule', 'remove', 'openLogic', 'inDefault', 'translationOf',
-    'expressionBraces', 'expressionBrackets', 'expressionFunction', 'expressionData', 'expressionNoField', 'expressionReads',
+    'expressionBraces', 'expressionBrackets', 'expressionUnreadable', 'expressionFunction', 'expressionData', 'expressionNoField', 'expressionReads',
     'ruleRemove', 'keep', 'notSet', 'showTranslations', 'addLanguage', 'noTranslations'
 ] as const;
 
@@ -86,7 +86,7 @@ export interface PropertiesView {
     /** Each linked property: what it reads in words, and whether Unlink has a value to write back */
     readonly links: readonly ShownLink[];
     /** The properties that may show data and do not yet: "Show data in…", the first choosing none */
-    readonly linkOptions: readonly { readonly value: string; readonly label: string }[];
+    readonly linkOptions: Readonly<Record<string, { readonly _label: string }>>;
     /** What "Show data in…" shows: always its first choice, so a choice made opens the chooser and the field reads none again */
     readonly linkChosen: string;
 }
@@ -235,13 +235,23 @@ function expressionExample(scope: Scope | null | undefined): string {
     return `size(${dataset ? dataset.path : '$.data.books'})`;
 }
 
+/** Whether a typed expression compiles, as the rule written of it must */
+function compiles(expression: string): boolean {
+    try {
+        compileExpression(expression.trim());
+        return true;
+    } catch {
+        return false;
+    }
+}
+
 /** What is wrong with a typed expression in words, null when a rule can be made of it */
 export function expressionWords(expression: string, scope: Scope | null | undefined, words: Words): string | null {
     const datasets = (scope && scope.datasets) || [];
     const fields = Object.fromEntries(datasets.filter((each) => each.kind === 'dataset').map((each) => [each.path, each.fields.map((field) => field.name)]));
     const known = { functions: LOGIC_FUNCTION_NAMES, data: datasets.map((each) => each.path), fields };
     const problem = expressionProblem(expression, known);
-    if (problem === null) return null;
+    if (problem === null) return compiles(expression) ? null : words['expressionUnreadable'] ?? '';
     if (problem === 'braces') return words['expressionBraces'] ?? '';
     if (problem === 'brackets') return words['expressionBrackets'] ?? '';
     if (problem === 'function') return fill(words['expressionFunction'], { name: expressionCalls(expression).find((each) => !LOGIC_FUNCTION_NAMES.includes(each)) ?? '' });
@@ -440,7 +450,7 @@ function linkParams(settings: JsonRecord): string[] | null {
     return isRecord(params) ? Object.keys(params) : [];
 }
 
-const VIEW_EMPTY: PropertiesView = { hidden: true, shapes: {}, groups: {}, values: {}, hide: [], choices: {}, replace: {}, linksHidden: true, links: [], linkOptions: [], linkChosen: UNSET };
+const VIEW_EMPTY: PropertiesView = { hidden: true, shapes: {}, groups: {}, values: {}, hide: [], choices: {}, replace: {}, linksHidden: true, links: [], linkOptions: {}, linkChosen: UNSET };
 
 /** The properties section of the node `info` reads, with the scope, what it holds and the languages besides the app's */
 export function propertiesView(info: NodeRead | null | undefined, scope: Scope | null | undefined, held: unknown, languages: unknown, words: Words): PropertiesView {
@@ -459,7 +469,8 @@ export function propertiesView(info: NodeRead | null | undefined, scope: Scope |
     const groups = isRecord(info.component.groups) ? info.component.groups : {};
     // The Data tab's Show data: what is linked, and what else may show data (only a property something may be offered to)
     const links: ShownLink[] = [];
-    const linkOptions: { value: string; label: string }[] = [];
+    // Keyed by the property: a select repeats its options by key, so an array would keep the labels of a part before
+    const linkOptions: Record<string, { _label: string }> = {};
     for (const [name, shape] of entries) {
         const label = labelFor(name);
         const on = lines.within(inspectorFieldAt(name, inspectorGroup(name, shape, groups)));
@@ -470,7 +481,7 @@ export function propertiesView(info: NodeRead | null | undefined, scope: Scope |
         if (typeof linked === 'string') {
             const unlinkable = unlinkWrites(info.path, name, settings, properties, state.kept[`${info.path}.${name}`]) !== null;
             links.push({ name, line: fill(words['linkedTo'], { label, target: linkWords(linked, scope, words) }), unlinkHidden: !unlinkable });
-        } else if (!computed && chooserGroups(scope, info, name, shape).length > 0) linkOptions.push({ value: name, label });
+        } else if (!computed && chooserGroups(scope, info, name, shape).length > 0) linkOptions[name] = { _label: label };
         if (state.linking?.name === name) replace[name] = linkChooser(label, chooserGroups(scope, info, name, shape), scope, info.path, state.linking, words, on);
         else if (computed && typeof linked !== 'string') replace[name] = computedLine(name, label, computed, scope, state.removing === name, words, on);
         else if (typeof linked === 'string') replace[name] = linkedLine(name, label, linked, scope, unlinkWrites(info.path, name, settings, properties, state.kept[`${info.path}.${name}`]) !== null, words, on);
@@ -488,9 +499,9 @@ export function propertiesView(info: NodeRead | null | undefined, scope: Scope |
         hide: [],
         choices,
         replace,
-        linksHidden: links.length === 0 && linkOptions.length === 0,
+        linksHidden: links.length === 0 && Object.keys(linkOptions).length === 0,
         links,
-        linkOptions: linkOptions.length === 0 ? [] : [{ value: UNSET, label: words['showDataIn'] ?? '' }, ...linkOptions],
+        linkOptions: Object.keys(linkOptions).length === 0 ? {} : { [UNSET]: { _label: words['showDataIn'] ?? '' }, ...linkOptions },
         linkChosen: UNSET
     };
 }

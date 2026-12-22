@@ -1,10 +1,6 @@
 # Changelog
 
 ## Unreleased
-- **The events section shows a Set to typed on its line while its write is made.** Fix: the section drawn again (its intent let go of, a part read back) took a typed text or number back to the part's value, and the field then wrote that, so "Ada" typed was saved as "a". `eventsView` takes the intent and shows a pick of B on its line. A Set to value of another kind than its place takes writes nothing (text on a yes or no place was written as false). The core runtime package's gzip gate is 267,600 bytes, for `keepTyped`. `eventsSection.test.ts`.
-- **The events section lets go of an action being made once it is written.** Fix: the draft was kept until the event
-  had more actions than when it started, so an Undo of the write drew the empty line again. Test:
-  `src/core/document/eventsSection.test.ts`.
 - **Archetypes.** `ARCHETYPES` (app, deck, document, workbook, diagram, game2d, model3d, game3d) is what an app is
   built as; an app blueprint takes `archetype` and refuses an unknown one. `ARCHETYPE_OWNS` names the components and
   part-name prefixes each archetype owns, and `componentFits`, `nameFits` and `rankByArchetype` rank what fits first
@@ -15,6 +11,16 @@
   `SUI-LAYOUT-PLACEMENT` end "; it takes …". The aliases radius, rounded and borderRadius name `corners`, path, url and
   image name `src`, and alt, text, title, label, placeholder and caption name their `_` content property. Tests:
   `src/core/shape/shape.test.ts`, `src/core/layout/layout.test.ts`.
+- **The events section shows a Set to typed on its line while its write is made.** Fix: the section drawn again (its intent let go of, a part read back) took a typed text or number back to the part's value, and the field then wrote that, so "Ada" typed was saved as "a". `eventsView` takes the intent and shows a pick of B on its line. A Set to value of another kind than its place takes writes nothing (text on a yes or no place was written as false). The core runtime package's gzip gate is 267,600 bytes, for `keepTyped`. `eventsSection.test.ts`.
+- **The events section lets go of an action being made once it is written.** Fix: the draft was kept until the event
+  had more actions than when it started, so an Undo of the write drew the empty line again. Test:
+  `src/core/document/eventsSection.test.ts`.
+- **An expression that does not compile is said under its field.** `expressionWords` compiles the expression as the
+  rule would and gives `expressionUnreadable` (a new word of the properties section) when it does not, such as one
+  ending in an operator; only the server refused it before. Test: `src/core/document/propertiesSection.test.ts`.
+- **"Show data in…" options are keyed by property.** Breaking: `PropertiesView.linkOptions` is a map of `{ _label }`
+  by property name, as the section's other choices are. Fix: an array of the same length kept the labels of the part
+  selected before, since a select repeats its options by key. Test: `src/core/document/propertiesSection.test.ts`.
 - **`SUI-LAYOUT-UNSUPPORTED` says what to do.** The message adds that the component arranges its own children: remove
   the layout, or put the children in a panel with that layout. Test: `src/core/layout/layout.test.ts`.
 - **A composed part names the one app that may use it.** `ComposedPart.app` (docs/design/components-view.md).

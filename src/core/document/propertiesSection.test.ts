@@ -1,5 +1,5 @@
 import type { Scope } from './editInfo.js';
-import { propertiesView, propertiesWrite } from './propertiesSection.js';
+import { expressionWords, propertiesView, propertiesWrite } from './propertiesSection.js';
 import type { PropertiesHeld, PropertiesWrite } from './propertiesSection.js';
 import type { NodeRead } from './reads.js';
 
@@ -53,8 +53,8 @@ describe('propertiesView', () => {
         expect(shown.links.map((each) => each.name)).toEqual(['_text']);
         expect(shown.links[0]?.line).toContain('Text: Books › ');
         expect(offered.links).toEqual([]);
-        expect(offered.linkOptions[0]).toEqual({ value: '_unset', label: 'Show data in…' });
-        expect(offered.linkOptions.map((option) => option.value)).toContain('_text');
+        expect(Object.entries(offered.linkOptions)[0]).toEqual(['_unset', { _label: 'Show data in…' }]);
+        expect(Object.keys(offered.linkOptions)).toContain('_text');
         expect(offered.linkChosen).toBe('_unset');
         expect(JSON.stringify(offered.replace['_text'])).toContain('Hello');
         expect(JSON.stringify(offered.replace['_text'])).not.toContain('"icon":"link"');
@@ -163,5 +163,18 @@ describe('propertiesWrite', () => {
         expect(asked.operations).toEqual([]);
         expect(JSON.stringify(view.replace['_text'])).toContain('Delete the rule titleText?');
         expect(removed.units).toEqual([{ unit: 'rules.titleText', remove: true }]);
+    });
+
+    it('should say an expression that does not compile, such as an operator with nothing after it, cannot be read', () => {
+        // Arrange
+        const words = { ...WORDS, expressionUnreadable: 'This expression cannot be read' };
+
+        // Act
+        const unfinished = expressionWords('size($.data.books) *', scope(), words);
+        const whole = expressionWords('size($.data.books) * 10', scope(), words);
+
+        // Assert
+        expect(unfinished).toBe('This expression cannot be read');
+        expect(whole).toBeNull();
     });
 });
