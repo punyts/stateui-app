@@ -1,6 +1,10 @@
 # Changelog
 
 ## Unreleased
+- **The events section shows a Set to typed on its line while its write is made.** Fix: the section drawn again (its intent let go of, a part read back) took a typed text or number back to the part's value, and the field then wrote that, so "Ada" typed was saved as "a". `eventsView` takes the intent and shows a pick of B on its line. A Set to value of another kind than its place takes writes nothing (text on a yes or no place was written as false). The core runtime package's gzip gate is 267,600 bytes, for `keepTyped`. `eventsSection.test.ts`.
+- **The events section lets go of an action being made once it is written.** Fix: the draft was kept until the event
+  had more actions than when it started, so an Undo of the write drew the empty line again. Test:
+  `src/core/document/eventsSection.test.ts`.
 - **Archetypes.** `ARCHETYPES` (app, deck, document, workbook, diagram, game2d, model3d, game3d) is what an app is
   built as; an app blueprint takes `archetype` and refuses an unknown one. `ARCHETYPE_OWNS` names the components and
   part-name prefixes each archetype owns, and `componentFits`, `nameFits` and `rankByArchetype` rank what fits first

@@ -67,10 +67,10 @@ const HASH_LENGTH = 16;
  * properties except those the new node sets (263,040 bytes), and by the panel's `stow`, which moves a panel out past an edge
  * (263,286 bytes), and by a row's references to its own nodes, which each slot resolves with the library the mount
  * keeps for its store (263,511 bytes), and by a refused route's answer kept on its failure, a store alias made under an
- * aliased parent kept at the parent's target and the runtime nodes a written node keeps (265,254 bytes), and by a card's drag that lets go of the pointer and follows it on the window, so a drop lands on what is under it (265,461 bytes), and by the store holding the changes of a replacing set until its merge is done, so a listener below it never sees half the value (265,704 bytes). Those pages load `core` alone, so `core` stays small: a component
+ * aliased parent kept at the parent's target and the runtime nodes a written node keeps (265,254 bytes), and by a card's drag that lets go of the pointer and follows it on the window, so a drop lands on what is under it (265,461 bytes), and by the store holding the changes of a replacing set until its merge is done, so a listener below it never sees half the value (265,704 bytes), and by a field's `keepTyped`, which keeps what is typed over a value set from elsewhere while the control has the focus (267,468 bytes), and by the shape and layout errors that name their fix (268,201 bytes). Those pages load `core` alone, so `core` stays small: a component
  * that pushes it past the gate belongs in another package
  */
-export const CORE_GZIP_LIMIT = 267_400;
+export const CORE_GZIP_LIMIT = 268_400;
 
 const PACKAGES_GLOBAL = '__stateuiPackages';
 const MODULES_GLOBAL = '__stateuiModules';

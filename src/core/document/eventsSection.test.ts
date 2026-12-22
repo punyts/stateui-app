@@ -56,6 +56,50 @@ describe('eventsWrite', () => {
         expect(written).toMatchObject({ what: 'actNavigate', operations: [{ op: 'merge', path: PATH, value: { on: { press: { command: 'navigate', target: 'about' } } } }], back: [{ op: 'remove', path: `${PATH}.on` }] });
     });
 
+    it('should let go of an action being made once it is written, so an Undo of the write does not draw it again', () => {
+        // Arrange
+        const info = node();
+        const started = eventsWrite(info, scope(), { add: 'press', kind: 'navigate' }, null) as SectionWrite;
+        const written = eventsWrite(info, scope(), { pick: 'A', event: 'press', n: 0, value: 'about' }, started.held) as SectionWrite;
+
+        // Act: the part read back as it was before the write
+        const view = eventsView(info, scope(), written.held, WORDS);
+
+        // Assert
+        expect((written.held as EventsHeld).draft).toBeNull();
+        expect(Object.values(view.lines).filter((line) => !line.aHidden)).toEqual([]);
+    });
+
+    it('should show the text typed in a Set to on its line while its write is made, and the part once it is let go of', () => {
+        // Arrange: Set Name to "A" as read, with "Ad" typed
+        const who = { name: 'who', named: true, suggested: 'who', unique: true, path: '$.screens.home.children.who', component: 'textField', label: 'Name', field: true, properties: [{ name: 'value', type: 'string', written: true }], records: [], inRow: false, commands: [], commandValues: {}, commandNeeds: {}, links: {} };
+        const info = node({ press: { command: 'set', target: '#who.value', value: 'A' } });
+        const typed = { pick: 'B', event: 'press', n: 0, value: 'Ad' };
+
+        // Act
+        const shown = eventsView(info, scope({ parts: [who] } as Partial<Scope>), null, WORDS, typed);
+        const read = eventsView(info, scope({ parts: [who] } as Partial<Scope>), null, WORDS, null);
+
+        // Assert
+        expect(Object.values(shown.lines).find((line) => !line.bTextHidden)?.bText).toBe('Ad');
+        expect(Object.values(read.lines).find((line) => !line.bTextHidden)?.bText).toBe('A');
+    });
+
+    it('should write nothing for a Set to value of another kind than its place takes, and a switch value to a yes or no place', () => {
+        // Arrange: Set Done's checked, a yes or no place; text typed for the place before raises its change late
+        const done = { name: 'done', named: true, suggested: 'done', unique: true, path: '$.screens.home.children.done', component: 'switchField', label: 'Done', field: true, properties: [{ name: 'checked', type: 'boolean', written: true }], records: [], inRow: false, commands: [], commandValues: {}, commandNeeds: {}, links: {} };
+        const info = node({ press: { command: 'set', target: '#done.checked', value: true } });
+        const within = scope({ parts: [done] } as Partial<Scope>);
+
+        // Act
+        const text = eventsWrite(info, within, { pick: 'B', event: 'press', n: 0, value: 'Bob' }, null);
+        const off = eventsWrite(info, within, { pick: 'B', event: 'press', n: 0, value: false }, null) as SectionWrite;
+
+        // Assert
+        expect(text).toBeNull();
+        expect(off.operations).toEqual([{ op: 'set', path: `${PATH}.on.press`, value: { command: 'set', target: '#done.checked', value: false } }]);
+    });
+
     it('should let go of an action being made once the event has another action', () => {
         // Arrange
         const held = { path: PATH, opened: [], draft: { event: 'press', kind: 'navigate', n: 0 }, saving: null, removing: null };

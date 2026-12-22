@@ -511,12 +511,15 @@ function saveView(info: NodeRead, scope: Scope, made: SaveForm, words: Words): P
     };
 }
 
-/** What the events section shows of the part `info` reads, with what it holds (`held`) */
-export function eventsView(info: NodeRead | null | undefined, scope: Scope | null | undefined, held: unknown, words: Words): EventsView {
+/**
+ * What the events section shows of the part `info` reads, with what it holds (`held`). A text or number typed in a
+ * line (`intent` a pick of B) shows as typed while its write is made, so the line drawn again does not take it back
+ */
+export function eventsView(info: NodeRead | null | undefined, scope: Scope | null | undefined, held: unknown, words: Words, intent?: unknown): EventsView {
     if (!isRecord(info) || !isRecord(scope)) return EMPTY_VIEW;
     const kept = heldOf(info, held);
     const events = eventsOf(info);
-    const lines = linesOf(info, scope, kept, words);
+    const lines = linesOf(info, scope, kept, words).map((line) => typedOn(line, intent));
     const on = info.settings['on'];
     const more = events.filter((event) => event !== 'press' && actionsOf(on, event).length === 0 && !kept.opened.includes(event) && kept.draft?.event !== event);
     return {
@@ -527,6 +530,15 @@ export function eventsView(info: NodeRead | null | undefined, scope: Scope | nul
         moreOptions: { [UNSET]: { _label: '…' }, ...Object.fromEntries(more.map((event) => [event, { _label: eventWords(event, events, words) }])) },
         ...(kept.saving ? saveView(info, scope, kept.saving, words) : {})
     };
+}
+
+/** A line with the text or number a pick of B typed in it (`intent`), when the line shows that field */
+function typedOn(line: EventLine, intent: unknown): EventLine {
+    if (!isRecord(intent) || intent['pick'] !== 'B' || intent['event'] !== line.event || Number(intent['n']) !== line.n) return line;
+    const value = intent['value'];
+    if (!line.bTextHidden && typeof value === 'string') return { ...line, bText: value };
+    if (!line.bNumberHidden && (typeof value === 'number' || value === '')) return { ...line, bNumber: value };
+    return line;
 }
 
 /** The write of an event's actions as they are to be: one node write with the way back, and a name it gives a part */
@@ -562,8 +574,9 @@ function pickWrite(info: NodeRead, scope: Scope, held: EventsHeld, event: string
     if (!making && !isRecord(action)) return null;
     const heldAction = (action ?? {}) as JsonRecord;
     const kind = making ? making.kind : actionKind(action, names, choices);
+    // A new action written lets go of its draft, so an Undo that takes the action back does not bring the draft back
     const write = (next: JsonRecord, name?: ActionName): SectionWrite | null =>
-        actionsWrite(info, event, making ? [...actions, next] : actions.map((each, index) => (index === n ? next : each)), SENTENCES[kind] ?? 'actSet', name);
+        actionsWrite(info, event, making ? [...actions, next] : actions.map((each, index) => (index === n ? next : each)), SENTENCES[kind] ?? 'actSet', name, making ? { ...held, draft: null } : undefined);
     if (kind === 'navigate') {
         const screen = String(raw);
         if (letter !== 'A' || !scope.screens.some((each) => each.name === screen && screenFits(each, [])) || heldAction['target'] === screen) return null;
@@ -578,11 +591,12 @@ function pickWrite(info: NodeRead, scope: Scope, held: EventsHeld, event: string
         if (letter !== 'B' || kind !== 'set' || making) return null;
         const place = choices.where.find((each) => each.path === heldAction['target']);
         if (!place) return null;
+        // A value of another kind than the place takes writes nothing: a field of the place before raises its change late
         let value: unknown;
         if (place.values) value = pick(place.values, raw, 'v');
-        else if (place.type === 'boolean') value = raw === true;
-        else if (place.type === 'number') value = typeof raw === 'number' ? raw : raw === '' ? NaN : Number(raw);
-        else value = String(raw);
+        else if (place.type === 'boolean') value = typeof raw === 'boolean' ? raw : undefined;
+        else if (place.type === 'number') value = typeof raw === 'number' ? raw : typeof raw === 'string' && raw !== '' ? Number(raw) : undefined;
+        else value = typeof raw === 'string' || typeof raw === 'number' ? String(raw) : undefined;
         if (value === undefined || (typeof value === 'number' && !Number.isFinite(value)) || value === heldAction['value']) return null;
         return write({ command: 'set', target: heldAction['target'], value });
     }
