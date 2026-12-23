@@ -283,6 +283,19 @@ describe('validateOn', () => {
         expect(withoutApp).toEqual([]);
     });
 
+    it('should refuse a template in a command value, which an on entry writes as its text', () => {
+        // Arrange
+        const templated = button({ press: [{ command: 'set', target: '$.data.at', value: '{{ nowMs() }}' }] });
+        const nested = button({ press: [{ command: 'set', target: '$.data.ask', value: { at: '{{ nowMs() }}' } }] });
+        const plain = button({ press: [{ command: 'set', target: '$.data.ask', value: { at: 1, go: 'open' } }] });
+
+        // Act
+        const codes = [templated, nested, plain].map((node) => check(node).map((error) => error.code));
+
+        // Assert
+        expect(codes).toEqual([['SUI-ON-TEMPLATE'], ['SUI-ON-TEMPLATE'], []]);
+    });
+
     it('should report a missing target node and a missing provider', () => {
         const missing = check(button({ press: { command: 'submit', target: '.children.nope' } }));
         const provider = check(button({ press: { command: 'submit', target: '$parent' } }));

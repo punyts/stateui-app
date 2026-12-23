@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+- **An `on` command whose value holds a template is refused (`SUI-ON-TEMPLATE`).** An `on` entry writes its value as
+  given, so `{{ nowMs() }}` landed as its text; the check names the command and says to compute the value in a rule.
+  Test in `src/core/on/on.test.ts`.
 - **An embedded app takes writes.** `EmbeddedApp.write(writes)` writes `{ path, value }` values into the state of an
   app `answerAppRequests` mounted, as changes its logic hears; a host that attaches apps itself may give it too. Test:
   `src/dom/embed/answer.browser.test.ts` ("should write values into the mounted app's state").

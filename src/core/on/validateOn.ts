@@ -151,6 +151,8 @@ class OnValidator {
     }
 
     private checkCommand(command: OnCommand, event: string, scope: Scope, statePath: string): void {
+        // An entry writes its value as given: a template in it would land as its text
+        if (holdsTemplate(command.value)) this.errors.push(buildError('SUI-ON-TEMPLATE', { command: command.command, path: statePath, statePath }));
         if (command.from !== undefined) this.checkFrom(command.from, event, scope, statePath);
         if (command.command === 'navigate') {
             if (command.target === undefined) this.malformed(statePath);
@@ -336,6 +338,13 @@ class OnValidator {
     }
 }
 
+/** Whether a value holds a `{{ }}` template, at any depth */
+function holdsTemplate(value: JsonValue | undefined): boolean {
+    if (typeof value === 'string') return value.includes('{{');
+    if (Array.isArray(value)) return value.some(holdsTemplate);
+    return isObject(value) && Object.values(value).some(holdsTemplate);
+}
+
 /**
  * Checks every `on` entry in a resolved tree and returns the errors, in tree order:
  * - a malformed `on` (reported as `SUI-DOC-SHAPE` with the state path until the catalog has a `SUI-ON` code for it):
@@ -349,6 +358,7 @@ class OnValidator {
  * - `SUI-ON-COMMAND`: the target's component does not declare the command
  * - `SUI-ON-LINKED`: a `set` or `toggle` on `change` or `input` writes the target of one of the node's own `<-` links,
  *   which already saved the value the component wrote, so the two writes undo each other
+ * - `SUI-ON-TEMPLATE`: a command's `value` holds a `{{ }}` template, which an `on` entry does not evaluate (a rule does)
  * - `SUI-ON-VALUE`: a literal `value` of a command the target's shape lists in `commandValues` is not a key of that map
  * - `SUI-ON-NEED`: a command the target's shape lists in `commandNeeds` lacks what it needs: `value` or `from` for
  *   `value`, `$row` as its target (from inside a row template) for `row`, and for a payload kind (`box`, `place`)
