@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+- **An embedded app takes writes.** `EmbeddedApp.write(writes)` writes `{ path, value }` values into the state of an
+  app `answerAppRequests` mounted, as changes its logic hears; a host that attaches apps itself may give it too. Test:
+  `src/dom/embed/answer.browser.test.ts` ("should write values into the mounted app's state").
 - **Assets are a part kind.** Breaking. `assets` (tree key `asset`) replaces `icons`: a flat body `{ type, taxonomy,
   title?, summary?, tags?, purposes?, … }` whose `type` is one of `ASSET_TYPES` (icon, shape, prop, image, clip) and whose
   `taxonomy` is a code under one of `ASSET_TAXONOMY_ROOTS`, checked by `assetPartProblems` (a prop's `rig` and `sockets` as a

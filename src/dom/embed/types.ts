@@ -68,6 +68,11 @@ export interface EmbeddedApp {
      * itself
      */
     grant?(grant: string): void;
+    /**
+     * Writes values into the app's state, each at its path (`$.data.theme.app`), as a change the app's logic hears;
+     * absent when the host takes no writes
+     */
+    write?(writes: readonly { readonly path: string; readonly value: JsonValue }[]): void;
     /** Raises the app event `message.<name>` in the app with the JSON payload; absent when the host takes no messages */
     message?(name: string, payload: JsonValue | undefined): void;
     /**

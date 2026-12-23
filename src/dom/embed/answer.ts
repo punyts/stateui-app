@@ -97,6 +97,10 @@ function embed(request: AppOpenRequest, opened: OpenedApp, mount: Mount): Embedd
         },
         state: stateOf(store as Store<unknown>),
         ...(opened.grant === undefined ? {} : { grant: opened.grant }),
+        write: (writes) => {
+            if (disposed) return;
+            for (const { path, value } of writes) store.set(path, copy(value) as never);
+        },
         message: (name: string, payload: JsonValue | undefined) => {
             if (!disposed) app.raise(`${MESSAGE_PREFIX}${name}` as AppEventName, payload);
         },
@@ -115,7 +119,7 @@ function embed(request: AppOpenRequest, opened: OpenedApp, mount: Mount): Embedd
  * Answers the `ui-app-open` requests raised below `host` through the page's app host, mounting each app the host opens
  * with `mount` (`mountApp`, passed in so this module does not import it), or having the host attach one it mounts
  * itself (`AttachedApp`). An app mounted here gives the asking component its live state read only (`state`), the
- * host's `grant` when it has one, and `message`, which raises `message.<name>` in the app. Returns the listener's
+ * host's `grant` when it has one, `write`, which writes values into its state as its logic hears a change, and `message`, which raises `message.<name>` in the app. Returns the listener's
  * disposer
  */
 export function answerAppRequests(host: Element, apps: AppHost, mount: Mount): () => void {

@@ -874,7 +874,7 @@ host. The detail is an `AppOpenRequest`: what is asked (`AppAsk`: `app`, the nam
 `screen?`; `live`; `by?`, `address` when `app` is a statenet address, as `appFrame` asks), the `element` to mount in, `onRaised`, `onNavigate` and `respond`. `answerAppRequests` stops the
 event, calls `apps.open(ask)` and mounts the `OpenedApp` it gives (`document`, `library`, `options?`, `hooks?`) with
 `mountApp` and `{ route: false, embedded: true }`, on the asked screen; `respond` gets an `EmbeddedApp`
-(`navigate(screen)`, `dispose()`, `state` (`EmbeddedState`: `get(path)` and `follow(root, changed)`, the app's live state read only), `message(name, payload)`, which raises the app event `message.<name>` in it, and `grant(grant)` when `OpenedApp.grant` takes grants). The app inside has its own store, resolver and root, and the events of its nodes with an `@id` and the
+(`navigate(screen)`, `dispose()`, `state` (`EmbeddedState`: `get(path)` and `follow(root, changed)`, the app's live state read only), `write(writes)`, which writes `{ path, value }` values into its state as changes its logic hears, `message(name, payload)`, which raises the app event `message.<name>` in it, and `grant(grant)` when `OpenedApp.grant` takes grants). The app inside has its own store, resolver and root, and the events of its nodes with an `@id` and the
 screens it moves to itself reach `onRaised` and `onNavigate`. `OpenedApp.follows` is another app's store (a live one, for a preview):
 its `$.data` is copied in at mount and each change after is followed. `mounted` and `disposed` tell the host when the
 app comes and goes. A refused or failed open is a warning naming the app, and the request's promise rejects.
