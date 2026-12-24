@@ -1,6 +1,17 @@
 # Changelog
 
 ## Unreleased
+
+- **Browser effects: the clipboard and values kept in this browser.** A logic effect with `browser: "clipboard"` writes
+  its request's `text` to the clipboard; `browser: "kept"` keeps a value by key in the browser's storage or reads it
+  back. The engine asks the host's new `browser` adapter; `mountApp` gives `pageBrowser` of the window by default, an
+  embedded app none. They run in the browser only and take no route, function, records or cache. Tests:
+  `src/core/logic/browserEffect.test.ts`.
+- **`navigate` opens a page of the origin in a new tab with `tab: true`.** Through the host's new `open`
+  (`MountOptions.open`, `pageOpen`). A `tab` on a screen target fails. Test: `src/core/logic/browserEffect.test.ts`.
+- **`RuntimeOptions.window` replaces `leave`.** An in-page runtime for the app that is the page itself gets the
+  window's `leave`, `open` and `browser` adapters; `StateuiPage.createRuntime` takes `window`. Breaking. The core
+  package's gzip gate is 269,600 bytes.
 - **An `on` command's value may be the event's payload.** `'$event'` is the payload of the event the handler
   answers, `'$event.<path>'` a value inside it, also inside an object or list; a textarea's `send` hands its text and a
   chip list's `remove` the chip's key this way. Test in `src/dom/on/commands.test.ts`.

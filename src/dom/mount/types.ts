@@ -6,7 +6,7 @@ import type { ComponentLibrary } from '../../core/resolve/index.js';
 import type { LeaveAdapter, RouteState } from '../../core/route/index.js';
 import type { AppInstance } from '../../core/snapshot/index.js';
 import type { FunctionCatalog } from '../../core/functions/index.js';
-import type { LogicRequestAdapter } from '../../core/logic/index.js';
+import type { LogicBrowserAdapter, LogicRequestAdapter } from '../../core/logic/index.js';
 import type { AppDocument, AppEventName, JsonObject, JsonValue, Node } from '../../core/types.js';
 import type { AppMode } from '../../core/validate/index.js';
 import type { AppHost } from '../embed/types.js';
@@ -136,6 +136,17 @@ export interface MountOptions {
      * Absent: such a `navigate` fails, so only an app its host lets be the page leaves it
      */
     leave?: LeaveAdapter;
+    /**
+     * Opens a page of the app's origin in a new tab, for `navigate` with `tab: true` (`pageOpen` opens it from the
+     * window). Absent: such a `navigate` fails
+     */
+    open?: LeaveAdapter;
+    /**
+     * Does what the document's browser effects ask of the window (`LogicEffect.browser`: the clipboard, values kept in
+     * this browser). Absent: `pageBrowser` of the page's window; for an `embedded` app none, so an app inside another
+     * neither writes the clipboard nor reads what the page keeps unless its host passes an adapter
+     */
+    browser?: LogicBrowserAdapter;
     /**
      * True when the app is mounted inside another app's component: `$.runtime.embedded` is set, so the app leaves the
      * document's title alone. The app host's answer sets it, with `route: false`

@@ -1,7 +1,7 @@
 import { report } from '@punyts/core';
 import type { Store } from '@punyts/state';
 import { LOGIC_FAILED_EVENT, LOGIC_ORIGIN, NOTIFY_PREFIX, createLogicEngine, createLogicIndex, logicFor, readLogic } from '../../core/logic/index.js';
-import type { FunctionLookup, LogicChange, LogicHost, LogicRequestAdapter, LogicSide, LogicWrite } from '../../core/logic/index.js';
+import type { FunctionLookup, LogicBrowserAdapter, LogicChange, LogicHost, LogicRequestAdapter, LogicSide, LogicWrite } from '../../core/logic/index.js';
 import type { ResolvedTree } from '../../core/on/index.js';
 import { cloneJson, resolveNode } from '../../core/resolve/index.js';
 import type { ComponentLibrary } from '../../core/resolve/index.js';
@@ -40,6 +40,10 @@ export interface BrowserLogicOptions {
     request?: LogicRequestAdapter;
     /** Loads another page of the app's origin (`navigate` with a `/…` target); without it such a `navigate` fails */
     leave?: LeaveAdapter;
+    /** Opens a page of the app's origin in a new tab (`navigate` with `tab: true`); without it such a `navigate` fails */
+    open?: LeaveAdapter;
+    /** Does what browser effects ask of the window; without it each fails */
+    browser?: LogicBrowserAdapter;
     /** Runs a component command of the node at a state path (`node-command`), as the dispatcher runs an `on` entry's */
     command?(path: string, name: string, value: JsonValue | undefined): void;
 }
@@ -126,6 +130,8 @@ export function startBrowserLogic(options: BrowserLogicOptions): (() => void) | 
         ...(options.functions ? { functions: options.functions } : {}),
         ...(options.request ? { request: options.request } : {}),
         ...(options.leave ? { leave: options.leave } : {}),
+        ...(options.open ? { open: options.open } : {}),
+        ...(options.browser ? { browser: options.browser } : {}),
         ...(options.command ? { command: options.command } : {}),
         get: (path) => (beforeChange?.has(path) ? beforeChange.get(path) : read(path)),
         commit(writes: readonly LogicWrite[]) {

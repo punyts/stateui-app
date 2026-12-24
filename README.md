@@ -593,6 +593,21 @@ see Functions below) for the rest. A cell sets a value in state; listeners (rule
   "fetchOrders": { "request": "$.data.orders.request", "run": "$.functions.host.ordersFetch", "status": "$.data.orders.status",
     "records": { "into": "$.data.orders.records", "key": "id" }, "window": "#orderList", "cache": 20 }
   ```
+- **Browser effects.** An effect with `browser` (one of `BROWSER_EFFECTS`) instead of `run` or `route` asks the
+  window for what only it does: `clipboard` writes the request's `text` to the clipboard and answers `true`; `kept`
+  keeps a value in this browser by the request's `key`, at most `MAX_KEPT_KEY` characters: a request with `value` keeps
+  it and answers it, one without answers the value kept, or `null`. It takes no `run`, `route`, `method`, `records`,
+  `window` or `cache` (`SUI-LOGIC-SHAPE`), and like a request effect it runs in the browser (`SUI-LOGIC-RUNS`). The
+  engine calls the host's `browser(kind, request, signal)` adapter (`LogicBrowserAdapter`); without one it fails.
+  `mountApp` passes `MountOptions.browser`, by default `pageBrowser` of the page's window (its clipboard, and its
+  `localStorage` under `KEPT_PREFIX`); an `embedded` app gets none unless its host passes one, and a runtime gets
+  `pageBrowser` only with `RuntimeOptions.window`. Tests: `src/core/logic/browserEffect.test.ts`.
+- **Leaving the page.** `navigate` to a `/…` target (literal, with `{name}` steps and the query from `value`, or an
+  expression giving the path) leaves the app for that page of the origin once the transition commits, through the
+  host's `leave` (`MountOptions.leave`, `pageLeave`); with `tab: true` it opens the page in a new tab instead, through
+  `open` (`MountOptions.open`, `pageOpen`, same origin only, `noopener`). A host without them fails the transition.
+  A runtime in the page is given all three (`leave`, `open`, `browser`) by `RuntimeOptions.window`, which a host sets
+  only for the app that is the page itself. Tests: `src/core/logic/browserEffect.test.ts`.
 - **Commands.** `set`, `merge`, `copy`, `toggle`, `increment`, `reset` (the document values with shape defaults),
   `save-data` (a record into a data map, with a new key or `key`), `delete-data`, `pull-data` (a record into a form),
   `query` (sort, filter and window a data map into a list's records, keyed by position (the key is the position in the sorted, filtered result, so a window

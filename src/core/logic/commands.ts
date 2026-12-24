@@ -216,10 +216,12 @@ const RUNNERS: Record<LogicCommand['command'], Runner> = {
         const target = required(command, 'target');
         const params = command.value === undefined ? undefined : value(command, context);
         // A page of the origin: the app is left for it once the transition committed
+        const tab = command.tab;
+        if (tab !== undefined && typeof tab !== 'boolean') throw new LogicError('"tab" must be true or false');
         if (isPageTarget(target)) {
             const href = pageHref(target, params);
             if (typeof href !== 'string') throw new LogicError(href.reason);
-            leaveFor(href, context);
+            leaveFor(href, context, tab === true);
             return;
         }
         const screen = resolveValue(target, context.scope, context.host);
@@ -227,9 +229,10 @@ const RUNNERS: Record<LogicCommand['command'], Runner> = {
         if (isPageTarget(screen)) {
             const problem = pagePathProblem(screen);
             if (problem !== undefined) throw new LogicError(problem);
-            leaveFor(screen, context);
+            leaveFor(screen, context, tab === true);
             return;
         }
+        if (tab === true) throw new LogicError('"tab" opens a page of the origin ("/…"), not a screen');
         const current = context.copy.get(ROUTE_PATH);
         const route = routeTo(context.host.screens?.(), screen, params, isObject(current) ? (current as unknown as RouteState) : undefined);
         if (isRouteRefusal(route)) throw new LogicError(route.reason);
@@ -246,11 +249,14 @@ const RUNNERS: Record<LogicCommand['command'], Runner> = {
     }
 };
 
-/** Leaves the app for a page of its origin after the transition commits; throws when the host cannot leave its page */
-function leaveFor(href: string, context: CommandContext): void {
-    const leave = context.host.leave;
-    if (leave === undefined) throw new LogicError(`the app cannot leave its page for ${href}: its host gives no way to`);
-    context.after.push(() => leave(href));
+/**
+ * Leaves the app for a page of its origin after the transition commits, or with `tab` opens it in a new tab; throws
+ * when the host cannot
+ */
+function leaveFor(href: string, context: CommandContext, tab: boolean): void {
+    const go = tab ? context.host.open : context.host.leave;
+    if (go === undefined) throw new LogicError(`the app cannot ${tab ? 'open' : 'leave its page for'} ${href}: its host gives no way to`);
+    context.after.push(() => go(href));
 }
 
 /** Runs one command against the working copy; throws `LogicError` when it fails */

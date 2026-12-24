@@ -1,5 +1,5 @@
 import type { JsonValue } from '../../core/types.js';
-import type { LogicEdgeAnswer, LogicRequestAdapter } from '../../core/logic/index.js';
+import type { LogicBrowserAdapter, LogicEdgeAnswer, LogicRequestAdapter } from '../../core/logic/index.js';
 import type { LeaveAdapter } from '../../core/route/index.js';
 
 /** The most bytes of a response body a request effect reads; a longer body is answered without a value */
@@ -103,5 +103,53 @@ export function pageLeave(host: Element): LeaveAdapter | undefined {
     return (path) => {
         const url = new URL(path, view.location.href);
         if (url.origin === view.location.origin) view.location.assign(url.href);
+    };
+}
+
+/** A leave adapter (`MountOptions.open`) that opens a page of the window `host` is in, in a new tab, only on that window's origin */
+export function pageOpen(host: Element): LeaveAdapter | undefined {
+    const view = host.ownerDocument.defaultView;
+    if (view === null) return undefined;
+    return (path) => {
+        const url = new URL(path, view.location.href);
+        if (url.origin === view.location.origin) view.open(url.href, '_blank', 'noopener');
+    };
+}
+
+/** Where a browser effect's kept values are, in the window's `localStorage`: this prefix, then the request's key */
+export const KEPT_PREFIX = 'stateui.kept.';
+
+/** The most characters of a kept key */
+export const MAX_KEPT_KEY = 200;
+
+/**
+ * The browser adapter (`MountOptions.browser`) of the window `host` is in: the clipboard of its navigator, and values
+ * kept in its `localStorage` (`KEPT_PREFIX` before each key); a value kept that is not JSON is none. Outside a window
+ * every browser effect fails
+ */
+export function pageBrowser(host: Element): LogicBrowserAdapter {
+    const view = host.ownerDocument.defaultView;
+    return async (kind, request) => {
+        if (view === null) throw new Error('no window');
+        const asked = request !== null && typeof request === 'object' && !Array.isArray(request) ? request : {};
+        if (kind === 'clipboard') {
+            const text = asked['text'];
+            if (typeof text !== 'string') throw new Error('no "text"');
+            await view.navigator.clipboard.writeText(text);
+            return { value: true };
+        }
+        const key = asked['key'];
+        if (typeof key !== 'string' || key === '' || key.length > MAX_KEPT_KEY) throw new Error('no "key", or too long');
+        if (Object.hasOwn(asked, 'value')) {
+            view.localStorage.setItem(KEPT_PREFIX + key, JSON.stringify(asked['value']));
+            return { value: asked['value'] as JsonValue };
+        }
+        const kept = view.localStorage.getItem(KEPT_PREFIX + key);
+        if (kept === null) return { value: null };
+        try {
+            return { value: JSON.parse(kept) as JsonValue };
+        } catch {
+            return { value: null };
+        }
     };
 }

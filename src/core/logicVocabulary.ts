@@ -41,7 +41,8 @@ export const LOGIC_COMMAND_KEYS = [
     'window',
     'reason',
     'await',
-    'name'
+    'name',
+    'tab'
 ] as const;
 
 /** A key of a logic command other than `command` */
@@ -71,7 +72,7 @@ export const LOGIC_COMMAND_SHAPES: Readonly<Record<LogicCommandName, LogicComman
     notify: { needs: ['target'], takes: ['target', 'value'] },
     call: { needs: ['target', 'as'], takes: ['target', 'value', 'as'] },
     reject: { needs: [], takes: ['reason'] },
-    navigate: { needs: ['target'], takes: ['target', 'value'] },
+    navigate: { needs: ['target'], takes: ['target', 'value', 'tab'] },
     'node-command': { needs: ['target', 'name'], takes: ['target', 'name', 'value'] }
 };
 

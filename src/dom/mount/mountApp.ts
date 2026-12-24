@@ -29,7 +29,7 @@ import { ensureAppRoot } from '../app/index.js';
 import { nodeThemeMapper } from '../theme/index.js';
 import type { ComponentToken } from '../../core/theme/index.js';
 import { browserLogic } from './browserLogic.js';
-import { EMBEDDED_REQUESTS, pageRequests } from './requests.js';
+import { EMBEDDED_REQUESTS, pageBrowser, pageRequests } from './requests.js';
 import { startScreens, writeRoute } from './screens.js';
 import type { ScreenView } from './screens.js';
 import { answerAppRequests } from '../embed/answer.js';
@@ -557,6 +557,8 @@ export function mountApp(
                 ...(functions ? { functions } : {}),
                 request: options.request ?? (options.embedded === true ? EMBEDDED_REQUESTS : pageRequests(host)),
                 ...(options.leave !== undefined ? { leave: options.leave } : {}),
+                ...(options.open !== undefined ? { open: options.open } : {}),
+                ...(options.browser !== undefined ? { browser: options.browser } : options.embedded === true ? {} : { browser: pageBrowser(host) }),
                 command: (path, name, value) => {
                     if (!disposed) dispatcher.command(path, name, value);
                 },

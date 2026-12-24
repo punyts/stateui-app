@@ -6,7 +6,7 @@ import { captureNames, compilePattern, fillCaptures, isStatePath, mayTouch } fro
 import { expressionPaths, writeSteps } from './writtenPaths.js';
 import { MAX_TABLE_CELLS, compileTable } from './table.js';
 import { routeProblem } from '../route/edge.js';
-import { LOGIC_COMMAND_KEYS, LOGIC_COMMAND_SHAPES, LOGIC_COMMANDS, LOGIC_SIDES, MAX_DELAY, MAX_EFFECT_CACHE, REQUEST_METHODS } from './types.js';
+import { LOGIC_COMMAND_KEYS, LOGIC_COMMAND_SHAPES, LOGIC_COMMANDS, LOGIC_SIDES, MAX_DELAY, MAX_EFFECT_CACHE, REQUEST_METHODS, BROWSER_EFFECTS } from './types.js';
 import { isFunctionPath } from '../functions/table.js';
 import type { FunctionLookup, LogicSide, LogicCommand, LogicCompute, LogicDocument, LogicEffect, LogicMachine, LogicRule, LogicTable, LogicTableInput, LogicTableRow, LogicTransition, LogicTrigger } from './types.js';
 import { LOGIC_FUNCTION_NAMES, LogicError, SCOPE_NAMES, calledNames, compileExpression, templateExpressions, withCaptures, withReferences } from './values.js';
@@ -33,7 +33,7 @@ const RULE_KEYS = ['when', 'do', 'runs', 'onLoad'];
 const TABLE_KEYS = ['inputs', 'outputs', 'rows', 'runs'];
 const INPUT_KEYS = ['path', 'value', 'values', 'breaks'];
 const COMPUTE_KEYS = ['inputs', 'run', 'outputs', 'runs'];
-const EFFECT_KEYS = ['request', 'run', 'method', 'route', 'status', 'error', 'records', 'window', 'value', 'cache', 'revision', 'runs'];
+const EFFECT_KEYS = ['request', 'run', 'method', 'route', 'browser', 'status', 'error', 'records', 'window', 'value', 'cache', 'revision', 'runs'];
 const UNIT_KEYS = ['machines', 'rules', 'tables', 'computes', 'effects'] as const;
 const TRIGGER_KEYS = ['path', 'result', 'is', 'was', 'if', 'after', 'debounce'];
 const INPUT_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
@@ -220,10 +220,10 @@ class Reader {
     runs(value: JsonValue, path: string, group: (typeof UNIT_KEYS)[number]): LogicSide | undefined {
         if (!isObject(value)) return undefined;
         if (!Object.hasOwn(value, 'runs')) {
-            if (group === 'effects' && Object.hasOwn(value, 'route')) {
+            if (group === 'effects' && (Object.hasOwn(value, 'route') || Object.hasOwn(value, 'browser'))) {
                 const server = serverPathAt(value, path);
                 if (server !== undefined) {
-                    const reason = 'a request effect runs in the browser, and $.server never reaches a browser';
+                    const reason = 'a request or browser effect runs in the browser, and $.server never reaches a browser';
                     this.errors.push(buildError('SUI-LOGIC-RUNS', { path: server, reason, statePath: server }));
                 }
             }
@@ -242,9 +242,9 @@ class Reader {
         const refuse = (at: string, reason: string): void => {
             this.errors.push(buildError('SUI-LOGIC-RUNS', { path: at, reason, statePath: at }));
         };
-        const edge = group === 'effects' && Object.hasOwn(value, 'route');
+        const edge = group === 'effects' && (Object.hasOwn(value, 'route') || Object.hasOwn(value, 'browser'));
         if (side === 'server') {
-            if (edge) refuse(path, 'a request effect calls the browser edge as the person, so it runs in the browser');
+            if (edge) refuse(path, Object.hasOwn(value, 'browser') ? 'a browser effect asks the window, so it runs in the browser' : 'a request effect calls the browser edge as the person, so it runs in the browser');
             const nodeCommand = /"command":"node-command"/.test(JSON.stringify(value));
             if (nodeCommand) refuse(path, 'a node command acts on the nodes a browser shows, so it runs in the browser');
             return edge ? undefined : 'server';
@@ -659,7 +659,7 @@ class Reader {
 
     effect(value: JsonValue, path: string): LogicEffect | undefined {
         if (!isObject(value)) {
-            this.shape(path, 'an effect must be an object { "request", "run" or "method" and "route", "status", "error", "records", "window", "value", "cache", "revision" }');
+            this.shape(path, 'an effect must be an object { "request", "run", "method" and "route" or "browser", "status", "error", "records", "window", "value", "cache", "revision" }');
             return undefined;
         }
         const before = this.errors.length;
@@ -667,7 +667,11 @@ class Reader {
         this.effectPath(value['request'], `${path}.request`);
         this.effectPath(value['status'], `${path}.status`);
         const run = value['run'];
-        if (Object.hasOwn(value, 'route')) {
+        if (Object.hasOwn(value, 'browser')) {
+            // A browser effect: one of a closed list of what a window does, answering a value
+            if (!(BROWSER_EFFECTS as readonly JsonValue[]).includes(value['browser'] as JsonValue) || ['run', 'route', 'method', 'records', 'window', 'cache'].some((key) => value[key] !== undefined))
+                this.shape(`${path}.browser`, `"browser" is one of ${BROWSER_EFFECTS.join(', ')}, with no "run", "route", "method", "records", "window" or "cache"`);
+        } else if (Object.hasOwn(value, 'route')) {
             // A request effect: a browser edge route and one of the closed list of methods, never a function
             if (run !== undefined) this.shape(`${path}.run`, 'an effect runs a function ("run") or calls a route ("route"), not both');
             const problem = routeProblem(value['route']);

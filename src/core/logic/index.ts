@@ -28,7 +28,8 @@ export {
     MAX_EFFECT_CACHE,
     MAX_HISTORY_STEPS,
     NOTIFY_PREFIX,
-    REQUEST_METHODS
+    REQUEST_METHODS,
+    BROWSER_EFFECTS
 } from './types.js';
 export { edgeAnswer } from './request.js';
 export { EdgeFailure, MAX_ROUTE_LENGTH, edgeCall, routeFields, routeProblem } from '../route/edge.js';
@@ -63,6 +64,8 @@ export type {
     LogicEdgeAnswer,
     LogicEdgeCall,
     LogicRequestAdapter,
+    LogicBrowserAdapter,
+    BrowserEffect,
     LogicRevision,
     RequestMethod,
     LogicTableRow,

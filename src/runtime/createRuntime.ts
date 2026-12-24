@@ -56,9 +56,8 @@ import type { PackageSet } from './packages.js';
 import { runCommandMessage } from './runCommandMessage.js';
 import { isRuntimeProperty } from './runtimeProperties.js';
 import { validateMessage } from './validate.js';
-import { noRequests, pageRequests } from '../dom/mount/requests.js';
+import { noRequests, pageBrowser, pageLeave, pageOpen, pageRequests } from '../dom/mount/requests.js';
 import type { LogicRequestAdapter } from '../core/logic/types.js';
-import type { LeaveAdapter } from '../core/route/index.js';
 
 const STEP_NAME = 'runtime-load';
 const ICONS_PATH = '$.runtime.icons';
@@ -96,10 +95,12 @@ export interface RuntimeOptions {
      */
     request?: LogicRequestAdapter;
     /**
-     * Loads another page of the page's origin for `navigate` with a `/…` target (`MountOptions.leave`). Absent: the app
-     * cannot leave its page. A host passes it only for an app that is the page itself
+     * True: the app is the page itself, so it has the window: `navigate` to a `/…` page of the origin loads it in the
+     * window (`pageLeave`) or with `tab` opens it in a new tab (`pageOpen`), and its browser effects write the clipboard
+     * and keep values in this browser (`pageBrowser`). Absent: the app neither leaves its page nor opens one, and its
+     * browser effects fail. A host sets it only for an app in the page (`inPage`) that is the page itself
      */
-    leave?: LeaveAdapter;
+    window?: boolean;
     /**
      * The runtime packages of the page (docs/design/stateui-runtime-packages.md): before a `load`, or a `write` of a
      * node, the packages of the components it names are loaded, and the messages that come meanwhile wait in order.
@@ -459,6 +460,10 @@ export function createRuntime(options: RuntimeCoreOptions): RuntimeCore {
         documentIcons = appIconNames(message.document.icons);
         passwordData = passwordDataPaths(message.document);
         loadedDocument = message.document;
+        // The page itself has the window: it leaves the page, opens tabs, writes the clipboard and keeps values
+        const leave = options.window === true ? pageLeave(host) : undefined;
+        const open = options.window === true ? pageOpen(host) : undefined;
+        const windowed = options.window === true ? { ...(leave !== undefined && { leave }), ...(open !== undefined && { open }), browser: pageBrowser(host) } : undefined;
         const pageLocale = mountSteps().find(([name]) => name === LOCALE_STEP_NAME)?.[1];
         const unregisterLocale = registerMountStep(LOCALE_STEP_NAME, localeStep.step);
         const unregister = registerMountStep(STEP_NAME, {
@@ -507,7 +512,7 @@ export function createRuntime(options: RuntimeCoreOptions): RuntimeCore {
                     ...(options.apps !== undefined && { apps: options.apps }),
                     ...(options.request !== undefined ? { request: options.request } : options.inPage === true ? { request: pageRequests(host) } : { request: FRAME_REQUESTS }),
                     ...(layers.length > 0 && { layers }),
-                    ...(options.leave !== undefined && { leave: options.leave })
+                    ...(windowed !== undefined && windowed)
                 }
             );
         } finally {

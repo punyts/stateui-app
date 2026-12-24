@@ -59,6 +59,8 @@ export interface LogicCommand {
     reason?: string;
     /** The component command `node-command` runs on its target node: one its component declares in `commands` */
     name?: string;
+    /** `navigate` to a page of the origin opens it in a new tab */
+    tab?: boolean;
     /**
      * When a `save-data` or `delete-data` with `as` gives its accepted result. `durable`, the default: once its write is
      * durable, on a host that says so (in the database, on a server), so a form shows Saved only when it is; at once on
@@ -172,13 +174,29 @@ export const REQUEST_METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] as cons
 export type RequestMethod = (typeof REQUEST_METHODS)[number];
 
 /**
+ * What a browser effect asks of the window (`LogicEffect.browser`): `clipboard` writes the request's `text` to the
+ * clipboard and answers `true`; `kept` keeps a value in this browser by the request's `key`: a request with `value`
+ * keeps it and answers it, one without answers the value kept (`null` when none)
+ */
+export const BROWSER_EFFECTS = ['clipboard', 'kept'] as const;
+
+export type BrowserEffect = (typeof BROWSER_EFFECTS)[number];
+
+/**
+ * The host's browser adapter: does what a browser effect asks of the window and answers with its value. It rejects when
+ * the window refused (the clipboard denied, storage blocked or full)
+ */
+export type LogicBrowserAdapter = (kind: BrowserEffect, request: JsonValue, signal: AbortSignal) => Promise<LogicEffectAnswer>;
+
+/**
  * An effect: async work that turns a request in state into a result in state. Writing a value at `request` starts
  * it; the request's canonical hash is its token, so equal requests share a token. `status` gets
  * `LogicEffectStatus`; the answer's records merge into `records.into` by their `records.key` field, and fill the record
  * view at `window` by position. Paths are state paths or node references.
  *
- * It runs one of two things: a function (`run`), or a call of a route of the browser edge (`method` and `route`, a
- * request effect), which the host's request adapter makes (`LogicHost.request`)
+ * It runs one of three things: a function (`run`), a call of a route of the browser edge (`method` and `route`, a
+ * request effect), which the host's request adapter makes (`LogicHost.request`), or what only a window does (`browser`,
+ * a browser effect), which the host's browser adapter does (`LogicHost.browser`)
  */
 export interface LogicEffect {
     request: string;
@@ -192,6 +210,8 @@ export interface LogicEffect {
      * `DELETE` send the request's other fields as the query, the other methods as the JSON body
      */
     route?: string;
+    /** What a browser effect asks of the window, one of `BROWSER_EFFECTS` */
+    browser?: BrowserEffect;
     status: string;
     /** Where the failure is written (`LogicEffectError`); removed when an answer comes */
     error?: string;
@@ -425,6 +445,8 @@ export interface LogicHost {
     screens?(): RouteScreens | undefined;
     /** Loads another page of the app's origin (`navigate` with a `/…` target); without it such a `navigate` fails */
     leave?(path: string): void;
+    /** Opens a page of the app's origin in a new tab (`navigate` with `tab: true`); without it such a `navigate` fails */
+    open?(path: string): void;
     /**
      * Runs a component command of the node at a state path (`node-command`) after the transition commits, through the
      * dispatch the `on` entries use. A host that shows no nodes (a server) gives none, and the command does nothing there
@@ -439,6 +461,8 @@ export interface LogicHost {
     effect?(request: LogicEffectRequest, signal: AbortSignal): Promise<LogicEffectAnswer>;
     /** Makes the calls of request effects; without it every request effect fails */
     request?: LogicRequestAdapter;
+    /** Does what browser effects ask of the window; without it every browser effect fails */
+    browser?: LogicBrowserAdapter;
     /** Runs a named server procedure (Full mode); without it every `call` is rejected */
     call?(name: string, payload: JsonValue): Promise<LogicAnswer>;
     /**

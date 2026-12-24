@@ -30,5 +30,5 @@ export interface StateuiPage {
      * `createRuntime` in the page: on `host`, with the library, its functions and overlays, `inPage`, no route, and the
      * packages and the 3D chunk looked for beside the page bundle's script; `apps` is the page's app host for its `embeddedApp` nodes
      */
-    createRuntime(options: Pick<RuntimeCoreOptions, 'host' | 'nonce' | 'post' | 'apps' | 'request' | 'leave'>): RuntimeCore;
+    createRuntime(options: Pick<RuntimeCoreOptions, 'host' | 'nonce' | 'post' | 'apps' | 'request' | 'window'>): RuntimeCore;
 }

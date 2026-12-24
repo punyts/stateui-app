@@ -101,6 +101,7 @@ const PRIMARY_KEY = (value: JsonValue | undefined): string | undefined =>
 
 /** What an effect runs, for the reports: its function path, or the method and route of a request effect */
 function runOf(effect: LogicEffect): string {
+    if (effect.browser !== undefined) return `browser ${effect.browser}`;
     return effect.route === undefined ? (effect.run ?? '') : `${effect.method ?? 'GET'} ${effect.route}`;
 }
 
@@ -207,10 +208,23 @@ export function createEffectRunner(effects: Readonly<Record<string, LogicEffect>
 
     const call = (state: EffectState, token: string, request: JsonValue): void => {
         const edge = state.effect.route !== undefined;
+        const browser = state.effect.browser;
         const name = runOf(state.effect);
-        const run = edge || state.effect.run === undefined ? undefined : host.functions?.effect(state.effect.run);
-        if (edge ? host.request === undefined : !run && !host.effect) {
-            const reason = edge ? 'no request adapter is given, so no route can be called' : `no effect function is loaded at ${name}`;
+        const run = edge || browser !== undefined || state.effect.run === undefined ? undefined : host.functions?.effect(state.effect.run);
+        const missing =
+            browser !== undefined
+                ? host.browser === undefined
+                    ? 'no browser adapter is given, so nothing can be asked of the window'
+                    : undefined
+                : edge
+                  ? host.request === undefined
+                      ? 'no request adapter is given, so no route can be called'
+                      : undefined
+                  : !run && !host.effect
+                    ? `no effect function is loaded at ${name}`
+                    : undefined;
+        if (missing !== undefined) {
+            const reason = missing;
             if (isReported(REPORT.effect)) report(REPORT.effect, 'Effect failed', { effect: state.name, run: name, reason });
             deps.failed({ kind: 'effect', name: state.name, reason });
             deps.apply(state.name, failedWrites(state, token, new Error(reason)), `${state.name} failed`);
@@ -230,6 +244,7 @@ export function createEffectRunner(effects: Readonly<Record<string, LogicEffect>
         const current = (): boolean => !deps.stopped() && !controller.signal.aborted && state.token === token;
         Promise.resolve()
             .then(() => {
+                if (browser !== undefined) return (host.browser as NonNullable<LogicHost['browser']>)(browser, cloneJson(request), controller.signal);
                 if (edge) {
                     const adapter = host.request as NonNullable<LogicHost['request']>;
                     return adapter(edgeCall(state.effect, cloneJson(request)), controller.signal).then((answer) => edgeAnswer(state.effect, answer));
