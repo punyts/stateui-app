@@ -260,6 +260,10 @@ declares the command), `$row` / `$row.path` (the record a row template's slot sh
 screen, `$.screens.{name}…` paths of that screen name nodes too, while in the app node's `on` they are plain state paths). Dot
 climbing (`..x`) is rejected.
 
+**`$event`.** A `value` of `$event` or `$event.path`, also inside an object or a list, is the payload the event was
+raised with or a field of it (a chip list's key on `remove`, a text field's text on `send`): `{ "command": "set",
+"target": "$.data.removed", "value": "$event" }`. A payload that has no such field, or is not JSON, gives no value.
+
 **`$row`.** Legal as a `target` and as a `value` (`"value": "$row.id"`) only inside a row template (the value of a
 `row: true` property or map-item field). It resolves through the slot's `row` alias, so `{ "command": "set", "target":
 "$.data.selected", "value": "$row.id" }` writes the id of the record the slot shows and `{ "command": "delete", "target":

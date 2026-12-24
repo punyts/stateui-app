@@ -4,6 +4,8 @@
  * to this module, so `core` never holds that code; the `logic` package does (docs/design/stateui-runtime-packages.md)
  */
 export { VERSION } from './version.js';
+export { LOGIC_COMMANDS, LOGIC_COMMAND_KEYS, LOGIC_COMMAND_SHAPES, LOGIC_FUNCTION_NAMES } from './logicVocabulary.js';
+export type { LogicCommandKey, LogicCommandName, LogicCommandShape } from './logicVocabulary.js';
 export { ERROR_CATALOG, ERROR_PREFIXES, TEMPLATE_PLACEHOLDERS, buildError, isValid } from './errors/index.js';
 export type { BuildError, CatalogEntry, ErrorCode, ErrorDetails, Severity, TemplatePlaceholder } from './errors/index.js';
 export { ephemeralProblems, MAX_EPHEMERAL_PATHS, MAX_MARKED_PATHS } from './ephemeral/ephemeral.js';

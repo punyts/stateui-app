@@ -1,6 +1,14 @@
 # Changelog
 
 ## Unreleased
+- **An `on` command's value may be the event's payload.** `'$event'` is the payload of the event the handler
+  answers, `'$event.<path>'` a value inside it, also inside an object or list; a textarea's `send` hands its text and a
+  chip list's `remove` the chip's key this way. Test in `src/dom/on/commands.test.ts`.
+- **The logic's vocabulary is in the runtime's `core`.** `LOGIC_COMMANDS`, `LOGIC_COMMAND_KEYS`,
+  `LOGIC_COMMAND_SHAPES` and `LOGIC_FUNCTION_NAMES` move to `src/core/logicVocabulary.ts`, which holds no engine
+  code, so the runtime bundle builds again with the editor's logic forms in it; the core gate is 269,000 bytes.
+  Fix: `build:runtime-bundle` failed since the editor's side panel imported them. Test in
+  `src/core/logicVocabulary.test.ts`.
 - **An `on` command whose value holds a template is refused (`SUI-ON-TEMPLATE`).** An `on` entry writes its value as
   given, so `{{ nowMs() }}` landed as its text; the check names the command and says to compute the value in a rule.
   Test in `src/core/on/on.test.ts`.

@@ -74,10 +74,31 @@ function isRowValue(value: JsonValue | undefined): value is string {
     return typeof value === 'string' && (value === '$row' || value.startsWith('$row.'));
 }
 
+function isEventValue(value: JsonValue | undefined): value is string {
+    return typeof value === 'string' && (value === '$event' || value.startsWith('$event.'));
+}
+
+/**
+ * `$event` or `$event.path`: the payload the event was raised with (a chip's key on `remove`, the text on `send`), or a
+ * field of it; undefined when it has none there or it is not JSON
+ */
+function eventValue(value: string, context: CommandContext): JsonValue | undefined {
+    let read: unknown = context.payload;
+    for (const step of value === '$event' ? [] : value.slice('$event.'.length).split('.')) {
+        read = typeof read === 'object' && read !== null && !Array.isArray(read) && Object.hasOwn(read, step) ? (read as Record<string, unknown>)[step] : undefined;
+    }
+    if (read === undefined) return undefined;
+    try {
+        return cloneJson(read as JsonValue);
+    } catch {
+        return undefined;
+    }
+}
+
 /**
  * A command's argument: the value at `from` when it is set, else `value`, where `$row` and `$row.path` are read from
- * the record the slot shows, also inside an object or a list (an intent naming the row's fields), and anything else is
- * as written
+ * the record the slot shows and `$event` and `$event.path` from the event's payload, also inside an object or a list
+ * (an intent naming the row's fields), and anything else is as written
  */
 function valueOf(command: OnCommand, context: CommandContext): JsonValue | undefined {
     if (command.from !== undefined) {
@@ -88,6 +109,7 @@ function valueOf(command: OnCommand, context: CommandContext): JsonValue | undef
         return read === undefined ? undefined : cloneJson(read as JsonValue);
     }
     const value = command.value;
+    if (isEventValue(value)) return eventValue(value, context);
     if (isRowValue(value)) {
         if (context.rowPath === undefined) throw new CommandFailure(`${value} is used outside a row template`);
         const read: unknown = context.store.get(`${context.rowPath}${value.slice('$row'.length)}`);
@@ -98,6 +120,7 @@ function valueOf(command: OnCommand, context: CommandContext): JsonValue | undef
 
 /** `navigate` params: `$row` and `$row.path` values read from the record the slot shows, at any depth */
 function withRows(value: JsonValue | undefined, context: CommandContext): JsonValue | undefined {
+    if (isEventValue(value)) return eventValue(value, context);
     if (isRowValue(value)) {
         if (context.rowPath === undefined) throw new CommandFailure(`${value} is used outside a row template`);
         const read: unknown = context.store.get(`${context.rowPath}${value.slice('$row'.length)}`);

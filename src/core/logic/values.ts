@@ -96,8 +96,7 @@ function referencesIn(text: string): { text: string; references: string[] } {
  */
 export const LOGIC_FUNCTIONS: Readonly<Record<string, (...args: unknown[]) => unknown>> = { ...BASIC_FUNCTIONS, ...HOST_FUNCTIONS };
 
-/** The names a logic expression may call a function by: the fixed library and the engine's `lookup` */
-export const LOGIC_FUNCTION_NAMES: readonly string[] = Object.freeze([...Object.keys(LOGIC_FUNCTIONS), 'lookup']);
+export { LOGIC_FUNCTION_NAMES } from '../logicVocabulary.js';
 
 /**
  * The names an expression calls as functions (`size(`), each once, outside its quoted texts. A call at a path
