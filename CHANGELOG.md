@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Logic reads and moves the page's address.** The browser effect `address` answers the page's address
+  (`PageAddress`: path, query, hash and the value its history entry holds) after moving it as asked: `go` replaces it
+  with a "/…" path of the page's own origin, with `push: true` adds an entry holding `entry`, and `back: true` goes
+  back. A page-mounted app hears Back and Forward as the new app event `address.moved`. The core runtime package's
+  gzip gate rises to 270,100 bytes. Covered by `requests.browser.test.ts`.
 - **An outer app hears the presses an inner app does not bind.** A key press or release made in an app mounted inside
   another, which the inner app ran no binding for, now comes to the outer app as a press with nothing of it focused
   (its screen's root, then the app node); before, the outer app ignored it. A binding's `$event` is now

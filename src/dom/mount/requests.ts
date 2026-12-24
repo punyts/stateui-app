@@ -1,6 +1,7 @@
 import type { JsonValue } from '../../core/types.js';
-import type { LogicBrowserAdapter, LogicEdgeAnswer, LogicRequestAdapter } from '../../core/logic/index.js';
+import type { LogicBrowserAdapter, LogicEdgeAnswer, LogicRequestAdapter, PageAddress } from '../../core/logic/index.js';
 import type { LeaveAdapter } from '../../core/route/index.js';
+import { pagePathProblem } from '../../core/route/index.js';
 
 /** The most bytes of a response body a request effect reads; a longer body is answered without a value */
 export const MAX_ANSWER_BYTES = 4 * 1024 * 1024;
@@ -166,10 +167,41 @@ export const KEPT_PREFIX = 'stateui.kept.';
 /** The most characters of a kept key */
 export const MAX_KEPT_KEY = 200;
 
+/** The address of a window: its path, query, hash and history entry (`PageAddress`) */
+export function pageAddress(view: Window): PageAddress {
+    const query: Record<string, string> = {};
+    for (const [name, value] of new URLSearchParams(view.location.search)) if (!Object.hasOwn(query, name)) query[name] = value;
+    let entry: JsonValue = null;
+    try {
+        entry = (JSON.parse(JSON.stringify(view.history.state ?? null)) as JsonValue) ?? null;
+    } catch {
+        entry = null;
+    }
+    return { path: view.location.pathname, query, hash: view.location.hash.replace(/^#/, ''), entry };
+}
+
+/** Moves a window's address as an `address` browser effect asks: `go` (pushed with `push`, else replacing), or `back` */
+function moveAddress(view: Window, asked: Record<string, JsonValue>): void {
+    if (asked['back'] === true) {
+        view.history.back();
+        return;
+    }
+    const go = asked['go'];
+    if (go === undefined) return;
+    if (typeof go !== 'string') throw new Error('"go" is not a path');
+    const problem = pagePathProblem(go);
+    if (problem !== undefined) throw new Error(problem);
+    const url = new URL(go, view.location.href);
+    if (url.origin !== view.location.origin) throw new Error('"go" leaves the origin');
+    if (url.href === view.location.href) return;
+    if (asked['push'] === true) view.history.pushState(asked['entry'] ?? null, '', url.href);
+    else view.history.replaceState(view.history.state, '', url.href);
+}
+
 /**
- * The browser adapter (`MountOptions.browser`) of the window `host` is in: the clipboard of its navigator, and values
- * kept in its `localStorage` (`KEPT_PREFIX` before each key); a value kept that is not JSON is none. Outside a window
- * every browser effect fails
+ * The browser adapter (`MountOptions.browser`) of the window `host` is in: the clipboard of its navigator, values
+ * kept in its `localStorage` (`KEPT_PREFIX` before each key; a value kept that is not JSON is none), and its address
+ * and history. Outside a window every browser effect fails
  */
 export function pageBrowser(host: Element): LogicBrowserAdapter {
     const view = host.ownerDocument.defaultView;
@@ -181,6 +213,10 @@ export function pageBrowser(host: Element): LogicBrowserAdapter {
             if (typeof text !== 'string') throw new Error('no "text"');
             await view.navigator.clipboard.writeText(text);
             return { value: true };
+        }
+        if (kind === 'address') {
+            moveAddress(view, asked);
+            return { value: pageAddress(view) as unknown as JsonValue };
         }
         const key = asked['key'];
         if (typeof key !== 'string' || key === '' || key.length > MAX_KEPT_KEY) throw new Error('no "key", or too long');

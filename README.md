@@ -598,12 +598,16 @@ see Functions below) for the rest. A cell sets a value in state; listeners (rule
 - **Browser effects.** An effect with `browser` (one of `BROWSER_EFFECTS`) instead of `run` or `route` asks the
   window for what only it does: `clipboard` writes the request's `text` to the clipboard and answers `true`; `kept`
   keeps a value in this browser by the request's `key`, at most `MAX_KEPT_KEY` characters: a request with `value` keeps
-  it and answers it, one without answers the value kept, or `null`. It takes no `run`, `route`, `method`, `records`,
+  it and answers it, one without answers the value kept, or `null`; `address` answers the page's address as a
+  `PageAddress` (`{ path, query, hash, entry }`, `entry` being the value its history entry holds) after moving it as
+  the request asks: `go` (a "/…" path of the page's own origin) replaces the address, or with `push: true` adds an
+  entry holding `entry`, and `back: true` goes back. A page-mounted app (`window`) hears Back and Forward as the app
+  event `address.moved` with the `PageAddress` it moved to. It takes no `run`, `route`, `method`, `records`,
   `window` or `cache` (`SUI-LOGIC-SHAPE`), and like a request effect it runs in the browser (`SUI-LOGIC-RUNS`). The
   engine calls the host's `browser(kind, request, signal)` adapter (`LogicBrowserAdapter`); without one it fails.
   `mountApp` passes `MountOptions.browser`, by default `pageBrowser` of the page's window (its clipboard, and its
   `localStorage` under `KEPT_PREFIX`); an `embedded` app gets none unless its host passes one, and a runtime gets
-  `pageBrowser` only with `RuntimeOptions.window`. Tests: `src/core/logic/browserEffect.test.ts`.
+  `pageBrowser` only with `RuntimeOptions.window`. Tests: `src/core/logic/browserEffect.test.ts`, `src/dom/mount/requests.browser.test.ts`.
 - **Leaving the page.** `navigate` to a `/…` target (literal, with `{name}` steps and the query from `value`, or an
   expression giving the path) leaves the app for that page of the origin once the transition commits, through the
   host's `leave` (`MountOptions.leave`, `pageLeave`); with `tab: true` it opens the page in a new tab instead, through

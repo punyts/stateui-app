@@ -179,9 +179,23 @@ export type RequestMethod = (typeof REQUEST_METHODS)[number];
 /**
  * What a browser effect asks of the window (`LogicEffect.browser`): `clipboard` writes the request's `text` to the
  * clipboard and answers `true`; `kept` keeps a value in this browser by the request's `key`: a request with `value`
- * keeps it and answers it, one without answers the value kept (`null` when none)
+ * keeps it and answers it, one without answers the value kept (`null` when none); `address` reads the page's address
+ * or moves it without leaving the page: a request with `go` (a page of the origin, `/…`, with its query and hash)
+ * replaces the history's entry, or with `push: true` adds one that holds the request's `entry`; one with `back: true`
+ * goes back an entry. Each answers the address (`PageAddress`) as it is then. Back and Forward raise `address.moved`
  */
-export const BROWSER_EFFECTS = ['clipboard', 'kept'] as const;
+export const BROWSER_EFFECTS = ['clipboard', 'kept', 'address'] as const;
+
+/**
+ * The page's address as the `address` browser effect and the `address.moved` app event give it: the path, the query's
+ * parameters (the first value of each), the hash without its `#`, and what the history's entry holds (`null` for none)
+ */
+export interface PageAddress {
+    path: string;
+    query: Record<string, string>;
+    hash: string;
+    entry: JsonValue;
+}
 
 export type BrowserEffect = (typeof BROWSER_EFFECTS)[number];
 

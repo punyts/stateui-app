@@ -120,6 +120,7 @@ export type {
     LogicEdgeCall,
     LogicRequestAdapter,
     LogicBrowserAdapter,
+    PageAddress,
     BrowserEffect,
     RequestMethod,
     LogicTableRow,

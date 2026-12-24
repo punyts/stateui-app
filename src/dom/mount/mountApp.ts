@@ -29,7 +29,7 @@ import { ensureAppRoot } from '../app/index.js';
 import { nodeThemeMapper } from '../theme/index.js';
 import type { ComponentToken } from '../../core/theme/index.js';
 import { browserLogic } from './browserLogic.js';
-import { EMBEDDED_REQUESTS, pageBrowser, pageRequests } from './requests.js';
+import { EMBEDDED_REQUESTS, pageAddress, pageBrowser, pageRequests } from './requests.js';
 import { startScreens, writeRoute } from './screens.js';
 import type { ScreenView } from './screens.js';
 import { answerAppRequests } from '../embed/answer.js';
@@ -471,6 +471,12 @@ export function mountApp(
         keyEvents: raisedKeyEvents(document),
         ...(navigate === undefined ? {} : { navigate })
     });
+    // The page's own app hears Back and Forward as `address.moved`, with the address they went to
+    const view = host.ownerDocument.defaultView;
+    const moved = (): void => {
+        if (view !== null) dispatcher.raise('address.moved', pageAddress(view));
+    };
+    if (options.leave !== undefined) view?.addEventListener('popstate', moved);
     // The apps the components below ask for by name are mounted here, each on its own root
     const stopApps = options.apps === undefined ? undefined : answerAppRequests(host, options.apps, mountApp);
     const root = host.appendChild(host.ownerDocument.createElement(rootTag));
@@ -657,6 +663,7 @@ export function mountApp(
             stopLogic?.();
             dispatcher.dispose();
             stopApps?.();
+            view?.removeEventListener('popstate', moved);
             screenView?.dispose();
             root.remove();
             unfill();

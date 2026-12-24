@@ -87,7 +87,7 @@ export interface AppDocument {
 
 /** The top-level keys of a document */
 /** The app events the host raises, which the root node's (`$.app`) `on` entries may use */
-export const APP_EVENTS = ['sync.rejected', 'sync.requested', 'logic.failed'] as const;
+export const APP_EVENTS = ['sync.rejected', 'sync.requested', 'logic.failed', 'address.moved'] as const;
 
 /**
  * An app event: one of `APP_EVENTS`, `notify.<name>` raised by the logic's `notify` command, or `message.<name>`, a

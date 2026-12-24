@@ -1,0 +1,33 @@
+import { pageBrowser } from './requests.js';
+
+describe('pageBrowser: the address in Chromium', () => {
+    const start = location.pathname + location.search;
+    afterEach(() => history.replaceState(null, '', start));
+
+    it('should push an entry holding what the request gives, replace one without push, and answer the address', async () => {
+        // Arrange
+        const browser = pageBrowser(document.body);
+        const signal = new AbortController().signal;
+        const length = history.length;
+
+        // Act
+        const pushed = await browser('address', { go: '/edit/a1/screens/home?open=prefs,share#1,2,0.5', push: true, entry: { opened: 'prefs' } }, signal);
+        const replaced = await browser('address', { go: '/edit/a1' }, signal);
+
+        // Assert
+        expect(pushed.value).toEqual({ path: '/edit/a1/screens/home', query: { open: 'prefs,share' }, hash: '1,2,0.5', entry: { opened: 'prefs' } });
+        expect(replaced.value).toEqual({ path: '/edit/a1', query: {}, hash: '', entry: { opened: 'prefs' } });
+        expect(history.length).toBe(length + 1);
+    });
+
+    it('should refuse to move the address off the origin', async () => {
+        // Arrange
+        const browser = pageBrowser(document.body);
+
+        // Act
+        const moved = browser('address', { go: '//elsewhere.test/x' }, new AbortController().signal);
+
+        // Assert
+        await expect(moved).rejects.toThrow();
+    });
+});
