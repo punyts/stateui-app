@@ -943,6 +943,6 @@ describe('key bindings in Chromium', () => {
         send(fixture.element('$.app.children.b'), 'keyup', 'g');
 
         // Assert
-        expect(fixture.store.get('$.raised.app')).toEqual({ keyup: { f: { key: 'f' } } });
+        expect(fixture.store.get('$.raised.app')).toEqual({ keyup: { f: { key: 'f', typing: false } } });
     });
 });

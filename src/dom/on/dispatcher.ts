@@ -11,7 +11,7 @@ import { runtimePath } from '../../core/links/index.js';
 import { META_KEYS, RESERVED_KEYS, SYNC_NOTICES } from '../../core/types.js';
 import type { JsonValue } from '../../core/types.js';
 import { CommandFailure, runCommand } from './commands.js';
-import { listenForKeys } from './keys.js';
+import { isTyping, listenForKeys } from './keys.js';
 import { chordOfEvent } from '../../core/keys/index.js';
 import { ROUTE_PATH, screenPath } from '../../core/route/index.js';
 import { createRaisedRecorder } from './raised.js';
@@ -450,7 +450,7 @@ function jsonOf(value: unknown): JsonValue | undefined {
             const self = one.chain[one.chain.length - 1] as Frame;
             const type = keyEntry(self, events);
             if (type === undefined) continue;
-            const payload = { key: chordOfEvent(type) as string };
+            const payload = { key: chordOfEvent(type) as string, typing: isTyping(event) };
             recorder.record(type, payload, self.path);
             tell(type, payload, one.chain, one.found?.rowPath);
             run(type, payload, one.chain, one.found);
@@ -458,7 +458,7 @@ function jsonOf(value: unknown): JsonValue | undefined {
         }
         const heard = events.find((type) => keyEvents.has(type));
         if (heard === undefined) return false;
-        recorder.record(heard, { key: chordOfEvent(heard) as string }, rootPath);
+        recorder.record(heard, { key: chordOfEvent(heard) as string, typing: isTyping(event) }, rootPath);
         return true;
     }
 
@@ -514,7 +514,7 @@ function jsonOf(value: unknown): JsonValue | undefined {
     host.addEventListener(MEDIA_URL_EVENT, mediaUrl);
     host.addEventListener(FILE_EXPORT_EVENT, exportFile);
     host.addEventListener(LOAD_3D_EVENT, load3d);
-    const stopKeys = listenForKeys(host, { run: runKey, mine: (event) => !raisedElsewhere(event, tags, store) }, options.pageKeys === true);
+    const stopKeys = listenForKeys(host, { run: runKey }, options.pageKeys === true);
 
     return {
         raise(name, payload): void {

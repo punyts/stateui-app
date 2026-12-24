@@ -469,7 +469,9 @@ is Ctrl, or Cmd on Apple systems) and one key of `KEY_NAMES`; `chordProblem` say
 be bound. The dispatcher listens for key presses on the host (and, unless the app is embedded, on the page body): a
 press runs the binding of the focused node, then its ancestors up to its root, then the app node; with nothing
 focused it starts at the current screen's root. While the person types in a field only the chords `firesWhileTyping`
-allows fire, never one of `FIELD_CHORDS`. A binding that ran prevents the browser's default. A chord no node binds is
+allows fire, never one of `FIELD_CHORDS`. A binding that ran prevents the browser's default. A press made in an app mounted
+inside this one, which the inner app ran no binding for, comes to this one as a press with nothing focused. The
+binding's `$event` is `{ key, typing }`: the chord, and whether the press was made in a text field. A chord no node binds is
 written to `$.raised.app.key.<chord>` when the document names that path (`raisedKeyEvents`). `mountApp` writes
 `$.runtime.keys` (`{ key, label, aria, path }` per binding) and sets `aria-keyshortcuts` on the nodes that hold
 bindings (`markKeyShortcuts`).

@@ -3,7 +3,9 @@
  * presses the chord while focus is in that node, or, with nothing of the app focused, on the current screen's root or
  * the app node. Chords are a closed grammar: modifiers from `KEY_MODIFIERS` in that order, then one key of `KEY_NAMES`,
  * joined by `+` (`key.mod+shift+z`, `key.escape`, `key.mod+plus`). DOM-free: the runtime reads a `KeyboardEvent` into
- * a `KeyPress` and matches it here
+ * a `KeyPress` and matches it here. A binding's `$event` is `{ key, typing }`: the chord and whether the press was
+ * made in a text field. A press made in an app inside this one that the inner app ran no binding for comes to this one,
+ * as a press with nothing of this app focused
  */
 
 /** The start of a key binding's event name: it runs when the chord is pressed */

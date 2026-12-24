@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **An outer app hears the presses an inner app does not bind.** A key press or release made in an app mounted inside
+  another, which the inner app ran no binding for, now comes to the outer app as a press with nothing of it focused
+  (its screen's root, then the app node); before, the outer app ignored it. A binding's `$event` is now
+  `{ key, typing }`: `typing` is true when the press was made in a text field. Covered by `keys.browser.test.ts` and
+  `dispatcher.browser.test.ts`.
 - **A request effect may be a streaming read.** `stream: true` on a `GET` request effect with a `value` reads the
   route's `text/event-stream`: each JSON object heard joins the list at `value` with `seq` (rising over the effect's
   later calls) and `at`, the last `MAX_STREAM_EVENTS` (100) kept; the status stays `loading` while it is open and is

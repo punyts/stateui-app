@@ -24,11 +24,10 @@ export function applePlatform(view: Window | null): boolean {
 export interface KeyTarget {
     /**
      * Runs the binding of the first node with an entry for one of `events`, from the node the press was made in (`path`,
-     * undefined with nothing of the app focused) up through its root to the app node; true when one ran
+     * undefined with nothing of the app focused, or made in an app inside this one) up through its root to the app node;
+     * true when one ran
      */
     run(events: readonly string[], event: KeyboardEvent): boolean;
-    /** False when the press belongs to an app mounted inside one of this app's components */
-    mine(event: Event): boolean;
 }
 
 /**
@@ -37,13 +36,15 @@ export interface KeyTarget {
  * `key.<chord>` events, a release (`keyup`) the `keyup.<chord>` events, the chord read from the modifiers held at that
  * moment. Either runs the binding of the nearest node that has one; while the person types in a field only the chords
  * `firesWhileTyping` allows are tried. An event a binding ran is not passed on (`preventDefault`), and no other app
- * runs one for it. Returns the function that stops listening
+ * runs one for it; a press made in an app inside this one that the inner app ran no binding for comes to this one, as
+ * a press with nothing of it focused (the inner app's listener, nearer the press, hears it first). Returns the function
+ * that stops listening
  */
 export function listenForKeys(host: Element, target: KeyTarget, page: boolean): () => void {
     const document = host.ownerDocument;
     const apple = applePlatform(document.defaultView);
     const onKey = (event: Event): void => {
-        if (!(event instanceof KeyboardEvent) || event.isComposing || handled.has(event) || !target.mine(event)) return;
+        if (!(event instanceof KeyboardEvent) || event.isComposing || handled.has(event)) return;
         const press: KeyPress = { key: event.key, code: event.code, ctrl: event.ctrlKey, meta: event.metaKey, alt: event.altKey, shift: event.shiftKey };
         const typing = isTyping(event);
         const prefix = event.type === 'keyup' ? KEY_UP_EVENT_PREFIX : KEY_EVENT_PREFIX;
