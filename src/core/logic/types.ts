@@ -168,6 +168,9 @@ export type LogicExpressionFunction = (...args: JsonValue[]) => JsonValue;
 /** The most answers an effect keeps in its token cache */
 export const MAX_EFFECT_CACHE = 200;
 
+/** The most events a streaming read keeps at its `value` (`LogicEffect.stream`): the oldest goes when one more is heard */
+export const MAX_STREAM_EVENTS = 100;
+
 /** The methods a `request` effect may call a browser edge route with */
 export const REQUEST_METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] as const;
 
@@ -219,8 +222,16 @@ export interface LogicEffect {
     records?: { into: string; key: string };
     /** The record view whose records (by position from the answer's `first`) and `total` the answer writes */
     window?: string;
-    /** Where the answer's `value` is written */
+    /** Where the answer's `value` is written; for a stream, the events heard */
     value?: string;
+    /**
+     * Makes a `GET` request effect a streaming read: the route answers with a stream of events
+     * (`text/event-stream`, one JSON value each), and each object heard joins the list at `value`, numbered from one in
+     * the order heard (`seq`, which goes on rising over the effect's later calls) and with the time heard (`at`). The
+     * list keeps the last `MAX_STREAM_EVENTS`; the status stays `loading` while the stream is open and is `ready`
+     * once the route ends it
+     */
+    stream?: true;
     /** How many answers to keep in memory, by token; a request with a kept token refills the window with no call */
     cache?: number;
     /**
@@ -284,6 +295,8 @@ export interface LogicEdgeCall {
     path: string;
     /** The JSON body; absent for `GET` and `DELETE` */
     body?: JsonValue;
+    /** True for a streaming read (`LogicEffect.stream`): the adapter hands each event it hears to `heard` */
+    stream?: true;
 }
 
 /** The adapter's answer: the HTTP status and the JSON of the response body, absent when it had none */
@@ -295,9 +308,10 @@ export interface LogicEdgeAnswer {
 /**
  * The host's request adapter: makes a call of the browser edge (`fetch` in a browser) and answers with the status and
  * the body's JSON. It rejects only when no answer came (offline, aborted). `signal` aborts when a newer request
- * replaces the call
+ * replaces the call. For a streaming read (`call.stream`) it hands each event's JSON to `heard` as it comes, and
+ * answers with the status once the stream ends
  */
-export type LogicRequestAdapter = (call: LogicEdgeCall, signal: AbortSignal) => Promise<LogicEdgeAnswer>;
+export type LogicRequestAdapter = (call: LogicEdgeCall, signal: AbortSignal, heard?: (event: JsonValue) => void) => Promise<LogicEdgeAnswer>;
 
 /** An effect function: gets a copy of the request and a signal that aborts when a newer request replaces it */
 export type LogicEffectFunction = (request: JsonValue, options: { signal: AbortSignal }) => Promise<LogicEffectAnswer>;

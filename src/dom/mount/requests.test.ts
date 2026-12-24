@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { EMBEDDED_REQUESTS, boundedText, fetchRequests } from './requests.js';
+import { EMBEDDED_REQUESTS, boundedText, fetchRequests, readEvents } from './requests.js';
 
 /** A response whose body streams `chunks` (text), with the given headers */
 function streamed(chunks: string[], headers: Record<string, string> = {}, status = 200): Response {
@@ -89,5 +89,49 @@ describe('EMBEDDED_REQUESTS', () => {
 
         // Assert
         await expect(answer).rejects.toThrow('an app inside another calls no route until its host gives a request adapter');
+    });
+});
+
+describe('readEvents', () => {
+    it("should hand each event's data as JSON, across chunks, and pass over comments and data that is not JSON", async () => {
+        // Arrange
+        const heard: unknown[] = [];
+        const response = streamed([': open\n\n', 'data: {"type":"say",', '"delta":"Hi"}\n\n', 'data: nope\n\n: beat\r\n\r\n', 'event: x\ndata: {"type":"done"}\n\n']);
+
+        // Act
+        await readEvents(response, (event) => heard.push(event));
+
+        // Assert
+        expect(heard).toEqual([{ type: 'say', delta: 'Hi' }, { type: 'done' }]);
+    });
+});
+
+describe('fetchRequests: streaming reads', () => {
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('should ask for an event stream, hand each event to heard and answer with the status at its end', async () => {
+        // Arrange
+        const fetched = vi.fn(async () => streamed(['data: {"n":1}\n\n', 'data: {"n":2}\n\n'], { 'Content-Type': 'text/event-stream; charset=utf-8' }));
+        vi.stubGlobal('fetch', fetched);
+        const heard: unknown[] = [];
+
+        // Act
+        const answer = await fetchRequests('https://edge.example/edit/a')({ method: 'GET', path: '/edit/a/events', stream: true }, new AbortController().signal, (event) => heard.push(event));
+
+        // Assert
+        expect(answer).toEqual({ status: 200 });
+        expect(heard).toEqual([{ n: 1 }, { n: 2 }]);
+        expect((fetched.mock.calls[0] as unknown[])[1]).toEqual(expect.objectContaining({ headers: { Accept: 'text/event-stream' } }));
+    });
+
+    it('should answer a refusal of a stream as JSON', async () => {
+        // Arrange
+        vi.stubGlobal('fetch', vi.fn(async () => streamed(['{"message":"no"}'], { 'Content-Type': 'application/json' }, 403)));
+
+        // Act
+        const answer = await fetchRequests('https://edge.example/')({ method: 'GET', path: '/events', stream: true }, new AbortController().signal, () => undefined);
+
+        // Assert
+        expect(answer).toEqual({ status: 403, value: { message: 'no' } });
     });
 });

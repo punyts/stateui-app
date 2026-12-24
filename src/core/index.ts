@@ -33,6 +33,7 @@ export {
     MAX_CHAIN_DEPTH,
     MAX_DELAY,
     MAX_EFFECT_CACHE,
+    MAX_STREAM_EVENTS,
     requestToken,
     MODULE_UNIT_SEPARATOR,
     NOTIFY_PREFIX,

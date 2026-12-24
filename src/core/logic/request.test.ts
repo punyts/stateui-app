@@ -224,6 +224,102 @@ describe('readLogic: request effects', () => {
     });
 });
 
+describe('createLogicEngine: streaming reads', () => {
+    const EVENTS: LogicDocument = Object.freeze({
+        effects: {
+            hear: { request: '$.data.events.request', route: '/apps/{app}/events', stream: true, status: '$.data.events.status', value: '$.data.events.heard' }
+        }
+    }) as LogicDocument;
+
+    it('should add each event heard to the list at value, numbered on over a later call, and be ready when the stream ends', async () => {
+        // Arrange
+        const ends: (() => void)[] = [];
+        const calls: LogicEdgeCall[] = [];
+        const hearers: ((event: JsonValue) => void)[] = [];
+        const memory = stateHost({ data: { events: { request: { app: 'shop' } } } }, {
+            request: (call, _signal, heard) => {
+                calls.push(call);
+                hearers.push(heard as (event: JsonValue) => void);
+                return new Promise<LogicEdgeAnswer>((resolve) => ends.push(() => resolve({ status: 200 })));
+            }
+        });
+        const engine = createLogicEngine(EVENTS, memory.host);
+        engine.start();
+        await flush();
+
+        // Act
+        hearers[0]?.({ type: 'say', delta: 'Hi' });
+        hearers[0]?.('not an object');
+        hearers[0]?.({ type: 'done' });
+        const open = memory.get('$.data.events.status');
+        ends[0]?.();
+        await flush();
+        const ended = memory.get('$.data.events.status');
+        memory.host.commit([{ path: '$.data.events.request', value: { app: 'shop', again: 1 } }]);
+        engine.changes([{ path: '$.data.events.request', value: { app: 'shop', again: 1 } }]);
+        await flush();
+        hearers[1]?.({ type: 'state' });
+
+        // Assert
+        expect(calls[0]).toEqual({ method: 'GET', path: '/apps/shop/events', stream: true });
+        expect(open).toEqual(expect.objectContaining({ state: 'loading' }));
+        expect(ended).toEqual(expect.objectContaining({ state: 'ready' }));
+        expect((memory.get('$.data.events.heard') as JsonObject[]).map((event) => [event['type'], event['seq'], typeof event['at']])).toEqual([
+            ['say', 1, 'string'],
+            ['done', 2, 'string'],
+            ['state', 3, 'string']
+        ]);
+    });
+
+    it('should drop the events of a call a newer request replaced', async () => {
+        // Arrange
+        const hearers: ((event: JsonValue) => void)[] = [];
+        const memory = stateHost({ data: { events: { request: { app: 'shop' } } } }, {
+            request: (_call, _signal, heard) => {
+                hearers.push(heard as (event: JsonValue) => void);
+                return new Promise<LogicEdgeAnswer>(() => undefined);
+            }
+        });
+        const engine = createLogicEngine(EVENTS, memory.host);
+        engine.start();
+        await flush();
+        memory.host.commit([{ path: '$.data.events.request', value: { app: 'cafe' } }]);
+        engine.changes([{ path: '$.data.events.request', value: { app: 'cafe' } }]);
+        await flush();
+
+        // Act
+        hearers[0]?.({ type: 'old' });
+        hearers[1]?.({ type: 'new' });
+
+        // Assert
+        expect((memory.get('$.data.events.heard') as JsonObject[]).map((event) => event['type'])).toEqual(['new']);
+    });
+
+    it('should refuse a stream that is not a GET with a value, or that keeps records', () => {
+        // Arrange
+        const logic = {
+            effects: {
+                posted: { request: '$.data.r', route: '/x', method: 'POST', stream: true, status: '$.data.s', value: '$.data.v' },
+                nowhere: { request: '$.data.r', route: '/x', stream: true, status: '$.data.s' },
+                kept: { request: '$.data.r', route: '/x', stream: true, status: '$.data.s', value: '$.data.v', records: { into: '$.data.m', key: 'id' } },
+                fn: { request: '$.data.r', run: '$.functions.host.f', stream: true, status: '$.data.s', value: '$.data.v' },
+                fine: { request: '$.data.r', route: '/x', stream: true, status: '$.data.s', value: '$.data.v' }
+            }
+        } as unknown as JsonValue;
+
+        // Act
+        const result = readLogic(logic);
+
+        // Assert
+        expect(result.errors.map((error) => error.statePath).filter((path) => path?.endsWith('.stream'))).toEqual([
+            '$.logic.effects.posted.stream',
+            '$.logic.effects.nowhere.stream',
+            '$.logic.effects.kept.stream',
+            '$.logic.effects.fn.stream'
+        ]);
+    });
+});
+
 describe('isAppEvent: messages', () => {
     it('should take message.<name> and refuse a message with no name', () => {
         // Act

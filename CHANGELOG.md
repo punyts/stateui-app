@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **A request effect may be a streaming read.** `stream: true` on a `GET` request effect with a `value` reads the
+  route's `text/event-stream`: each JSON object heard joins the list at `value` with `seq` (rising over the effect's
+  later calls) and `at`, the last `MAX_STREAM_EVENTS` (100) kept; the status stays `loading` while it is open and is
+  `ready` once the route ends it, and the events of a replaced call are dropped. The request adapter takes a third
+  argument, `heard`, and `fetchRequests` reads the stream (`readEvents`), answering a refusal as JSON. Covered by
+  `src/core/logic/request.test.ts` and `src/dom/mount/requests.test.ts`.
 - **Browser effects: the clipboard and values kept in this browser.** A logic effect with `browser: "clipboard"` writes
   its request's `text` to the clipboard; `browser: "kept"` keeps a value by key in the browser's storage or reads it
   back. The engine asks the host's new `browser` adapter; `mountApp` gives `pageBrowser` of the window by default, an

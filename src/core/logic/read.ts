@@ -33,7 +33,7 @@ const RULE_KEYS = ['when', 'do', 'runs', 'onLoad'];
 const TABLE_KEYS = ['inputs', 'outputs', 'rows', 'runs'];
 const INPUT_KEYS = ['path', 'value', 'values', 'breaks'];
 const COMPUTE_KEYS = ['inputs', 'run', 'outputs', 'runs'];
-const EFFECT_KEYS = ['request', 'run', 'method', 'route', 'browser', 'status', 'error', 'records', 'window', 'value', 'cache', 'revision', 'runs'];
+const EFFECT_KEYS = ['request', 'run', 'method', 'route', 'browser', 'status', 'error', 'records', 'window', 'value', 'stream', 'cache', 'revision', 'runs'];
 const UNIT_KEYS = ['machines', 'rules', 'tables', 'computes', 'effects'] as const;
 const TRIGGER_KEYS = ['path', 'result', 'is', 'was', 'if', 'after', 'debounce'];
 const INPUT_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
@@ -659,7 +659,7 @@ class Reader {
 
     effect(value: JsonValue, path: string): LogicEffect | undefined {
         if (!isObject(value)) {
-            this.shape(path, 'an effect must be an object { "request", "run", "method" and "route" or "browser", "status", "error", "records", "window", "value", "cache", "revision" }');
+            this.shape(path, 'an effect must be an object { "request", "run", "method" and "route" or "browser", "status", "error", "records", "window", "value", "stream", "cache", "revision" }');
             return undefined;
         }
         const before = this.errors.length;
@@ -698,6 +698,12 @@ class Reader {
         }
         if (value['window'] !== undefined) this.effectPath(value['window'], `${path}.window`);
         if (value['value'] !== undefined) this.effectPath(value['value'], `${path}.value`);
+        if (value['stream'] !== undefined) {
+            // A streaming read: a GET of a route whose events join the list at "value"
+            const plain = ['records', 'window', 'cache', 'revision'].every((key) => value[key] === undefined);
+            if (value['stream'] !== true || !Object.hasOwn(value, 'route') || (value['method'] ?? 'GET') !== 'GET' || value['value'] === undefined || !plain)
+                this.shape(`${path}.stream`, '"stream" is true on a GET request effect with a "value", which holds the events heard; it takes no "records", "window", "cache" or "revision"');
+        }
         const cache = value['cache'];
         if (cache !== undefined && (typeof cache !== 'number' || !Number.isInteger(cache) || cache < 0 || cache > MAX_EFFECT_CACHE)) {
             this.shape(`${path}.cache`, `"cache" must be a whole number of answers from 0 to ${MAX_EFFECT_CACHE}`);

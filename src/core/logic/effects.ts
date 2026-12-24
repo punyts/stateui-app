@@ -6,6 +6,7 @@ import { pathSteps } from '@punyts/state';
 import { covers } from './working.js';
 import { EdgeFailure, edgeCall } from '../route/edge.js';
 import { edgeAnswer } from './request.js';
+import { MAX_STREAM_EVENTS } from './types.js';
 import { MAX_EFFECT_CACHE, MAX_HISTORY_STEPS } from './types.js';
 import type { LogicChange, LogicEdgeCall, LogicEffect, LogicEffectAnswer, LogicEffectError, LogicEffectInfo, LogicEffectStatus, LogicFailure, LogicHost, LogicWrite } from './types.js';
 
@@ -69,6 +70,9 @@ interface EffectState {
     seen: boolean;
     running?: { token: string; controller: AbortController };
     cache: Map<string, Cached>;
+    /** A streaming read's events heard, the last `MAX_STREAM_EVENTS`, and how many it has heard in all */
+    events?: JsonValue[];
+    heard?: number;
 }
 
 /** A document write waiting its turn: a request of the effect's own, with the step it carries, or a write of Undo or Redo (`done`) */
@@ -206,6 +210,14 @@ export function createEffectRunner(effects: Readonly<Record<string, LogicEffect>
         if (refused !== undefined) throw new Error(`the answer could not be written: ${refused}`);
     };
 
+    /** An event a streaming read heard, while its call is current: numbered and timed, it joins the list at `value` */
+    const hear = (state: EffectState, event: JsonValue, current: () => boolean): void => {
+        if (!current() || !isObject(event) || state.effect.value === undefined) return;
+        state.heard = (state.heard ?? 0) + 1;
+        state.events = [...(state.events ?? []), { ...cloneJson(event), seq: state.heard, at: deps.now() }].slice(-MAX_STREAM_EVENTS);
+        deps.apply(state.name, [{ path: at(state.effect.value), value: state.events }], `${state.name} heard`);
+    };
+
     const call = (state: EffectState, token: string, request: JsonValue): void => {
         const edge = state.effect.route !== undefined;
         const browser = state.effect.browser;
@@ -247,7 +259,13 @@ export function createEffectRunner(effects: Readonly<Record<string, LogicEffect>
                 if (browser !== undefined) return (host.browser as NonNullable<LogicHost['browser']>)(browser, cloneJson(request), controller.signal);
                 if (edge) {
                     const adapter = host.request as NonNullable<LogicHost['request']>;
-                    return adapter(edgeCall(state.effect, cloneJson(request)), controller.signal).then((answer) => edgeAnswer(state.effect, answer));
+                    const made = edgeCall(state.effect, cloneJson(request));
+                    if (state.effect.stream !== true) return adapter(made, controller.signal).then((answer) => edgeAnswer(state.effect, answer));
+                    // A streaming read: each event heard joins the list at `value`; its end writes no value over them
+                    return adapter({ ...made, stream: true }, controller.signal, (event) => hear(state, event, current)).then((answer) => {
+                        edgeAnswer(state.effect, answer);
+                        return {} as LogicEffectAnswer;
+                    });
                 }
                 return run
                     ? run(cloneJson(request), { signal: controller.signal })
