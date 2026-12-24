@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **The core gate makes room for a panel's `measure`.** `CORE_GZIP_LIMIT` is 270,500 bytes (core measured 270,221).
+  Covered by the runtime bundle's build.
+
 - **Logic reads and moves the page's address.** The browser effect `address` answers the page's address
   (`PageAddress`: path, query, hash and the value its history entry holds) after moving it as asked: `go` replaces it
   with a "/…" path of the page's own origin, with `push: true` adds an entry holding `entry`, and `back: true` goes
