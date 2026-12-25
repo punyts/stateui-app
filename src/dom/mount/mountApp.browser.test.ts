@@ -169,7 +169,8 @@ describe('mountApp in Chromium', () => {
         const store = app.store;
 
         // Assert
-        expect(store?.get('$.theme')).toEqual({ tokens: DEFAULT_TOKENS, active: { mode: 'light', brand: 'default', motion: 'full' } });
+        // The active presentation starts empty; `narrow` follows the page's width (the test page is narrow)
+        expect(store?.get('$.theme')).toEqual({ tokens: DEFAULT_TOKENS, active: { mode: 'light', brand: 'default', motion: 'full' }, presentation: {}, narrow: expect.any(Boolean) });
         expect(store?.get('$.locale')).toBe('en');
         expect(store?.get('$.runtime.nodes')).toEqual({});
         expect(store?.get('$.runtime.icons')).toEqual({});
