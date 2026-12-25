@@ -186,6 +186,16 @@ describe('theme presentation', () => {
         expect(errors.every((error) => !error.message.includes('hidden') && !error.message.includes('bold'))).toBe(true);
     });
 
+    it('should refuse a shared elevation, in a theme and in a node presentation, which a component setting gives instead', () => {
+        // Act
+        const theme = presentationProblems('lifted', { facet: 'presentation', shared: { elevation: 'raised' }, components: { button: { corners: 'pill' } } }, LIBRARY);
+        const node = nodePresentationProblems('panel', { shared: { elevation: 'flat' } }, '$.app.presentation', LIBRARY);
+
+        // Assert
+        expect(theme.map((error) => [error.statePath, error.message.includes('for each component')])).toEqual([['$.shared.elevation', true]]);
+        expect(node.map((error) => error.statePath)).toEqual(['$.app.presentation.shared.elevation']);
+    });
+
     it('should refuse presentation defaults on a facet of another kind', () => {
         // Act
         const errors = presentationProblems('nord', { facet: 'palette', shared: { variant: 'soft' } }, LIBRARY);

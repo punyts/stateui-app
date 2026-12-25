@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **A field may be underlined, and a shared elevation is refused.** `variant` gains `underline` (a rule under the field, for open forms where a ghost field shows nothing to say where it is). `NOT_SHARED` in `core/theme/presentation.ts` lists the presentation settings set for each component only: a shared `elevation`, in a theme or a node's presentation, is refused (`SUI-THEME-PRESENTATION`), as it would lift every layout panel and reach menus and modals; a card takes it instead. Breaking. Tests: `presentation.test.ts` ("should refuse a shared elevation, in a theme and in a node presentation, which a component setting gives instead"), `articulation.test.ts`.
 - **The core gate is 281,000 bytes.** The core components' themed presentation properties take the core package to
   280,139 bytes gzipped. Test: `runtime-bundle/build.ts` (the gate).
 - **The inspector reads what a theme gives a node.** `nodeInfo` holds `themed`: each look property the node leaves

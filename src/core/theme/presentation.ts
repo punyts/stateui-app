@@ -18,6 +18,12 @@ export interface Presentation extends PresentationDefaults {
     narrow?: PresentationDefaults;
 }
 
+/**
+ * The properties a shared default may not set: a shared elevation would reach every panel a layout uses and every
+ * menu, modal and popover, so a theme gives it to the components that should have it (a card raised)
+ */
+export const NOT_SHARED: readonly string[] = ['elevation'];
+
 /** The keys of a theme part, and of a node's `presentation`, that hold presentation defaults */
 export const PRESENTATION_KEYS = ['shared', 'components', 'narrow'] as const;
 
@@ -30,6 +36,7 @@ export const PRESENTATION_REASONS = {
     value: 'holds a value the property does not take',
     nodeOnly: 'holds a value only a node may choose',
     nested: 'a narrow default holds no narrow of its own',
+    perComponent: 'is set for each component, not shared',
     where: 'only a presentation facet or a theme holds presentation defaults'
 } as const;
 
@@ -104,6 +111,10 @@ function defaultsProblems(name: string, defaults: unknown, at: string, library: 
         }
         if (key === 'shared') {
             for (const [property, given] of Object.entries(value)) {
+                if (NOT_SHARED.includes(property)) {
+                    errors.push(presentationError('perComponent', name, `${where}.${property}`));
+                    continue;
+                }
                 if (library === undefined) continue;
                 const declared = shared.get(property);
                 if (declared === undefined) errors.push(presentationError('property', name, `${where}.${property}`));

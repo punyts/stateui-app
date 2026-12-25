@@ -5,7 +5,7 @@ describe('closed lists', () => {
     it.each([
         ['tone', ['neutral', 'accent', 'secondary', 'tertiary', 'danger', 'warning', 'success', 'info']],
         ['category', ['1', '2', '3', '4', '5', '6', '7', '8']],
-        ['variant', ['solid', 'soft', 'outline', 'ghost', 'link']],
+        ['variant', ['solid', 'soft', 'outline', 'underline', 'ghost', 'link']],
         ['size', ['sm', 'md', 'lg']],
         ['density', ['compact', 'comfortable', 'spacious']],
         ['elevation', ['flat', 'raised', 'overlay']],
