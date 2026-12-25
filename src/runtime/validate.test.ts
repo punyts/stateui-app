@@ -177,6 +177,18 @@ describe('runtime message validator', () => {
         expect(validateMessage(base('uploaded', { requestId: 1, ok: false, code: 'internal', message: 'x'.repeat(3000) })).ok).toBe(false);
     });
 
+    it('should take an app event carrying a document larger than 64 KiB, as message.live does', () => {
+        // Arrange: a document of about 400 KiB, as the editor's is
+        const screens = Object.fromEntries(Array.from({ length: 400 }, (_, index) => [`s${index}`, { component: 'text', _text: 'x'.repeat(1000) }]));
+
+        // Act
+        const result = validateMessage(base('event', { name: 'message.live', payload: { document: { screens }, revision: 1, base: 'en', screen: null, drawn: false } }));
+
+        // Assert
+        expect(result.ok).toBe(true);
+        expect(MESSAGE_BYTE_LIMITS.event).toBe(24 * 1024 * 1024);
+    });
+
     it('should report a mediaWindow over the JSON limit as oversized, and take a write of one segment as text', () => {
         // Arrange
         const segment = 'A'.repeat(Math.ceil((2 * 1024 * 1024 * 4) / 3));

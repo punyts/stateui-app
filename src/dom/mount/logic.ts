@@ -7,6 +7,8 @@ import { cloneJson, resolveNode } from '../../core/resolve/index.js';
 import type { ComponentLibrary } from '../../core/resolve/index.js';
 import { ROUTE_PATH } from '../../core/route/index.js';
 import type { LeaveAdapter } from '../../core/route/index.js';
+import { metadataPaths } from '../../core/meta/metadataPaths.js';
+import { LOCALE_ORIGIN } from '../locale/origin.js';
 import { installBrowserLogic } from './browserLogic.js';
 import { isRoutePath, writeRoute } from './screens.js';
 import type { AppDocument, JsonValue, Node } from '../../core/types.js';
@@ -64,7 +66,9 @@ function plain(value: unknown): JsonValue | undefined {
  * `sync`: a change the authority accepted, a builder's write) are looked up only with a `side`: the browser units of a
  * Full-mode app (which has no guards) react to what the server's units did, in every open window. Without a side they
  * are skipped, so several open windows of one app run each transition once. A sync write of a whole branch (`$.data`
- * at connect) is a load, not a change, and is skipped. Other origins are skipped. The logic's writes carry the origin
+ * at connect) is a load, not a change, and is skipped, and so is a sync write at a path the nodes mark `@transient`
+ * (a button's `pressed`): another window's press, or the one the authority holds at connect. A language switched (origin `locale`) is looked up, so what reads a
+ * text follows the language. Other origins are skipped. The logic's writes carry the origin
  * `logic`, which the runtime's sync capture sends and this capture skips, since the engine runs chains itself.
  *
  * A guard that refuses a change undoes it (the value before the turn is written back) and raises `logic.failed`.
@@ -199,17 +203,26 @@ export function startBrowserLogic(options: BrowserLogicOptions): (() => void) | 
         }
         if (kept.length > 0) engine.changes(kept);
     };
+    // What the nodes mark @transient (a button's `pressed`), heard from sync, is another window's press or the one the
+    // authority still holds when this window connects: never this window's to run again
+    const transient = metadataPaths(options.document, options.library).transient;
     const listener = (path: string, value: unknown, oldValue: unknown, action: string, origin?: string): void => {
         forget();
         const synced = origin === SYNC_ORIGIN && options.side !== undefined;
-        if ((origin !== undefined && !synced) || action.endsWith('-child') || action === 'relink') return;
+        // A language switched writes the texts of that language: what reads a text (a compute of words) follows it. Only
+        // its texts (a content key, `_`): any other path it reports is no change of the app's
+        const translated = origin === LOCALE_ORIGIN;
+        if (translated && !/\._[^.]*$/.test(path)) return;
+        if ((origin !== undefined && !synced && !translated) || action.endsWith('-child') || action === 'relink') return;
         if (synced && BRANCH.test(path)) return;
+        if (synced && transient.some((marked) => path === marked || path.startsWith(`${marked}.`))) return;
         if (store.resolve(path) !== path) return;
         const old = plain(oldValue);
         const change: LogicChange = action === 'delete' || value === undefined ? { path } : { path, value: held(path) as JsonValue };
         if (old !== undefined) change.previous = old;
-        // The app's own writes (a press, a field) are explicit; a synced change is the result of other logic, as the logic's own are
-        if (!synced) change.explicit = true;
+        // The app's own writes (a press, a field) are explicit; a synced change is the result of other logic, as the logic's own
+        // are, and a translated one is the language's
+        if (!synced && !translated) change.explicit = true;
         pending.push({ change, old });
         if (!scheduled) {
             scheduled = true;

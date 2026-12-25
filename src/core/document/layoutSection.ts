@@ -164,7 +164,11 @@ export function layoutWrite(info: NodeRead | null | undefined, intent: unknown):
         if (!isLayoutType(type)) return null;
         const spec = LAYOUTS[type].settings[intent['setting']];
         if (spec === undefined) return null;
-        return objectWrite('layoutChange', `${info.path}.layout`, current, withValue({ type, ...(current ?? {}) }, intent['setting'], valueFor(spec, intent['value'])));
+        // A setting left as it is writes nothing, so a field drawn again for another part, which raises its change, does
+        // not write the type the part only shows by default
+        const value = valueFor(spec, intent['value']);
+        if (JSON.stringify(value) === JSON.stringify(current?.[intent['setting']])) return null;
+        return objectWrite('layoutChange', `${info.path}.layout`, current, withValue({ type, ...(current ?? {}) }, intent['setting'], value));
     }
     if (typeof intent['place'] === 'string') {
         if (!isLayoutType(info.parentLayout)) return null;

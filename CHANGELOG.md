@@ -2,6 +2,26 @@
 
 ## Unreleased
 
+- **The inspector's sections write only what changed and keep typed text only where it is the node's own.** Fix: a
+  layout setting left as it is writes nothing (`layoutSection`); `keepTyped` is on the node's own Text field and not
+  on its translations, so a refused translation shows the app's text again; a list needs `selectable` single or none
+  to count as one (`propertiesSection`). Tests: `layoutSection.test.ts`, `propertiesSection.test.ts`.
+- **A press another window made runs no browser rule here.** Fix: in a Full-mode app the browser logic looked up every
+  synced change, so a value a node marks `@transient` (a button's `pressed`) ran the browser rules again when another
+  window of the same person pressed, or when the page connected and the authority sent the press it still held: a
+  page loaded again after a save saved a second, empty record. Synced writes at those paths are now skipped; the
+  window that presses, and the server's units, still run on it. Test: `dom/mount/logic.browser.test.ts` ("should
+  skip a synced change at a path a node marks transient in Full mode, and run one made here").
+- **Logic follows a language switch.** Fix: the browser logic skipped the writes a language switch makes (origin
+  `locale`), so a compute that reads its words from a text (`#frW_shownIn._text`) kept the base language's after the
+  page switched, and Magnetic's German editor said "Shown in Deutsch". Those writes to a text (a content key, `_`) are
+  now looked up as changes that are not explicit; they still never sync, and the other paths such a switch reports are
+  not looked up. `LOCALE_ORIGIN` moved to `dom/locale/origin.ts`, which imports nothing. Test:
+  `dom/mount/logic.browser.test.ts` ("should run a compute that reads a text when a language switch writes it").
+- **An app event may be as large as a load.** Fix: an `event` message was capped at 64 KiB, so the runtime dropped
+  the host's `message.live` for an app whose document is larger (the editor's is about 400 KiB), and an editor editing
+  the editor never showed its screens. An `event` now takes `MAX_LOAD_BYTES`; `command`, `raised` and `error` keep
+  64 KiB. Test: `runtime/validate.test.ts`.
 - **Themes set how components are presented: the `presentation` facet.** A presentation facet, or a theme, holds
   `shared`, `components` and `narrow` defaults of the properties a shape marks `themed` (a reflected enum or boolean;
   every shared articulation property except `tone`, `category` and `textRole`). `nodeOnly` lists values only a node may

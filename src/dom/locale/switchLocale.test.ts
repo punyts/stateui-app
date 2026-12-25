@@ -2,7 +2,7 @@ import { createStore } from '@punyts/state';
 import { describe, expect, it } from 'vitest';
 import type { JsonObject } from '../../core/types.js';
 import { switchLocale } from './index.js';
-import { LOCALE_ORIGIN } from './switchLocale.js';
+import { LOCALE_ORIGIN } from './origin.js';
 
 function makeStore() {
     return createStore<Record<string, unknown>>({

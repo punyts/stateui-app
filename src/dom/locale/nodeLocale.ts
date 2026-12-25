@@ -4,7 +4,7 @@ import { cloneJson, mergeValues } from '../../core/resolve/index.js';
 import type { ComponentLibrary, DocumentComposed } from '../../core/resolve/index.js';
 import { isNodeValue, isObject } from '../../core/resolve/merge.js';
 import type { JsonObject, JsonValue } from '../../core/types.js';
-import { LOCALE_ORIGIN } from './switchLocale.js';
+import { LOCALE_ORIGIN } from './origin.js';
 import type { LocaleStore } from './switchLocale.js';
 
 const APP_PATH = '$.app';

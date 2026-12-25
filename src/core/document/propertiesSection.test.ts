@@ -57,6 +57,7 @@ describe('propertiesView', () => {
         expect(Object.keys(offered.linkOptions)).toContain('_text');
         expect(offered.linkChosen).toBe('_unset');
         expect(JSON.stringify(offered.replace['_text'])).toContain('Hello');
+        expect(JSON.stringify(offered.replace['_text'])).toContain('"keepTyped":true');
         expect(JSON.stringify(offered.replace['_text'])).not.toContain('"icon":"link"');
     });
 
@@ -84,8 +85,27 @@ describe('propertiesView', () => {
         expect(JSON.stringify(closed.replace['_text'])).toContain('"_title":"Translations (1)"');
         const drawn = JSON.stringify(view.replace['_text']);
         expect(drawn).toContain('"open":true');
-        expect(drawn).toContain('"_label":"Text in German","value":"Hallo"');
+        // A translation keeps no typed text over a value read: one a conflict refused shows what the app holds
+        expect(drawn).toContain('"_label":"Text in German","value":"Hallo","on"');
         expect(drawn).toContain('{"command":"set","target":"$.data.inspect.propertiesTyped.tr__text_l_de","from":".slots.text.children.f__text.children.translate.children.pop.body.children.fields.children.l_de.value"},{"command":"set","target":"$.data.inspect.propertiesIntent","value":{"translate":"_text","code":"de","typed":"tr__text_l_de"}}');
+    });
+    it('should tell an app with no data to place a list when the screen has none, a panel with records of its own being no list', () => {
+        // Arrange
+        const held = { path: PATH, linking: { name: 'params', group: null }, removing: null, translating: null, adding: [], kept: {} };
+        const panel = { name: 'body', path: '$.screens.home.children.body', component: 'panel', records: [{ name: 'boxes', binding: null }], properties: [] };
+        const list = { name: 'shelf', path: '$.screens.home.children.shelf', component: 'list', selectable: 'single', records: [{ name: 'current', binding: null }], properties: [] };
+        const words = { ...WORDS, noData: 'No data yet', noList: 'Place a list' };
+        const link = (): NodeRead => node({ component: 'link', _text: 'More' }, { component: { properties: { _text: { type: 'string', kind: 'content', default: '' }, params: { type: 'object' } } } } as unknown as Partial<NodeRead>);
+        const view = (parts: unknown[]): string => JSON.stringify(propertiesView(link(), scope({ datasets: [], parts } as unknown as Partial<Scope>), held, null, words).replace['params']);
+
+        // Act
+        const alone = view([panel]);
+        const listed = view([panel, list]);
+
+        // Assert
+        expect(alone).toContain('Place a list');
+        expect(listed).toContain('No data yet');
+        expect(listed).not.toContain('Place a list');
     });
 });
 

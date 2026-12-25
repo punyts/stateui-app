@@ -353,7 +353,11 @@ function linkChooser(label: string, groups: readonly ChooserGroup[], scope: Scop
         children['noData'] = { component: 'text', _text: fill(words['nothingFits'], { label }) };
     } else if (groups.length === 0) {
         const tree = (at: string): string | undefined => (/^\$\.(app|screens\.[^.]+)/.exec(at) ?? [])[1];
-        const hasList = ((scope && scope.parts) || []).some((part) => tree(part.path) === tree(path) && Array.isArray(part.records) && part.records.length > 0);
+        // A list or table whose chosen row a link reads: one that selects one row or none (linkChoices' selected group),
+        // never a part that only exposes a record of its own, such as a panel's boxes
+        const hasList = ((scope && scope.parts) || []).some(
+            (part) => tree(part.path) === tree(path) && (part.selectable === 'single' || part.selectable === 'none') && Array.isArray(part.records) && part.records.length > 0
+        );
         children['noData'] = { component: 'text', _text: words['noData'] ?? '' };
         children['dataOpen'] = { component: 'button', size: 'sm', _title: words['openStatenet'] ?? '', on: { press: on.intent({ openData: true }) } };
         if (!hasList) children['noList'] = muted(words['noList'] ?? '');
@@ -403,7 +407,9 @@ function translatedText(name: string, label: string, value: unknown, info: NodeR
     const languages = [...translating.languages, ...(open ? state.adding : [])].filter((code, index, list) => code !== translating.base && list.indexOf(code) === index);
     const count = languages.filter((code) => typeof held[code] === 'string' && held[code] !== '').length;
     const ownRow = row({
-        field: { component: 'textField', size: 'sm', _label: own, value: typeof value === 'string' ? value : '', placement: { grow: 1 }, on: { change: on.typed({ own: name }, `own_${name}`, 'children.own.children.field') } }
+        // Its change is raised for any value, so the text typed is kept over a revision read while it has the focus (keepTyped):
+        // the value read is not written back as typed, nor the typed text over it
+        field: { component: 'textField', size: 'sm', _label: own, value: typeof value === 'string' ? value : '', keepTyped: true, placement: { grow: 1 }, on: { change: on.typed({ own: name }, `own_${name}`, 'children.own.children.field') } }
     }, { align: 'end' });
     const title = fill(words['showTranslations'], { count: String(count) });
     // The fields sit in a panel of their own ahead of the choice, so a language added draws above the choice
@@ -416,6 +422,7 @@ function translatedText(name: string, label: string, value: unknown, info: NodeR
             component: 'textField',
             size: 'sm',
             _label: fill(words['translationOf'], { label, language: languageName(code, words['locale']) }),
+            // No keepTyped: a translation a conflict refused shows what the app holds at once, the focus still in it
             value: typeof held[code] === 'string' ? held[code] : '',
             ...(typeof placeholder === 'string' && { _placeholder: placeholder }),
             on: { change: on.typed({ translate: name, code }, `tr_${name}_${key}`, `children.translate.children.pop.body.children.fields.children.${key}`) }

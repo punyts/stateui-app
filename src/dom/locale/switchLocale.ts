@@ -3,15 +3,11 @@ import { unknownLanguage } from '../../core/locale/index.js';
 import { cloneJson } from '../../core/resolve/index.js';
 import { screenPath } from '../../core/route/index.js';
 import type { JsonObject } from '../../core/types.js';
+import { LOCALE_ORIGIN } from './origin.js';
 
 const APP_PATH = '$.app';
 const LOCALE_PATH = '$.locale';
 
-/**
- * The origin of the writes a language switch makes to content: the host never sends them as changes, so a person's
- * instance keeps only the labels they changed themselves, and logic never runs for them
- */
-export const LOCALE_ORIGIN = 'locale';
 const LOCALE_WRITE = { origin: LOCALE_ORIGIN };
 
 /** The part of a store that switching language needs */

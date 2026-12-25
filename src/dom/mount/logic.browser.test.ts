@@ -209,6 +209,26 @@ describe('browser logic', () => {
         expect(app.store!.get('$.data.stats.count')).toBe(2);
     });
 
+    it('should run a compute that reads a text when a language switch writes it', async () => {
+        // Arrange
+        host = document_().body.appendChild(document_().createElement('div'));
+        const logic = {
+            work: { said: '' },
+            computes: { say: { inputs: { word: '#count._text' }, run: '$.functions.host.say', outputs: { out: '$.work.said' } } }
+        };
+        app = mountApp(host, documentWith(logic), library, {}, {
+            functions: [catalogOf('host', [loaded('$.functions.host.say', 'compute', (({ word }) => ({ out: typeof word === 'string' ? word : '' })) as LogicComputeFunction)])]
+        });
+        await flush();
+
+        // Act
+        app.store!.set('$.app.children.count._text' as never, 'Zahl' as never, { origin: 'locale' });
+        await flush();
+
+        // Assert
+        expect(app.store!.get('$.work.said' as never)).toBe('Zahl');
+    });
+
     it('should skip writes that carry an origin, such as sync writes', async () => {
         const mounted = mount(documentWith(COUNT), 'persisted');
 
@@ -269,6 +289,25 @@ describe('browser logic', () => {
         expect(mounted.store!.get('$.data.qty')).toBe(3);
         expect(mounted.store!.get('$.data.stats.count')).toBe(7);
         expect(mounted.store!.get('$.app.children.count.text')).toBe('');
+    });
+
+    it('should skip a synced change at a path a node marks transient in Full mode, and run one made here', async () => {
+        // Arrange: the label's text marked @transient, as a button's pressed is, and a browser rule on it
+        const logic = { rules: { pressed: { runs: 'browser', when: { path: '$.app.children.count.text' }, do: [{ command: 'set', target: '$.data.qty', value: '{{ $.data.qty + 1 }}' }] } } };
+        const document = documentWith(logic) as unknown as { app: { children: { count: Record<string, unknown> } } };
+        document.app.children.count['@transient'] = ['text'];
+        const mounted = mount(document as unknown as AppDocument, 'full');
+
+        // Act: another window's write, as the authority sends it (or holds it when this window connects)
+        mounted.store!.set('$.app.children.count.text' as never, 'theirs' as never, { origin: 'sync' });
+        await flush();
+        const afterSynced = mounted.store!.get('$.data.qty');
+        mounted.store!.set('$.app.children.count.text' as never, 'mine' as never);
+        await flush();
+
+        // Assert
+        expect(afterSynced).toBe(1);
+        expect(mounted.store!.get('$.data.qty')).toBe(2);
     });
 
     it('should run every unit outside Full mode, whatever its runs says', async () => {

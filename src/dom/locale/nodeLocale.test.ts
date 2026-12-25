@@ -9,7 +9,8 @@ import type { Shape } from '../../core/shape/index.js';
 import type { JsonObject, Node } from '../../core/types.js';
 import { createNodeLocale } from './nodeLocale.js';
 import type { NodeLocaleStore } from './nodeLocale.js';
-import { LOCALE_ORIGIN, switchLocale } from './switchLocale.js';
+import { LOCALE_ORIGIN } from './origin.js';
+import { switchLocale } from './switchLocale.js';
 
 function shapeOf(properties: Record<string, unknown>): Shape {
     const result = parseShape({ summary: 'Test', properties }, 'test.state.json');

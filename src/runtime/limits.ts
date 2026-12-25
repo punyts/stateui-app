@@ -21,7 +21,7 @@ export const MAX_WRITE_BYTES = 4 * 1024 * 1024;
 /** Largest `change`: one value, as large as a whole `write` (a segment a publisher appends to live media) */
 export const MAX_CHANGE_BYTES = MAX_WRITE_BYTES;
 
-/** Largest `emit`, `error`, `command` and `event` message */
+/** Largest `emit`, `error` and `command` message */
 export const MAX_EVENT_BYTES = 64 * 1024;
 
 /** Largest message of the small types: `locale`, `theme`, `ready`, `ping`, `pong` */
@@ -113,7 +113,8 @@ export const MESSAGE_BYTE_LIMITS = {
     locale: MAX_SMALL_BYTES,
     theme: MAX_SMALL_BYTES,
     grant: MAX_GRANT_BYTES,
-    event: MAX_EVENT_BYTES,
+    // an app event from the host may carry a whole document, as `message.live` does: as large as a load
+    event: MAX_LOAD_BYTES,
     ready: MAX_SMALL_BYTES,
     change: MAX_CHANGE_BYTES,
     raised: MAX_EVENT_BYTES,

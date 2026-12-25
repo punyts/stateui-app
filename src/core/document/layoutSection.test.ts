@@ -58,6 +58,16 @@ describe('layoutWrite', () => {
         expect(unset?.operations).toEqual([{ op: 'set', path: `${PATH}.layout`, value: { type: 'row' } }]);
     });
 
+    it('should write nothing for a setting left as it is, such as a field of a part with no layout drawn again with nothing set', () => {
+        // Act
+        const unset = layoutWrite(node({}), { setting: 'gap', value: UNSET });
+        const same = layoutWrite(node({ layout: { type: 'row', gap: 'sm' } }), { setting: 'gap', value: 'sm' });
+
+        // Assert
+        expect(unset).toBeNull();
+        expect(same).toBeNull();
+    });
+
     it('should change the type, keeping the settings and children placements the new type has', () => {
         // Arrange
         const info = node({ layout: { type: 'row', gap: 'sm', justify: 'end' } }, { childPlacements: { a: { grow: 1, height: '4rem' }, b: { height: '2rem' } } });

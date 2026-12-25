@@ -8,7 +8,8 @@ import type { MountContext, MountStep } from '../mount/index.js';
 import type { BuildError } from '../../core/errors/index.js';
 import { createNodeLocale, pickPaths } from './nodeLocale.js';
 import type { NodeLocale, NodeLocaleStore } from './nodeLocale.js';
-import { LOCALE_ORIGIN, switchLocale } from './switchLocale.js';
+import { LOCALE_ORIGIN } from './origin.js';
+import { switchLocale } from './switchLocale.js';
 
 const APP_PATH = '$.app';
 const LOCALE_PATH = '$.locale';
