@@ -4,6 +4,14 @@
 
 - **Each colour family has a text colour that reads on its soft fill and the page.** The tones and categorical colours gain `text` (`color.<tone>.text`, `--ui-color-<tone>-text`), drawn by the shared sheet as `--tone-text`. The defaults and the light, dark and contrast modes set it from the family's own hue, the nearest palette step that reaches 4.5:1. A theme that sets a family's `base` and not its `text` takes the base as its text (`mergeOverDefaults`). `checkContrast` warns when a family's text falls below 4.5:1 on its soft fill or the page. The core runtime gate is 283,500 bytes. Tests: `theme.test.ts` ("should take a tone's base as its text when a theme sets the base alone, and warn when that text does not read on its soft fill or the page", "should keep the text a theme sets beside its base"), `dataColors.test.ts`, `overlays.test.ts`, `build.test.ts` (golden).
 - **A field may be underlined, and a shared elevation is refused.** `variant` gains `underline` (a rule under the field, for open forms where a ghost field shows nothing to say where it is). `NOT_SHARED` in `core/theme/presentation.ts` lists the presentation settings set for each component only: a shared `elevation`, in a theme or a node's presentation, is refused (`SUI-THEME-PRESENTATION`), as it would lift every layout panel and reach menus and modals; a card takes it instead. Breaking. Tests: `presentation.test.ts` ("should refuse a shared elevation, in a theme and in a node presentation, which a component setting gives instead"), `articulation.test.ts`.
+- **Logic may watch and set the app's look and language.** A trigger or a command's target may be `$.theme.active`
+  (the overlays and theme in use) or `$.locale`, as a picker linked to them sets them, and the browser's logic hears
+  their changes (`dom/mount/logic.ts`); the theme's tokens stay out of reach (`SUI-LOGIC-PATH`). Tests:
+  `core/logic/logic.test.ts`; e2e `home.spec.ts`, `profile.spec.ts`.
+- **The `address` browser effect loads the page again.** A request with `reload: true` reloads the page
+  (`dom/mount/requests.ts`), as a page whose texts the server writes needs for a new language. Covered by the e2e
+  `profile.spec.ts`.
+
 - **The core gate is 281,000 bytes.** The core components' themed presentation properties take the core package to
   280,139 bytes gzipped. Test: `runtime-bundle/build.ts` (the gate).
 - **The inspector reads what a theme gives a node.** `nodeInfo` holds `themed`: each look property the node leaves

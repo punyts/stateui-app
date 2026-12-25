@@ -905,6 +905,22 @@ describe('readLogic', () => {
         expect(result.logic).toEqual({});
     });
 
+    it("should let logic watch and set the app's look and language but not its theme's tokens", () => {
+        // Arrange
+        const logic = {
+            rules: {
+                look: { when: { path: '$.theme.active.mode' }, do: [{ command: 'set', target: '$.theme.active.motion', value: 'reduced' }, { command: 'set', target: '$.locale', value: 'de' }] },
+                tokens: { when: { path: '$.locale' }, do: [{ command: 'set', target: '$.theme.tokens.color', value: 'red' }] }
+            }
+        };
+
+        // Act
+        const result = readLogic(logic);
+
+        // Assert
+        expect(result.errors.map((error) => [error.code, error.statePath])).toEqual([['SUI-LOGIC-PATH', '$.logic.rules.tokens.do.0.target']]);
+    });
+
     it('should list the allowed keys in the message of an unknown key', () => {
         // Arrange
         const logic = Object.freeze({ rules: { r: { when: { path: '$.data.x' }, do: [{ command: 'reject' }], zz: 1 } } });

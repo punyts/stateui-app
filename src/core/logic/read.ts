@@ -18,6 +18,19 @@ const RUN_SHAPE = '"run" must be a function path: "$.functions.<group>.<name>", 
 // `raised`: the events the nodes raised (dom/on/raised.ts), which logic triggers on and reads; `work`: the logic's
 // working values (`logic.work`)
 const LOGIC_ROOTS = ['app', 'data', 'server', 'screens', 'route', 'raised', 'external', 'work'];
+
+/**
+ * Whether the steps of a path (after `$.`) are under a root logic may watch and write: one of `LOGIC_ROOTS`, or the
+ * app's look and language, `$.theme.active` (the overlays and theme in use, as a picker linked to them sets them) and
+ * `$.locale`; never the theme's tokens
+ */
+function isLogicRoot(steps: readonly (string | undefined)[]): boolean {
+    const [root, next] = steps;
+    if (root === undefined) return false;
+    if (LOGIC_ROOTS.includes(root)) return true;
+    if (root === 'locale') return steps.length === 1;
+    return root === 'theme' && next === 'active';
+}
 /** The section of `logic` that names the working values and their starting values */
 const WORK_KEY = 'work';
 /** A working value's name: a letter, then letters, digits and `_` */
@@ -208,7 +221,7 @@ class Reader {
         const filled = fillCaptures(text, Object.fromEntries(captures.map((name) => [name, name])));
         const plain = filled.split('{{')[0] as string;
         const steps = plain.startsWith('$.') ? plain.slice(2).split('.') : [];
-        if (!LOGIC_ROOTS.includes(steps[0] ?? '') || /\{[A-Za-z_]/.test(filled.replace(/\{\{[\s\S]*?\}\}/g, ''))) {
+        if (!isLogicRoot(steps) || /\{[A-Za-z_]/.test(filled.replace(/\{\{[\s\S]*?\}\}/g, ''))) {
             bad();
             return;
         }
@@ -338,7 +351,7 @@ class Reader {
             if (typeof text === 'string' && text.startsWith('#')) {
                 const reference = this.triggerReference(text, `${path}.path`);
                 if (reference !== undefined) trigger.path = reference;
-            } else if (!pattern || root?.kind !== 'literal' || !LOGIC_ROOTS.includes(root.text)) {
+            } else if (!pattern || !isLogicRoot(pattern.steps.map((step) => (step.kind === 'literal' ? step.text : '*')))) {
                 this.errors.push(buildError('SUI-LOGIC-PATH', { target: String(text), path: `${path}.path`, statePath: `${path}.path` }));
             } else {
                 trigger.path = pattern.source;

@@ -182,7 +182,7 @@ export type RequestMethod = (typeof REQUEST_METHODS)[number];
  * keeps it and answers it, one without answers the value kept (`null` when none); `address` reads the page's address
  * or moves it without leaving the page: a request with `go` (a page of the origin, `/…`, with its query and hash)
  * replaces the history's entry, or with `push: true` adds one that holds the request's `entry`; one with `back: true`
- * goes back an entry. Each answers the address (`PageAddress`) as it is then. Back and Forward raise `address.moved`;
+ * goes back an entry, and one with `reload: true` loads the page again. Each answers the address (`PageAddress`) as it is then. Back and Forward raise `address.moved`;
  * `live` asks the page's host about the live app the page runs beside the app (an editor's): the host answers it
  * (`LiveAdapter`), and an app with no such host fails it; `icons` adds the request's `icons` (path data, `d`, by
  * icon name) to the icons the app draws with (`$.runtime.icons`), all but the document's own, and answers `true`

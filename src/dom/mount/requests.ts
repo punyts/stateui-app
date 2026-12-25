@@ -221,6 +221,11 @@ export function pageBrowser(host: Element, live?: LiveAdapter): LogicBrowserAdap
                 view.history.back();
                 return { value: null };
             }
+            // Loaded again, the page leaves this app: nothing is answered after it
+            if (asked['reload'] === true) {
+                view.location.reload();
+                return { value: null };
+            }
             moveAddress(view, asked);
             return { value: pageAddress(view) as unknown as JsonValue };
         }
