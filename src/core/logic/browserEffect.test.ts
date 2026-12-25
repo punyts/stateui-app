@@ -71,6 +71,31 @@ describe('browser effects', () => {
         expect(memory.get('$.data.kept.status')).toEqual(expect.objectContaining({ state: 'ready' }));
     });
 
+    it('should hand a live ask to the host’s adapter and write its answer', async () => {
+        // Arrange
+        const asked: { kind: BrowserEffect; request: JsonValue }[] = [];
+        const memory = stateHost({ data: { live: {} } }, {
+            browser: (kind, request) => {
+                asked.push({ kind, request });
+                return Promise.resolve({ value: { added: ['$.screens.home.children.text'] } });
+            }
+        });
+        const live = {
+            effects: { liveDraw: { request: '$.data.live.request', browser: 'live', status: '$.data.live.status', value: '$.data.live.value', runs: 'browser' } }
+        } as LogicDocument;
+        const engine = createLogicEngine(live, memory.host);
+        engine.start();
+
+        // Act
+        memory.host.commit([{ path: '$.data.live.request', value: { draw: [] } }]);
+        engine.changes([{ path: '$.data.live.request', value: { draw: [] } }]);
+        await flush();
+
+        // Assert
+        expect(asked).toEqual([{ kind: 'live', request: { draw: [] } }]);
+        expect(memory.get('$.data.live.value')).toEqual({ added: ['$.screens.home.children.text'] });
+    });
+
     it('should fail with no browser adapter', async () => {
         // Arrange
         const memory = stateHost({ data: { kept: { request: { key: 'frame.a1' } } } });

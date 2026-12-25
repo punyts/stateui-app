@@ -65,6 +65,7 @@ export type {
     LogicEdgeAnswer,
     LogicEdgeCall,
     LogicRequestAdapter,
+    LiveAdapter,
     LogicBrowserAdapter,
     PageAddress,
     BrowserEffect,

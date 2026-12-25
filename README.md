@@ -602,7 +602,9 @@ see Functions below) for the rest. A cell sets a value in state; listeners (rule
   `PageAddress` (`{ path, query, hash, entry }`, `entry` being the value its history entry holds) after moving it as
   the request asks: `go` (a "/…" path of the page's own origin) replaces the address, or with `push: true` adds an
   entry holding `entry`, and `back: true` goes back. A page-mounted app (`window`) hears Back and Forward as the app
-  event `address.moved` with the `PageAddress` it moved to. It takes no `run`, `route`, `method`, `records`,
+  event `address.moved` with the `PageAddress` it moved to; `live` hands the request to the page's `LiveAdapter`
+  (`RuntimeOptions.live`, which a page that shows a live app passes, such as an editor's host) and answers what it
+  answers, and fails without one. It takes no `run`, `route`, `method`, `records`,
   `window` or `cache` (`SUI-LOGIC-SHAPE`), and like a request effect it runs in the browser (`SUI-LOGIC-RUNS`). The
   engine calls the host's `browser(kind, request, signal)` adapter (`LogicBrowserAdapter`); without one it fails.
   `mountApp` passes `MountOptions.browser`, by default `pageBrowser` of the page's window (its clipboard, and its

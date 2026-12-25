@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **A `live` browser effect.** `BROWSER_EFFECTS` gains `live`: the engine hands the request to the page's
+  `LiveAdapter` (`RuntimeOptions.live`, passed on by `pageBrowser(host, live)`) and answers what it answers; without
+  an adapter it fails. An editor asks the live app it shows through it. Covered by `src/core/logic/browserEffect.test.ts`.
 - **The core gate makes room for a panel's `measure`.** `CORE_GZIP_LIMIT` is 270,500 bytes (core measured 270,221).
   Covered by the runtime bundle's build.
 

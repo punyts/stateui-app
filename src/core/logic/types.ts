@@ -182,9 +182,17 @@ export type RequestMethod = (typeof REQUEST_METHODS)[number];
  * keeps it and answers it, one without answers the value kept (`null` when none); `address` reads the page's address
  * or moves it without leaving the page: a request with `go` (a page of the origin, `/…`, with its query and hash)
  * replaces the history's entry, or with `push: true` adds one that holds the request's `entry`; one with `back: true`
- * goes back an entry. Each answers the address (`PageAddress`) as it is then. Back and Forward raise `address.moved`
+ * goes back an entry. Each answers the address (`PageAddress`) as it is then. Back and Forward raise `address.moved`;
+ * `live` asks the page's host about the live app the page runs beside the app (an editor's): the host answers it
+ * (`LiveAdapter`), and an app with no such host fails it
  */
-export const BROWSER_EFFECTS = ['clipboard', 'kept', 'address'] as const;
+export const BROWSER_EFFECTS = ['clipboard', 'kept', 'address', 'live'] as const;
+
+/**
+ * The page host's answer to a `live` browser effect: what the request asks of the live app the page runs (the host's
+ * own vocabulary), answered as JSON; a refusal throws
+ */
+export type LiveAdapter = (request: Record<string, JsonValue>) => Promise<JsonValue>;
 
 /**
  * The page's address as the `address` browser effect and the `address.moved` app event give it: the path, the query's

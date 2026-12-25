@@ -28,7 +28,7 @@ export interface StateuiPage {
     readonly mountApp: typeof mountApp;
     /**
      * `createRuntime` in the page: on `host`, with the library, its functions and overlays, `inPage`, no route, and the
-     * packages and the 3D chunk looked for beside the page bundle's script; `apps` is the page's app host for its `embeddedApp` nodes
+     * packages and the 3D chunk looked for beside the page bundle's script; `apps` is the page's app host for its `embeddedApp` nodes, and `live` answers the `live` browser effect of an app with the window
      */
-    createRuntime(options: Pick<RuntimeCoreOptions, 'host' | 'nonce' | 'post' | 'apps' | 'request' | 'window'>): RuntimeCore;
+    createRuntime(options: Pick<RuntimeCoreOptions, 'host' | 'nonce' | 'post' | 'apps' | 'request' | 'window' | 'live'>): RuntimeCore;
 }

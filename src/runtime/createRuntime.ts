@@ -57,7 +57,7 @@ import { runCommandMessage } from './runCommandMessage.js';
 import { isRuntimeProperty } from './runtimeProperties.js';
 import { validateMessage } from './validate.js';
 import { noRequests, pageBrowser, pageLeave, pageOpen, pageRequests } from '../dom/mount/requests.js';
-import type { LogicRequestAdapter } from '../core/logic/types.js';
+import type { LiveAdapter, LogicRequestAdapter } from '../core/logic/types.js';
 
 const STEP_NAME = 'runtime-load';
 const ICONS_PATH = '$.runtime.icons';
@@ -195,6 +195,8 @@ export interface RuntimeCoreOptions extends Omit<RuntimeOptions, 'host'> {
      * with it. None when absent, and an `embeddedApp` then shows its label
      */
     readonly apps?: AppHost;
+    /** The page host's answer to the `live` browser effect, for an app that has the window (`window`) */
+    readonly live?: LiveAdapter;
 }
 
 /** A runtime without its transport: the host hands it messages, and it posts its own through `post` */
@@ -463,7 +465,7 @@ export function createRuntime(options: RuntimeCoreOptions): RuntimeCore {
         // The page itself has the window: it leaves the page, opens tabs, writes the clipboard and keeps values
         const leave = options.window === true ? pageLeave(host) : undefined;
         const open = options.window === true ? pageOpen(host) : undefined;
-        const windowed = options.window === true ? { ...(leave !== undefined && { leave }), ...(open !== undefined && { open }), browser: pageBrowser(host) } : undefined;
+        const windowed = options.window === true ? { ...(leave !== undefined && { leave }), ...(open !== undefined && { open }), browser: pageBrowser(host, options.live) } : undefined;
         const pageLocale = mountSteps().find(([name]) => name === LOCALE_STEP_NAME)?.[1];
         const unregisterLocale = registerMountStep(LOCALE_STEP_NAME, localeStep.step);
         const unregister = registerMountStep(STEP_NAME, {

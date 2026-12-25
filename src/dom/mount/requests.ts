@@ -1,5 +1,5 @@
 import type { JsonValue } from '../../core/types.js';
-import type { LogicBrowserAdapter, LogicEdgeAnswer, LogicRequestAdapter, PageAddress } from '../../core/logic/index.js';
+import type { LiveAdapter, LogicBrowserAdapter, LogicEdgeAnswer, LogicRequestAdapter, PageAddress } from '../../core/logic/index.js';
 import type { LeaveAdapter } from '../../core/route/index.js';
 import { pagePathProblem } from '../../core/route/index.js';
 
@@ -201,9 +201,10 @@ function moveAddress(view: Window, asked: Record<string, JsonValue>): void {
 /**
  * The browser adapter (`MountOptions.browser`) of the window `host` is in: the clipboard of its navigator, values
  * kept in its `localStorage` (`KEPT_PREFIX` before each key; a value kept that is not JSON is none), and its address
- * and history. Outside a window every browser effect fails
+ * and history, and the live app through the page's host (`live`, none without it). Outside a window every browser
+ * effect fails
  */
-export function pageBrowser(host: Element): LogicBrowserAdapter {
+export function pageBrowser(host: Element, live?: LiveAdapter): LogicBrowserAdapter {
     const view = host.ownerDocument.defaultView;
     return async (kind, request) => {
         if (view === null) throw new Error('no window');
@@ -213,6 +214,10 @@ export function pageBrowser(host: Element): LogicBrowserAdapter {
             if (typeof text !== 'string') throw new Error('no "text"');
             await view.navigator.clipboard.writeText(text);
             return { value: true };
+        }
+        if (kind === 'live') {
+            if (live === undefined) throw new Error('no live app');
+            return { value: await live(asked) };
         }
         if (kind === 'address') {
             moveAddress(view, asked);
