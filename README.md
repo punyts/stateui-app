@@ -491,6 +491,11 @@ its records and a list pages through a server without an agent in the loop. Logi
 lookups, `{{ }}` expressions for small scripts, and functions the operator installs, named by path (`$.functions.<group>.<name>`,
 see Functions below) for the rest. A cell sets a value in state; listeners (rules, tables, computes, effects) react.
 
+`$.data` holds only data, and a component's settings are its node's own (`#id.prop`). What the logic keeps while it
+works (a request about to be sent, an answer, a value it holds back) is a **working value**: `logic.work` names each with
+the value it starts with (`"work": { "asked": "" }`), the engine writes it to `$.work.<name>` at start where the state has
+none, and units read and write it there. No model describes `$.work`; it syncs with an instance as `$.data` does.
+
 ```json
 "logic": {
   "machines": {

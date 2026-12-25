@@ -389,6 +389,12 @@ export interface FunctionLookup {
 
 /** The `logic` root of a document */
 export interface LogicDocument {
+    /**
+     * The logic's working values (`$.work.<name>`) and the value each starts with: what the logic keeps while it works
+     * (a request it is about to send, an answer, a value it holds back) that is neither data nor a component's setting.
+     * The engine writes each at start where `$.work` has none; no model or dataset describes them
+     */
+    work?: Record<string, JsonValue>;
     machines?: Record<string, LogicMachine>;
     rules?: Record<string, LogicRule>;
     tables?: Record<string, LogicTable>;

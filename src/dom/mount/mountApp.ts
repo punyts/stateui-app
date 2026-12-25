@@ -121,6 +121,7 @@ function initialState(document: AppDocument, app: Node, mode: AppMode, screens: 
         locale: typeof document.locale === 'string' ? document.locale : DEFAULT_LOCALE,
         app,
         raised: {},
+        work: {},
         runtime: {
             nodes: {},
             // The document's own icons; the runtime adds the icon set's that the host sends

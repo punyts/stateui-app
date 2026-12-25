@@ -17,7 +17,7 @@ const USES_KEYS = ['themes', 'data', 'logic', 'external'];
 const EXTERNAL_PATH = /^\$\.(data|screens|app|route)(\.[^.\s]+)*$/;
 const SCREEN_KEYS = ['title', 'params', 'root', 'locales'];
 const MODULE_USE_KEYS = ['params'];
-const LOGIC_KEYS = ['machines', 'rules', 'tables', 'computes', 'effects'];
+const LOGIC_KEYS = ['work', 'machines', 'rules', 'tables', 'computes', 'effects'];
 const PERSON_SCOPE = 'person';
 const COMPOSED_SCOPE = 'composed';
 

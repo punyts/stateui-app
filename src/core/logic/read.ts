@@ -15,8 +15,13 @@ import { LOGIC_FUNCTION_NAMES, LogicError, SCOPE_NAMES, calledNames, compileExpr
 const RUN_SHAPE = '"run" must be a function path: "$.functions.<group>.<name>", or "$.components.<component>.functions.<name>" for a component function';
 
 /** The roots logic may watch and write; `$.server` is refused outside Full mode by the document check */
-// `raised`: the events the nodes raised (dom/on/raised.ts), which logic triggers on and reads
-const LOGIC_ROOTS = ['app', 'data', 'server', 'screens', 'route', 'raised', 'external'];
+// `raised`: the events the nodes raised (dom/on/raised.ts), which logic triggers on and reads; `work`: the logic's
+// working values (`logic.work`)
+const LOGIC_ROOTS = ['app', 'data', 'server', 'screens', 'route', 'raised', 'external', 'work'];
+/** The section of `logic` that names the working values and their starting values */
+const WORK_KEY = 'work';
+/** A working value's name: a letter, then letters, digits and `_` */
+const WORK_NAME = /^[A-Za-z][A-Za-z0-9_]*$/;
 
 /** What an app reads of other apps (`uses.external`): logic reads it and runs on it, but never writes it */
 const READ_ONLY_ROOT = '$.external';
@@ -856,9 +861,10 @@ function schemaProperties(schema: unknown): { names: string[]; required: string[
 }
 
 /**
- * Reads the `logic` root of a document: the keyed maps `machines`, `rules`, `tables`, `computes` and `effects`. Reports `SUI-LOGIC-SHAPE` (an unknown
+ * Reads the `logic` root of a document: the keyed maps `machines`, `rules`, `tables`, `computes` and `effects`, and
+ * `work`, the working values (`$.work.<name>`) and the values they start with. Reports `SUI-LOGIC-SHAPE` (an unknown
  * key, a wrong type, a missing field), `SUI-LOGIC-COMMAND` (an unknown command), `SUI-LOGIC-PATH` (a path that is not
- * under `$.app`, `$.data` or `$.server`, a capture the trigger does not have, or a node reference that does not
+ * under `$.app`, `$.data`, `$.work` or `$.server`, a capture the trigger does not have, or a node reference that does not
  * resolve; a trigger path may be a node reference too, `#addBook.pressed`, with no `*`, capture or template), `SUI-LOGIC-STATE` (a `from` or `to` that is neither the machine's `initial` nor the `to` of a transition)
  * and `SUI-LOGIC-EXPRESSION` (an expression that does not compile), each with its state path. A table's rows are
  * compiled: `SUI-LOGIC-GAP` (a combination no row covers), `SUI-LOGIC-UNREACHABLE` and `SUI-LOGIC-SIZE` (warnings),
@@ -878,7 +884,19 @@ export function readLogic(value: unknown, options: ReadLogicOptions = {}): ReadL
         return { logic, errors: reader.errors };
     }
     const units = value as JsonObject;
-    reader.unknownKeys(units, UNIT_KEYS, root);
+    reader.unknownKeys(units, [...UNIT_KEYS, WORK_KEY], root);
+    if (Object.hasOwn(units, WORK_KEY)) {
+        const work = units[WORK_KEY];
+        if (!isObject(work)) reader.shape(`${root}.${WORK_KEY}`, '"work" must be a map of working value names to the values they start with');
+        else {
+            const kept: Record<string, JsonValue> = {};
+            for (const [name, start] of Object.entries(work)) {
+                if (WORK_NAME.test(name)) kept[name] = start;
+                else reader.shape(`${root}.${WORK_KEY}.${name}`, 'a working value\'s name is a letter, then letters, digits and "_"');
+            }
+            if (Object.keys(kept).length > 0) logic.work = kept;
+        }
+    }
     reader.sharedResults = sharedResultNames(units);
     for (const key of UNIT_KEYS) {
         if (!Object.hasOwn(units, key)) continue;

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **The logic's working values: `$.work`.** A logic document's `work` names the values the logic keeps while it
+  works (a request about to be sent, an answer, a held value), each with the value it starts with; they live at
+  `$.work.<name>`, beside `$.data`, which keeps only data. The engine writes each at start where the state has
+  none, `logicFor` gives both sides the working values, `$.work` is a root logic may watch and write
+  (`SUI-LOGIC-PATH`), and a mounted app's state starts with `work: {}`. A name that is not a word is refused.
+  Tests: `logic.test.ts` (working values), `runs.test.ts`.
 - **An `icons` browser effect.** `BROWSER_EFFECTS` gains `icons`: the runtime's window adapter adds the request's
   `icons` (path data `d` by name) to `$.runtime.icons` and answers `true`; a map that is not one is refused. The
   editor's own icons arrive through it. Test: magnetic's `test/systemSeed.test.ts` (the seed's effect validates).

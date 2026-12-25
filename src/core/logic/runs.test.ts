@@ -106,6 +106,17 @@ describe('readLogic: runs', () => {
 });
 
 describe('logicFor', () => {
+    it('should give both sides the working values', () => {
+        // Arrange
+        const work = { asked: '' };
+
+        // Act
+        const sides = [logicFor({ work }, 'server'), logicFor({ work }, 'browser')];
+
+        // Assert
+        expect(sides).toEqual([{ work }, { work }]);
+    });
+
     const logic: LogicDocument = {
         machines: { phase: { runs: 'browser', state: '$.data.phase', initial: 'idle', transitions: [] } },
         rules: {

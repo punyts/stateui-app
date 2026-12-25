@@ -1253,9 +1253,12 @@ export function createLogicEngine(logic: LogicDocument, host: LogicHost): LogicE
             ...guards.map((rule) => rule.name)
         ],
         start(options = {}) {
-            const writes = units.flatMap((unit) =>
-                unit.machine && host.get(unit.machine.state) === undefined ? [{ path: unit.machine.state, value: unit.machine.initial }] : []
-            );
+            // The working values the state has none of yet, then the machines' initial states
+            const starting = Object.entries(logic.work ?? {}).flatMap(([name, value]) => (host.get(`$.work.${name}`) === undefined ? [{ path: `$.work.${name}`, value: JSON.parse(JSON.stringify(value)) as JsonValue }] : []));
+            const writes = [
+                ...starting,
+                ...units.flatMap((unit) => (unit.machine && host.get(unit.machine.state) === undefined ? [{ path: unit.machine.state, value: unit.machine.initial }] : []))
+            ];
             if (writes.length > 0) {
                 try {
                     host.commit(writes);

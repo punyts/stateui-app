@@ -25,6 +25,8 @@ export interface AppState {
     app: Node;
     /** The events the nodes raised, by node path (`$.raised.<node path>.<event>`, `dom/on/raised.ts`); empty at start */
     raised: JsonObject;
+    /** The logic's working values (`logic.work`), which its engine starts; empty at start */
+    work: JsonObject;
     /** Each screen's resolved root by name, without its `<-` links; only for a document with screens */
     screens?: Record<string, Node>;
     /** The visible screen and its params; only for a document with screens. Protected: only `navigate` writes it */

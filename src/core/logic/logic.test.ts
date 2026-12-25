@@ -372,6 +372,34 @@ describe('createLogicIndex', () => {
     });
 });
 
+describe('working values', () => {
+    it('should keep the working values a document names and refuse a name that is no word', () => {
+        // Arrange
+        const logic = { work: { ask: { kind: 'none' }, 'not a name': 1 }, rules: { kept: { when: { path: '$.work.ask' }, do: [{ command: 'set', target: '$.work.answer', value: '{{ $.work.ask.kind }}' }] } } };
+
+        // Act
+        const result = readLogic(logic);
+
+        // Assert
+        expect(result.logic.work).toEqual({ ask: { kind: 'none' } });
+        expect(result.errors.map((error) => error.statePath)).toEqual(['$.logic.work.not a name']);
+        expect(Object.keys(result.logic.rules ?? {})).toEqual(['kept']);
+    });
+
+    it('should start each working value the state has none of, and keep one it has', () => {
+        // Arrange
+        const memory = memoryHost({ ...BASE, work: { kept: 'already' } });
+        const engine = createLogicEngine({ ...ADD_CONTACT, work: { asked: { kind: 'none' }, kept: 'start' } }, memory.host);
+
+        // Act
+        engine.start();
+
+        // Assert
+        expect(memory.get('$.work.asked')).toEqual({ kind: 'none' });
+        expect(memory.get('$.work.kept')).toBe('already');
+    });
+});
+
 describe('createLogicEngine', () => {
     it('should write each machine initial state on start', () => {
         const memory = memoryHost(BASE);
