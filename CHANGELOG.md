@@ -21,6 +21,14 @@
   `font.weight.emphasis` (600); the shared sheet passes case and tracking as `--text-case` and `--text-tracking`.
   Test: `src/core/theme/theme.test.ts` ("should give each text role family, size, weight, leading, case and
   tracking"), `src/build/build.test.ts` (golden).
+- **An embedding app reaches the working values of the app inside.** A runtime's `write` and `change` messages take
+  `$.work` paths (`runtime/validate.ts`), which a host never syncs. A value written below a branch the app holds none
+  of yet is written with the objects that lead to it (`setWithParents`, `core/state/setWithParents.ts`), in the
+  runtime's writes to `$.work` and in `answer.ts`'s `write`, since a store writes nothing below a missing parent. Tests:
+  `core/state/setWithParents.test.ts`, `runtime/validate.test.ts`, `dom/embed/answer.browser.test.ts`.
+- **The logic starts each working value an object lacks.** Where the state already holds part of an object of working
+  values (an embedding app wrote one first), `start` writes each value it lacks, not none. Test:
+  `core/logic/logic.test.ts`.
 - **An unset themed property that applies only sometimes is no longer reported as unused.** Fix: a node holds no
   default for a themed property, so `SUI-STATE-UNUSED` took a button's unset or linked `iconPosition` for a value set
   while it has no `icon`. A missing value now counts as the default. Test: statenet's `src/edge/http/linkSweep.test.ts`.

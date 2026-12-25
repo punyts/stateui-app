@@ -1253,8 +1253,15 @@ export function createLogicEngine(logic: LogicDocument, host: LogicHost): LogicE
             ...guards.map((rule) => rule.name)
         ],
         start(options = {}) {
-            // The working values the state has none of yet, then the machines' initial states
-            const starting = Object.entries(logic.work ?? {}).flatMap(([name, value]) => (host.get(`$.work.${name}`) === undefined ? [{ path: `$.work.${name}`, value: JSON.parse(JSON.stringify(value)) as JsonValue }] : []));
+            // The working values the state has none of yet, then the machines' initial states. Inside an object the
+            // state already holds (an embedding app wrote one of its values first), each value it lacks
+            const missing = (path: string, value: JsonValue): { path: string; value: JsonValue }[] => {
+                const held = host.get(path);
+                if (held === undefined) return [{ path, value: JSON.parse(JSON.stringify(value)) as JsonValue }];
+                const isRecord = (each: unknown): each is Record<string, JsonValue> => typeof each === 'object' && each !== null && !Array.isArray(each);
+                return isRecord(value) && isRecord(held) ? Object.entries(value).flatMap(([key, inner]) => missing(`${path}.${key}`, inner)) : [];
+            };
+            const starting = Object.entries(logic.work ?? {}).flatMap(([name, value]) => missing(`$.work.${name}`, value as JsonValue));
             const writes = [
                 ...starting,
                 ...units.flatMap((unit) => (unit.machine && host.get(unit.machine.state) === undefined ? [{ path: unit.machine.state, value: unit.machine.initial }] : []))

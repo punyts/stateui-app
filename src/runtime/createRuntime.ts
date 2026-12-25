@@ -1,6 +1,7 @@
 import { report } from '@punyts/core';
 import { SYNC_ORIGIN, captureChanges } from '@punyts/state-sync';
 import { LOGIC_ORIGIN } from '../core/types.js';
+import { setWithParents } from '../core/state/setWithParents.js';
 import type { Capture, Change } from '@punyts/state-sync';
 import { buildError } from '../core/errors/index.js';
 import { pathsOfId } from '../core/on/resolveTarget.js';
@@ -60,6 +61,8 @@ import { noRequests, pageBrowser, pageLeave, pageOpen, pageRequests } from '../d
 import type { LiveAdapter, LogicBrowserAdapter, LogicRequestAdapter } from '../core/logic/types.js';
 import { isIconsMap } from './icons.js';
 
+/** The branch of the logic's working values */
+const WORK_PREFIX = '$.work.';
 const STEP_NAME = 'runtime-load';
 const ICONS_PATH = '$.runtime.icons';
 const DATA_ROOT = '$.data';
@@ -608,7 +611,8 @@ export function createRuntime(options: RuntimeCoreOptions): RuntimeCore {
         if (inApp && write.remove !== true && isNodeValue(write.value)) return app.writeNode(write.path, write.value as never, origin);
         let done: boolean;
         if (write.remove === true) done = inApp && isNodeValue(store.get(write.path as never)) ? app.removeNode(write.path, origin) : store.delete(write.path, origin);
-        else done = store.set(write.path, write.value as never, origin);
+        // A working value may come before the logic that starts its branch
+        else done = write.path.startsWith(WORK_PREFIX) ? setWithParents(store as never, write.path, write.value, origin) : store.set(write.path, write.value as never, origin);
         return done ? [] : [buildError('SUI-RUN-WRITE', { path: write.path, statePath: write.path })];
     }
 

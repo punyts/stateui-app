@@ -398,6 +398,18 @@ describe('working values', () => {
         expect(memory.get('$.work.asked')).toEqual({ kind: 'none' });
         expect(memory.get('$.work.kept')).toBe('already');
     });
+
+    it('should start each value an object of working values lacks when the state holds part of it', () => {
+        // Arrange
+        const memory = memoryHost({ ...BASE, work: { view: { app: 'shop' } } });
+        const engine = createLogicEngine({ ...ADD_CONTACT, work: { view: { app: '', status: 'idle', rows: [] } } }, memory.host);
+
+        // Act
+        engine.start();
+
+        // Assert
+        expect(memory.get('$.work.view')).toEqual({ app: 'shop', status: 'idle', rows: [] });
+    });
 });
 
 describe('createLogicEngine', () => {

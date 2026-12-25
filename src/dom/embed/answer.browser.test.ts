@@ -64,4 +64,25 @@ describe('answerAppRequests with an app it mounts', () => {
         expect(store.get('$.data.theme.app')).toBe('a1');
         expect(heard).toEqual(['a1']);
     });
+
+    it('should write a working value below a branch the app holds none of yet, with the objects that lead to it', async () => {
+        // Arrange
+        const host = document.body.appendChild(document.createElement('div'));
+        const element = host.appendChild(document.createElement('section'));
+        const store = createStore({ data: {}, work: { other: 1 } });
+        const mounted = { store, errors: [], visibleScreen: () => 'home', navigate: () => undefined, raise: () => undefined, dispose: () => undefined };
+        const apps: AppHost = { open: () => Promise.resolve({ document: {} as never, library: {} }) };
+        const stop = answerAppRequests(host, apps, (() => mounted) as never);
+        let result: Promise<EmbeddedApp> | undefined;
+        const detail = { app: 'screens', live: true, element, onRaised: () => undefined, onNavigate: () => undefined, respond: (given: Promise<EmbeddedApp>) => void (result = given) };
+        element.dispatchEvent(new CustomEvent(APP_OPEN_EVENT, { detail, bubbles: true, composed: true }));
+        const embedded = await result;
+
+        // Act
+        embedded?.write?.([{ path: '$.work.screens.settings.columns', value: 3 }]);
+        stop();
+
+        // Assert
+        expect(store.get('$.work')).toEqual({ other: 1, screens: { settings: { columns: 3 } } });
+    });
 });

@@ -5,6 +5,7 @@ import type { AppDocument, AppEventName, JsonValue } from '../../core/types.js';
 import type { ComponentLibrary } from '../../core/resolve/index.js';
 import type { DispatchHooks } from '../on/types.js';
 import type { MountedApp, MountOptions } from '../mount/types.js';
+import { setWithParents } from '../../core/state/setWithParents.js';
 import { APP_OPEN_EVENT } from './types.js';
 import type { AppHost, AppOpenRequest, AttachedApp, EmbeddedApp, EmbeddedState, OpenedApp } from './types.js';
 
@@ -99,7 +100,8 @@ function embed(request: AppOpenRequest, opened: OpenedApp, mount: Mount): Embedd
         ...(opened.grant === undefined ? {} : { grant: opened.grant }),
         write: (writes) => {
             if (disposed) return;
-            for (const { path, value } of writes) store.set(path, copy(value) as never);
+            // A working value may come before the logic that starts its branch
+            for (const { path, value } of writes) setWithParents(store as never, path, copy(value));
         },
         message: (name: string, payload: JsonValue | undefined) => {
             if (!disposed) app.raise(`${MESSAGE_PREFIX}${name}` as AppEventName, payload);

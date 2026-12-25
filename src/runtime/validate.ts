@@ -36,10 +36,11 @@ export type ValidationResult = { ok: true; message: RuntimeMessage } | { ok: fal
 
 const encoder = new TextEncoder();
 /**
- * The synced branches, which changes and writes reach; `$.route` is protected, so a write to it is refused by the
- * store. `$.raised` holds the events the nodes raised (`dom/on/raised.ts`)
+ * The branches changes and writes reach: the synced ones (`$.route` is protected, so a write to it is refused by the
+ * store), `$.raised`, the events the nodes raised (`dom/on/raised.ts`), and `$.work`, the logic's working values, which an
+ * embedding app binds and a host never syncs
  */
-const SYNC_PATH = /^\$\.(data|app|screens|route|theme|locale|raised)(\.[^.\s]+)*$/;
+const SYNC_PATH = /^\$\.(data|app|screens|route|theme|locale|raised|work)(\.[^.\s]+)*$/;
 /** What the host writes into the runtime: the sync status, the requests it knows and what the person may write */
 const STATUS_PATH = /^\$\.runtime\.(sync|requests|access)(\.[^.\s]+)*$/;
 const MODES = ['standalone', 'persisted', 'full'];
@@ -124,7 +125,7 @@ function isSafePath(path: unknown, pattern: RegExp): path is string {
 
 /**
  * True when `path` is a state path a write may reach: a synced branch (`$.data`, `$.app`, `$.screens`, `$.route`,
- * `$.theme`, `$.locale`), the sync status (`$.runtime.sync`), the requests the host knows (`$.runtime.requests`) or what
+ * `$.theme`, `$.locale`), the logic's working values (`$.work`), the sync status (`$.runtime.sync`), the requests the host knows (`$.runtime.requests`) or what
  * the person may write (`$.runtime.access`: `{ write: [pattern, ...] }`, path patterns in the app's names; never synced)
  */
 export function isWritablePath(path: unknown): path is string {

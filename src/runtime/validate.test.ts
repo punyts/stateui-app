@@ -208,8 +208,9 @@ describe('runtime message validator', () => {
         expect(validateMessage(base('change', { change: { id: 'c', path: '$.data.a', op: 'set', value: cyclic } })).ok).toBe(false);
     });
 
-    it('should accept writable paths only in the synced branches and the sync status', () => {
+    it('should accept writable paths only in the synced branches, the working values and the sync status', () => {
         expect(isWritablePath('$.data')).toBe(true);
+        expect(isWritablePath('$.work.screens.list')).toBe(true);
         expect(isWritablePath('$.app.children.a.component')).toBe(true);
         expect(isWritablePath('$.theme.tokens')).toBe(true);
         expect(isWritablePath('$.locale')).toBe(true);
