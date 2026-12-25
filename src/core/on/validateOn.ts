@@ -298,7 +298,7 @@ class OnValidator {
         const shape = shapeOf(this.library, node.component);
         const property = shape?.commandValues?.[command.command];
         const value = command.value;
-        if (property === undefined || typeof value !== 'string' || value.startsWith('$') || value.includes('{{')) return;
+        if (property === undefined || typeof value !== 'string' || value.startsWith('$')) return;
 
         const map = Object.hasOwn(node, property) ? node[property] : shape?.properties[property]?.default;
         if (isObject(map) && !Object.hasOwn(map, value)) {

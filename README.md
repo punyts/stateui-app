@@ -494,7 +494,8 @@ see Functions below) for the rest. A cell sets a value in state; listeners (rule
 `$.data` holds only data, and a component's settings are its node's own (`#id.prop`). What the logic keeps while it
 works (a request about to be sent, an answer, a value it holds back) is a **working value**: `logic.work` names each with
 the value it starts with (`"work": { "asked": "" }`), the engine writes it to `$.work.<name>` at start where the state has
-none, and units read and write it there. No model describes `$.work`; it syncs with an instance as `$.data` does.
+none, and units read and write it there. No model describes `$.work`, and it never syncs: each side of an app (the
+browser, the server) keeps its own, and a page starts again from the declared values.
 
 ```json
 "logic": {
@@ -606,7 +607,7 @@ none, and units read and write it there. No model describes `$.work`; it syncs w
   it and answers it, one without answers the value kept, or `null`; `address` answers the page's address as a
   `PageAddress` (`{ path, query, hash, entry }`, `entry` being the value its history entry holds) after moving it as
   the request asks: `go` (a "/…" path of the page's own origin) replaces the address, or with `push: true` adds an
-  entry holding `entry`, and `back: true` goes back. A page-mounted app (`window`) hears Back and Forward as the app
+  entry holding `entry`; `back: true` goes back and answers `null`, since the window moves later. A page-mounted app (`window`) hears Back and Forward as the app
   event `address.moved` with the `PageAddress` it moved to; `live` hands the request to the page's `LiveAdapter`
   (`RuntimeOptions.live`, which a page that shows a live app passes, such as an editor's host) and answers what it
   answers, and fails without one; `icons` adds the request's `icons` (path data by name) to the page's icons
@@ -614,8 +615,15 @@ none, and units read and write it there. No model describes `$.work`; it syncs w
   `window` or `cache` (`SUI-LOGIC-SHAPE`), and like a request effect it runs in the browser (`SUI-LOGIC-RUNS`). The
   engine calls the host's `browser(kind, request, signal)` adapter (`LogicBrowserAdapter`); without one it fails.
   `mountApp` passes `MountOptions.browser`, by default `pageBrowser` of the page's window (its clipboard, and its
-  `localStorage` under `KEPT_PREFIX`); an `embedded` app gets none unless its host passes one, and a runtime gets
-  `pageBrowser` only with `RuntimeOptions.window`. Tests: `src/core/logic/browserEffect.test.ts`, `src/dom/mount/requests.browser.test.ts`.
+  `localStorage` under `KEPT_PREFIX`, shared by every app of the origin that is its page); an `embedded` app gets none
+  unless its host passes one, and a runtime gets `pageBrowser` only with `RuntimeOptions.window`: without it every
+  browser effect fails, in a frame as in the page. A browser effect runs in the browser in a Full-mode app. Tests: `src/core/logic/browserEffect.test.ts`, `src/dom/mount/requests.browser.test.ts`.
+- **Streaming reads.** A `GET` request effect with `stream: true` reads a route that answers with a stream of events
+  (`text/event-stream`, one JSON value each): each object heard joins the list at `value` with `seq` (numbered from
+  one in the order heard, rising over the effect's later calls) and `at` (when it was heard). The list keeps the last
+  `MAX_STREAM_EVENTS`; the status stays `loading` while the stream is open and is `ready` once the route ends it. The
+  request adapter's `heard` argument takes each event (`readEvents` reads them from a response). A newer call stops
+  the stream of the one before. Tests: `src/core/logic/request.test.ts`, `src/dom/mount/requests.browser.test.ts`.
 - **Leaving the page.** `navigate` to a `/…` target (literal, with `{name}` steps and the query from `value`, or an
   expression giving the path) leaves the app for that page of the origin once the transition commits, through the
   host's `leave` (`MountOptions.leave`, `pageLeave`); with `tab: true` it opens the page in a new tab instead, through

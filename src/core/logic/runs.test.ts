@@ -117,6 +117,17 @@ describe('logicFor', () => {
         expect(sides).toEqual([{ work }, { work }]);
     });
 
+    it('should give the browser a browser effect without runs, as it gives a request effect', () => {
+        // Arrange
+        const effects: LogicDocument['effects'] = { copy: { request: '$.data.copy', browser: 'clipboard', status: '$.data.copied' } };
+
+        // Act
+        const sides = [logicFor({ effects }, 'server'), logicFor({ effects }, 'browser')];
+
+        // Assert
+        expect(sides).toEqual([{}, { effects }]);
+    });
+
     const logic: LogicDocument = {
         machines: { phase: { runs: 'browser', state: '$.data.phase', initial: 'idle', transitions: [] } },
         rules: {

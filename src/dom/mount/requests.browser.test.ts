@@ -30,4 +30,19 @@ describe('pageBrowser: the address in Chromium', () => {
         // Assert
         await expect(moved).rejects.toThrow();
     });
+
+    it('should answer null to going back, and refuse a kind the window does not answer', async () => {
+        // Arrange
+        const browser = pageBrowser(document.body);
+        const signal = new AbortController().signal;
+        await browser('address', { go: '/edit/b1', push: true }, signal);
+
+        // Act
+        const back = await browser('address', { back: true }, signal);
+        const icons = browser('icons', { icons: {} }, signal);
+
+        // Assert
+        expect(back.value).toBeNull();
+        await expect(icons).rejects.toThrow('does not answer');
+    });
 });

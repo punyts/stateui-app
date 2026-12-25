@@ -6,8 +6,7 @@ import { pathSteps } from '@punyts/state';
 import { covers } from './working.js';
 import { EdgeFailure, edgeCall } from '../route/edge.js';
 import { edgeAnswer } from './request.js';
-import { MAX_STREAM_EVENTS } from './types.js';
-import { MAX_EFFECT_CACHE, MAX_HISTORY_STEPS } from './types.js';
+import { MAX_EFFECT_CACHE, MAX_HISTORY_STEPS, MAX_STREAM_EVENTS } from './types.js';
 import type { LogicChange, LogicEdgeCall, LogicEffect, LogicEffectAnswer, LogicEffectError, LogicEffectInfo, LogicEffectStatus, LogicFailure, LogicHost, LogicWrite } from './types.js';
 
 /** The value as JSON with the keys of every object sorted, so equal values give equal text */

@@ -180,12 +180,8 @@ export function pageAddress(view: Window): PageAddress {
     return { path: view.location.pathname, query, hash: view.location.hash.replace(/^#/, ''), entry };
 }
 
-/** Moves a window's address as an `address` browser effect asks: `go` (pushed with `push`, else replacing), or `back` */
+/** Moves a window's address as an `address` browser effect asks with `go`: pushed with `push`, else replacing */
 function moveAddress(view: Window, asked: Record<string, JsonValue>): void {
-    if (asked['back'] === true) {
-        view.history.back();
-        return;
-    }
     const go = asked['go'];
     if (go === undefined) return;
     if (typeof go !== 'string') throw new Error('"go" is not a path');
@@ -220,9 +216,15 @@ export function pageBrowser(host: Element, live?: LiveAdapter): LogicBrowserAdap
             return { value: await live(asked) };
         }
         if (kind === 'address') {
+            // Going back moves the address later: the app hears where it went as `address.moved`
+            if (asked['back'] === true) {
+                view.history.back();
+                return { value: null };
+            }
             moveAddress(view, asked);
             return { value: pageAddress(view) as unknown as JsonValue };
         }
+        if (kind !== 'kept') throw new Error(`the window does not answer "${kind}"`);
         const key = asked['key'];
         if (typeof key !== 'string' || key === '' || key.length > MAX_KEPT_KEY) throw new Error('no "key", or too long');
         if (Object.hasOwn(asked, 'value')) {

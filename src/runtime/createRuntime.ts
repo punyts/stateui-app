@@ -71,6 +71,10 @@ const BENIGN_ERROR = /^ResizeObserver loop (completed with undelivered notificat
 const SHIFTED: Readonly<Record<string, string>> = { '+': '=', _: '-' };
 /** A frame's request effects without a host adapter: the frame's origin is the runtime's, not the browser edge's */
 const FRAME_REQUESTS = noRequests('a runtime frame calls no route until its host gives a request adapter');
+/** The browser adapter of an app that is not the page itself: it has no window to ask */
+const NO_WINDOW: LogicBrowserAdapter = async () => {
+    throw new Error('the app is not the page, so it has no window');
+};
 
 export interface RuntimeOptions {
     /** The element the application is mounted on; `window.document.body` when absent */
@@ -482,7 +486,8 @@ export function createRuntime(options: RuntimeCoreOptions): RuntimeCore {
         // The page itself has the window: it leaves the page, opens tabs, writes the clipboard and keeps values
         const leave = options.window === true ? pageLeave(host) : undefined;
         const open = options.window === true ? pageOpen(host) : undefined;
-        const windowed = options.window === true ? { ...(leave !== undefined && { leave }), ...(open !== undefined && { open }), browser: withIcons(pageBrowser(host, options.live)) } : undefined;
+        // Any other app has no window: its browser effects fail, in a frame as in the page
+        const windowed = options.window === true ? { ...(leave !== undefined && { leave }), ...(open !== undefined && { open }), browser: withIcons(pageBrowser(host, options.live)) } : { browser: NO_WINDOW };
         const pageLocale = mountSteps().find(([name]) => name === LOCALE_STEP_NAME)?.[1];
         const unregisterLocale = registerMountStep(LOCALE_STEP_NAME, localeStep.step);
         const unregister = registerMountStep(STEP_NAME, {
@@ -531,7 +536,7 @@ export function createRuntime(options: RuntimeCoreOptions): RuntimeCore {
                     ...(options.apps !== undefined && { apps: options.apps }),
                     ...(options.request !== undefined ? { request: options.request } : options.inPage === true ? { request: pageRequests(host) } : { request: FRAME_REQUESTS }),
                     ...(layers.length > 0 && { layers }),
-                    ...(windowed !== undefined && windowed)
+                    ...windowed
                 }
             );
         } finally {

@@ -7,7 +7,11 @@
   `$.work.<name>`, beside `$.data`, which keeps only data. The engine writes each at start where the state has
   none, `logicFor` gives both sides the working values, `$.work` is a root logic may watch and write
   (`SUI-LOGIC-PATH`), and a mounted app's state starts with `work: {}`. A name that is not a word is refused.
-  Tests: `logic.test.ts` (working values), `runs.test.ts`.
+  It never syncs: each side keeps its own. Tests: `logic.test.ts` (working values), `runs.test.ts`.
+- **Browser effects run in the browser and need the window.** Fix: a browser effect without `runs` went to the server
+  side of a Full-mode app; a runtime for an app that is not the page got the window's adapters in a frame; `icons`
+  outside a runtime and any unknown kind fell into `kept`; `back: true` answered the address before it moved and now
+  answers `null` (`address.moved` follows). Tests: `runs.test.ts`, `requests.browser.test.ts`.
 - **An `icons` browser effect.** `BROWSER_EFFECTS` gains `icons`: the runtime's window adapter adds the request's
   `icons` (path data `d` by name) to `$.runtime.icons` and answers `true`; a map that is not one is refused. The
   editor's own icons arrive through it. Test: magnetic's `test/systemSeed.test.ts` (the seed's effect validates).
@@ -21,8 +25,7 @@
 - **Logic reads and moves the page's address.** The browser effect `address` answers the page's address
   (`PageAddress`: path, query, hash and the value its history entry holds) after moving it as asked: `go` replaces it
   with a "/…" path of the page's own origin, with `push: true` adds an entry holding `entry`, and `back: true` goes
-  back. A page-mounted app hears Back and Forward as the new app event `address.moved`. The core runtime package's
-  gzip gate rises to 270,100 bytes. Covered by `requests.browser.test.ts`.
+  back. A page-mounted app hears Back and Forward as the new app event `address.moved`. Covered by `requests.browser.test.ts`.
 - **An outer app hears the presses an inner app does not bind.** A key press or release made in an app mounted inside
   another, which the inner app ran no binding for, now comes to the outer app as a press with nothing of it focused
   (its screen's root, then the app node); before, the outer app ignored it. A binding's `$event` is now
@@ -42,14 +45,13 @@
 - **`navigate` opens a page of the origin in a new tab with `tab: true`.** Through the host's new `open`
   (`MountOptions.open`, `pageOpen`). A `tab` on a screen target fails. Test: `src/core/logic/browserEffect.test.ts`.
 - **`RuntimeOptions.window` replaces `leave`.** An in-page runtime for the app that is the page itself gets the
-  window's `leave`, `open` and `browser` adapters; `StateuiPage.createRuntime` takes `window`. Breaking. The core
-  package's gzip gate is 269,600 bytes.
+  window's `leave`, `open` and `browser` adapters; `StateuiPage.createRuntime` takes `window`. Breaking.
 - **An `on` command's value may be the event's payload.** `'$event'` is the payload of the event the handler
   answers, `'$event.<path>'` a value inside it, also inside an object or list; a textarea's `send` hands its text and a
   chip list's `remove` the chip's key this way. Test in `src/dom/on/commands.test.ts`.
 - **The logic's vocabulary is in the runtime's `core`.** `LOGIC_COMMANDS`, `LOGIC_COMMAND_KEYS`,
   `LOGIC_COMMAND_SHAPES` and `LOGIC_FUNCTION_NAMES` move to `src/core/logicVocabulary.ts`, which holds no engine
-  code, so the runtime bundle builds again with the editor's logic forms in it; the core gate is 269,000 bytes.
+  code, so the runtime bundle builds again with the editor's logic forms in it.
   Fix: `build:runtime-bundle` failed since the editor's side panel imported them. Test in
   `src/core/logicVocabulary.test.ts`.
 - **An `on` command whose value holds a template is refused (`SUI-ON-TEMPLATE`).** An `on` entry writes its value as
