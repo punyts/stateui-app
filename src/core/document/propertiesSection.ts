@@ -392,7 +392,7 @@ function linkChooser(label: string, groups: readonly ChooserGroup[], scope: Scop
         }
     }
     children['linkCancel'] = button(words['cancel'] ?? '', on.intent({ cancel: true }));
-    return { component: 'panel', padding: 'none', bordered: true, layout: { type: 'column', gap: 'sm' }, children };
+    return { component: 'panel', padding: 'none', variant: 'outline', layout: { type: 'column', gap: 'sm' }, children };
 }
 
 /**
@@ -457,6 +457,17 @@ function linkParams(settings: JsonRecord): string[] | null {
     return isRecord(params) ? Object.keys(params) : [];
 }
 
+/**
+ * A look property the node leaves unset shows what it is given instead of its shape's default: the shape with that value
+ * as its default and `chosenFrom` saying where it comes from (ancestor, narrow, theme or suggested), which the inspector
+ * says under its field; clearing the node's value returns it to that
+ */
+function chosenShape(info: NodeRead, name: string, shape: JsonRecord): JsonRecord {
+    const chosen = info.themed?.[name];
+    if (chosen === undefined || chosen.from === 'default' || chosen.value === undefined || Object.hasOwn(info.settings, name)) return shape;
+    return { ...shape, default: chosen.value, chosenFrom: chosen.from };
+}
+
 const VIEW_EMPTY: PropertiesView = { hidden: true, shapes: {}, groups: {}, values: {}, hide: [], choices: {}, replace: {}, linksHidden: true, links: [], linkOptions: {}, linkChosen: UNSET };
 
 /** The properties section of the node `info` reads, with the scope, what it holds and the languages besides the app's */
@@ -500,7 +511,7 @@ export function propertiesView(info: NodeRead | null | undefined, scope: Scope |
     }
     return {
         hidden: false,
-        shapes: Object.fromEntries(entries),
+        shapes: Object.fromEntries(entries.map(([name, shape]) => [name, chosenShape(info, name, shape)])),
         groups,
         values,
         hide: [],

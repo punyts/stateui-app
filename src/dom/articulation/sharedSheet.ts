@@ -2,7 +2,7 @@ import { ARTICULATION_LISTS } from '../../core/articulation/index.js';
 import { DEFAULT_LEAVES, toCssValue } from '../../core/theme/index.js';
 import type { TokenLeaf } from '../../core/theme/index.js';
 
-const TEXT_PARTS = ['family', 'size', 'weight', 'leading'] as const;
+const TEXT_PARTS = ['family', 'size', 'weight', 'leading', 'case', 'tracking'] as const;
 
 /** The surface token each elevation draws on; `flat` stays on the base surface */
 const SURFACE: Readonly<Record<(typeof ARTICULATION_LISTS.elevation)[number], string>> = {
@@ -65,6 +65,19 @@ const FORCED_COLORS_RULE = `@media (forced-colors: active) {
     }
 }`;
 
+/** Shows an icon's filled form, drawn beside its outline, under `--icon-style: filled` */
+const ICON_STYLE_RULE = `svg[data-icon-alt] {
+    display: none;
+}
+@container style(--icon-style: filled) {
+    svg[data-icon-alt] {
+        display: revert;
+    }
+    svg:has(+ svg[data-icon-alt]) {
+        display: none;
+    }
+}`;
+
 function rule(attribute: string, value: string, declarations: readonly [string, string][]): string {
     const body = declarations.map(([name, token]) => `    ${name}: var(${token});`).join('\n');
     return `:host([${attribute}=${value}]) {\n${body}\n}`;
@@ -75,8 +88,9 @@ function rule(attribute: string, value: string, declarations: readonly [string, 
  * local custom properties on the host: `tone` gives `--tone`, `--tone-soft` and `--tone-on`, and `category` (after
  * it, so it wins) the same from a categorical colour, on the host or on an element with `data-category`; `size` gives
  * `--control-height`, `--icon-size` and `--size-text-scale` (by which a control scales its own text token); `elevation` gives `--surface` and `--shadow`; `textRole` gives
- * `--text-family`, `--text-size`, `--text-weight` and `--text-leading`; `corners` `pill` or `square` gives `--corner-radius`,
- * which a component's corners use before their own radius; `hidden` removes the host from layout.
+ * `--text-family`, `--text-size`, `--text-weight`, `--text-leading`, `--text-case` and `--text-tracking`; `corners` `pill` or `square` gives `--corner-radius`,
+ * which a component's corners use before their own radius; `iconStyle` gives `--icon-style`, which shows the filled
+ * form of the icons below it; `hidden` removes the host from layout.
  * `:focus-visible` is drawn from the focus tokens, and `forced-colors: active` maps the local colours to system colours.
  * `density` sets `--ui-density-factor` and re-declares the density-dependent `space` tokens on the host, so everything
  * below follows. `variant` has no rule here: a variant is painted by the component's own CSS. The build prepends this text to every root component's CSS, so the tone table lives only here
@@ -119,8 +133,14 @@ export function generateSharedSheet(leaves: readonly TokenLeaf[] = DEFAULT_LEAVE
         );
     }
     // `rounded` keeps the component's own corners; `pill` and `square` override them through `--corner-radius`
+    // A component's corners are its own: a pill or square card leaves the calendar or code block inside it as drawn
+    rules.push(':host {\n    --corner-radius: initial;\n}');
     rules.push(':host([corners=pill]) {\n    --corner-radius: var(--ui-radius-full);\n}');
     rules.push(':host([corners=square]) {\n    --corner-radius: var(--ui-radius-none);\n}');
+    // `iconStyle` passes down as `--icon-style`: an icon drawn in the component (a `ui-icon`, or an `icon-paths` mixin)
+    // draws its filled form beside its outline, marked `data-icon-alt`, and the style query shows one of them
+    for (const style of ARTICULATION_LISTS.iconStyle) rules.push(`:host([icon-style=${style}]) {\n    --icon-style: ${style};\n}`);
+    rules.push(ICON_STYLE_RULE);
     for (const role of ARTICULATION_LISTS.textRole) {
         rules.push(
             rule(

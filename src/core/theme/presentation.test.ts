@@ -7,7 +7,7 @@ import { resolveNode } from '../resolve/index.js';
 import { buildDefaults, parseShape } from '../shape/index.js';
 import type { Shape } from '../shape/index.js';
 import { resolveTheme } from './facets.js';
-import { chooseThemed, mergePresentation, nodePresentationProblems, nodeSuggestedProblems, presentationProblems } from './presentation.js';
+import { chooseThemed, mergePresentation, nodePresentationProblems, nodeThemedChoices, nodeSuggestedProblems, presentationProblems } from './presentation.js';
 import { suggestThemed } from './suggest.js';
 
 function shapeOf(input: Record<string, unknown>): Shape {
@@ -236,6 +236,30 @@ describe('theme presentation', () => {
 
         // Assert
         expect(results).toEqual(['inner', 'top', 'left', 'soft', 'soft', 'left', undefined, 'auto']);
+    });
+
+    it('should read each themed value a node leaves unset with where it comes from', () => {
+        // Arrange
+        const theme = { shared: { variant: 'ghost' }, components: { textField: { titlePosition: 'inner' } } };
+        const form = { component: 'form', titlePosition: 'left' };
+        const field = { component: 'textField', suggested: { variant: 'soft' } };
+        const button = { component: 'button', corners: 'pill' };
+
+        // Act
+        const inForm = nodeThemedChoices(LIBRARY, field, [form], theme);
+        const alone = nodeThemedChoices(LIBRARY, field, [], undefined);
+        const own = nodeThemedChoices(LIBRARY, button, [], theme);
+
+        // Assert
+        expect(inForm).toEqual([
+            { name: 'titlePosition', value: 'left', from: 'ancestor' },
+            { name: 'variant', value: 'ghost', from: 'theme' }
+        ]);
+        expect(alone).toEqual([
+            { name: 'titlePosition', value: 'auto', from: 'default' },
+            { name: 'variant', value: 'soft', from: 'suggested' }
+        ]);
+        expect(own.map(({ name }) => name)).not.toContain('corners');
     });
 
     it('should pass over a shared default the component does not take', () => {

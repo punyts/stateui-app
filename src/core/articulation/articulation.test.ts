@@ -21,7 +21,7 @@ describe('closed lists', () => {
 
     it('lists the eight shared names and adds hidden to the articulation names', () => {
         // Assert
-        expect(SHARED_NAMES).toEqual(['tone', 'category', 'variant', 'size', 'density', 'elevation', 'corners', 'textRole']);
+        expect(SHARED_NAMES).toEqual(['tone', 'category', 'variant', 'size', 'density', 'elevation', 'corners', 'textRole', 'iconStyle']);
         expect(ARTICULATION_NAMES).toEqual([...SHARED_NAMES, 'hidden']);
     });
 
@@ -50,9 +50,10 @@ describe('attributeName', () => {
     it('gives textRole the attribute text-role', () => {
         // Assert
         expect(attributeName('textRole')).toBe('text-role');
+        expect(attributeName('iconStyle')).toBe('icon-style');
     });
 
-    it.each(ARTICULATION_NAMES.filter((name) => name !== 'textRole'))('leaves %s unchanged', (name) => {
+    it.each(ARTICULATION_NAMES.filter((name) => name !== 'textRole' && name !== 'iconStyle'))('leaves %s unchanged', (name) => {
         // Assert
         expect(attributeName(name)).toBe(name);
     });

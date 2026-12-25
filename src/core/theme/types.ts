@@ -8,7 +8,8 @@ export const TOKEN_TYPES = [
     'easing',
     'shadow',
     'fontFamily',
-    'fontWeight'
+    'fontWeight',
+    'textCase'
 ] as const;
 
 export type TokenType = (typeof TOKEN_TYPES)[number];

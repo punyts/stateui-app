@@ -34,7 +34,10 @@ const TEXT_TYPES: Record<string, TokenType> = {
     family: 'fontFamily',
     size: 'dimension',
     weight: 'fontWeight',
-    leading: 'number'
+    emphasis: 'fontWeight',
+    leading: 'number',
+    case: 'textCase',
+    tracking: 'number'
 };
 
 /** The type of a default-tree token, taken from its path; `undefined` for a path outside the default groups */

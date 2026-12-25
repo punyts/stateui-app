@@ -81,12 +81,10 @@ function defaultsProblems(name: string, defaults: unknown, at: string, library: 
     const errors: BuildError[] = [];
     const shared = new Map<string, PropertyShape[]>();
     if (library !== undefined) {
-        for (const component of Object.keys(library)) {
-            const shape = shapeOf(library, component);
-            for (const key of shape?.shared ?? []) {
-                const property = themedProperty(shape, key);
-                if (property !== undefined) shared.set(key, [...(shared.get(key) ?? []), property]);
-            }
+        // A shared default reaches every component with a themed property of that name: a shared articulation property
+        // (variant, size) or a component's own (requiredMark on every field, markers on stepper and timeline)
+        for (const properties of Object.values(themedProperties(library))) {
+            for (const [key, property] of Object.entries(properties)) shared.set(key, [...(shared.get(key) ?? []), property]);
         }
     }
     for (const [key, value] of Object.entries(defaults)) {
@@ -235,17 +233,76 @@ export interface ThemedSources {
  * property does not take, or a `nodeOnly` one, is passed over. Undefined for a property that is not themed
  */
 export function chooseThemed(shape: Shape | undefined, component: string, name: string, sources: ThemedSources): JsonValue | undefined {
+    return chooseThemedFrom(shape, component, name, sources)?.value;
+}
+
+/** Where a chosen value comes from: an ancestor, the theme's narrow defaults, the theme, the node's suggestion or the shape */
+export type ThemedOrigin = 'ancestor' | 'narrow' | 'theme' | 'suggested' | 'default';
+
+/** A themed property's chosen value and where it comes from */
+export interface ThemedChoice {
+    readonly value: JsonValue | undefined;
+    readonly from: ThemedOrigin;
+}
+
+/** `chooseThemed` with the layer the value comes from */
+export function chooseThemedFrom(shape: Shape | undefined, component: string, name: string, sources: ThemedSources): ThemedChoice | undefined {
     const property = themedProperty(shape, name);
     if (property === undefined) return undefined;
-    const layers: (PresentationDefaults | undefined)[] = [
-        ...sources.ancestors,
-        ...(sources.narrow ? [sources.theme?.narrow] : []),
-        sources.theme,
-        ...(sources.suggested !== undefined ? [{ shared: { ...sources.suggested } }] : [])
+    const layers: [PresentationDefaults | undefined, ThemedOrigin][] = [
+        ...sources.ancestors.map((layer): [PresentationDefaults, ThemedOrigin] => [layer, 'ancestor']),
+        ...(sources.narrow ? [[sources.theme?.narrow, 'narrow'] as [PresentationDefaults | undefined, ThemedOrigin]] : []),
+        [sources.theme, 'theme'],
+        ...(sources.suggested !== undefined ? [[{ shared: { ...sources.suggested } }, 'suggested'] as [PresentationDefaults, ThemedOrigin]] : [])
     ];
-    for (const layer of layers) {
+    for (const [layer, from] of layers) {
         const value = layerValue(layer, component, name);
-        if (value !== undefined && themedValueFits(property, value)) return value;
+        if (value !== undefined && themedValueFits(property, value)) return { value, from };
     }
-    return property.default;
+    return { value: property.default, from: 'default' };
+}
+
+/**
+ * The defaults a node passes to its subtree: its own `presentation`, and the `subtree` properties it sets (a form's
+ * `titlePosition`). Undefined when it passes none
+ */
+export function nodeDefaults(library: ComponentLibrary, node: Readonly<Record<string, unknown>>): PresentationDefaults | undefined {
+    const shape = typeof node['component'] === 'string' ? shapeOf(library, node['component']) : undefined;
+    const own = isTree(node['presentation']) ? (node['presentation'] as PresentationDefaults) : undefined;
+    const passed: Record<string, JsonValue> = {};
+    for (const [name, property] of Object.entries(shape?.properties ?? {})) {
+        if (property.subtree === true && node[name] !== undefined) passed[name] = node[name] as JsonValue;
+    }
+    if (own === undefined && Object.keys(passed).length === 0) return undefined;
+    return { shared: { ...passed, ...(isTree(own?.shared) ? own.shared : {}) }, ...(isTree(own?.components) && { components: own.components }) };
+}
+
+/** A themed property a node leaves unset, with the value it shows and where that comes from */
+export interface NodeThemedChoice extends ThemedChoice {
+    readonly name: string;
+}
+
+/**
+ * The themed properties a node leaves unset, each with the value it shows: `ancestors` are the nodes above it, nearest
+ * first, and `theme` the active theme's presentation. The browser chooses the same values (`presentationDefaults`);
+ * this is the reading for tools, at the width given by `narrow`
+ */
+export function nodeThemedChoices(library: ComponentLibrary, node: Readonly<Record<string, unknown>>, ancestors: readonly Readonly<Record<string, unknown>>[], theme: Presentation | undefined, narrow = false): NodeThemedChoice[] {
+    const component = node['component'];
+    if (typeof component !== 'string') return [];
+    const shape = shapeOf(library, component);
+    if (shape === undefined) return [];
+    const sources: ThemedSources = {
+        ancestors: ancestors.flatMap((ancestor) => nodeDefaults(library, ancestor) ?? []),
+        ...(theme !== undefined && { theme }),
+        narrow,
+        ...(isTree(node['suggested']) && { suggested: node['suggested'] as Record<string, JsonValue> })
+    };
+    const found: NodeThemedChoice[] = [];
+    for (const [name, property] of Object.entries(shape.properties)) {
+        if (property.themed !== true || node[name] !== undefined) continue;
+        const choice = chooseThemedFrom(shape, component, name, sources);
+        if (choice !== undefined) found.push({ name, ...choice });
+    }
+    return found;
 }

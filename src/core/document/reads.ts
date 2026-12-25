@@ -5,6 +5,9 @@ import type { AppScope, Scope, ScopeParts, Shapes } from './editInfo.js';
 import { screenInfoOf } from '../layout/screenInfo.js';
 import type { ScreenInfo } from '../layout/screenInfo.js';
 import { nodeLocale } from './localeInfo.js';
+import { nodeThemedChoices } from '../theme/presentation.js';
+import type { ThemedChoice } from '../theme/presentation.js';
+import { startPresentation } from '../theme/appThemes.js';
 import type { LocaleLibrary } from './localeInfo.js';
 
 type JsonRecord = Record<string, unknown>;
@@ -132,6 +135,22 @@ export interface NodeRead {
     readonly translations: unknown;
     readonly library: unknown;
     readonly component?: InspectorComponent;
+    /**
+     * The look properties it leaves unset, each with the value it shows and where that comes from (an ancestor, the
+     * app's start theme, the part's suggestion or the shape's default), by name (docs/design/theme-presentation.md)
+     */
+    readonly themed?: Readonly<Record<string, ThemedChoice>>;
+}
+
+/** The themed choices of the node at a path: its ancestors nearest first, under the app's start theme */
+function themedAt(document: JsonRecord, library: Library, path: string, node: JsonRecord): Record<string, ThemedChoice> {
+    const ancestors: JsonRecord[] = [];
+    for (let at = parentPath(path); at !== undefined; at = parentPath(at)) {
+        const above = nodeAt(document, at);
+        if (above !== undefined) ancestors.push(above);
+    }
+    const presentation = startPresentation(document as unknown as Parameters<typeof startPresentation>[0]);
+    return Object.fromEntries(nodeThemedChoices(library.locale.library, node, ancestors, presentation).map(({ name, value, from }) => [name, { value, from }]));
 }
 
 /**
@@ -166,7 +185,8 @@ export function nodeInfo(document: JsonRecord, source: EditorSource, library: Li
         languages: translated.languages,
         translations: translated.translations,
         library: translated.library,
-        ...(component !== undefined && { component })
+        ...(component !== undefined && { component }),
+        themed: themedAt(document, library, path, node)
     };
 }
 

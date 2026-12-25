@@ -304,5 +304,6 @@ export type { DiagramSlot } from './theme/diagram.js';
 export { FACET_GROUPS, FACET_KINDS, FACET_OVERLAYS, FACET_REASONS, facetError, facetOfPath, facetProblems, isFacet, isFacetKind, namedFacets, resolveTheme } from './theme/facets.js';
 export type { FacetKind, FacetReason, FacetedTheme, ResolvedTheme, ThemeResolution } from './theme/facets.js';
 export { FIXED_KEY, fixedPaths, suggestThemed } from './theme/suggest.js';
-export { PRESENTATION_KEYS, PRESENTATION_REASONS, chooseThemed, mergePresentation, nodePresentationProblems, nodeSuggestedProblems, presentationError, presentationProblems, themedProperties, themedProperty, themedValueFits } from './theme/presentation.js';
-export type { Presentation, PresentationDefaults, PresentationReason, ThemedSources } from './theme/presentation.js';
+export { startPresentation } from './theme/appThemes.js';
+export { PRESENTATION_KEYS, PRESENTATION_REASONS, chooseThemed, chooseThemedFrom, mergePresentation, nodeDefaults, nodeThemedChoices, nodePresentationProblems, nodeSuggestedProblems, presentationError, presentationProblems, themedProperties, themedProperty, themedValueFits } from './theme/presentation.js';
+export type { NodeThemedChoice, Presentation, PresentationDefaults, PresentationReason, ThemedChoice, ThemedOrigin, ThemedSources } from './theme/presentation.js';

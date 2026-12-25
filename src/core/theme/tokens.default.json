@@ -138,6 +138,7 @@
         "weight": {
             "regular": "400",
             "medium": "500",
+            "emphasis": "600",
             "bold": "700"
         },
         "leading": {
@@ -439,43 +440,58 @@
             "family": "{font.family.sans}",
             "size": "{font.size.8}",
             "weight": "{font.weight.bold}",
-            "leading": "{font.leading.tight}"
+            "leading": "{font.leading.tight}",
+            "case": "none",
+            "tracking": "0"
         },
         "title": {
             "family": "{font.family.sans}",
             "size": "{font.size.6}",
             "weight": "{font.weight.bold}",
-            "leading": "{font.leading.tight}"
+            "leading": "{font.leading.tight}",
+            "case": "none",
+            "tracking": "0"
         },
         "heading": {
             "family": "{font.family.sans}",
             "size": "{font.size.5}",
             "weight": "{font.weight.medium}",
-            "leading": "{font.leading.tight}"
+            "leading": "{font.leading.tight}",
+            "case": "none",
+            "tracking": "0"
         },
         "body": {
             "family": "{font.family.sans}",
             "size": "{font.size.3}",
             "weight": "{font.weight.regular}",
-            "leading": "{font.leading.normal}"
+            "leading": "{font.leading.normal}",
+            "case": "none",
+            "tracking": "0"
         },
         "label": {
             "family": "{font.family.sans}",
             "size": "{font.size.2}",
             "weight": "{font.weight.medium}",
-            "leading": "{font.leading.normal}"
+            "emphasis": "{font.weight.emphasis}",
+            "leading": "{font.leading.normal}",
+            "case": "none",
+            "tracking": "0"
         },
         "caption": {
             "family": "{font.family.sans}",
             "size": "{font.size.1}",
             "weight": "{font.weight.regular}",
-            "leading": "{font.leading.normal}"
+            "leading": "{font.leading.normal}",
+            "case": "none",
+            "tracking": "0"
         },
         "code": {
             "family": "{font.family.mono}",
             "size": "{font.size.2}",
             "weight": "{font.weight.regular}",
-            "leading": "{font.leading.normal}"
+            "leading": "{font.leading.normal}",
+            "case": "none",
+            "tracking": "0"
         }
     },
     "motion": {

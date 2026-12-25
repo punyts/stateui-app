@@ -15,7 +15,7 @@ function shapeOf(properties: Record<string, unknown>, extra: Record<string, unkn
 const LIBRARY: ComponentLibrary = {
     text: { tier: 'root', tag: 'ui-text', shape: shapeOf({ _text: { type: 'string', kind: 'content', default: 'Text' }, mood: { type: 'string', default: 'plain' } }) },
     button: { tier: 'root', tag: 'ui-button', shape: shapeOf({ _title: { type: 'string', kind: 'content', default: 'Go' }, look: { type: 'string', default: 'solid' } }) },
-    toolbar: { tier: 'root', tag: 'ui-toolbar', shape: shapeOf({ align: { type: 'string', default: 'start' } }) },
+    toolbar: { tier: 'root', tag: 'ui-toolbar', shape: shapeOf({ justify: { type: 'string', default: 'start' } }) },
     modal: {
         tier: 'root',
         tag: 'ui-modal',
@@ -251,7 +251,7 @@ describe('null in a map property', () => {
         expect(result.errors).toEqual([]);
         expect(result.node).toEqual({
             component: 'toolbar',
-            align: 'start',
+            justify: 'start',
             children: { table: { component: 'grid', columns: { name: { _title: 'Name' } }, note: 'x' } }
         });
     });

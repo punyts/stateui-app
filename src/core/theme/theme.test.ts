@@ -60,12 +60,14 @@ describe('default token tree', () => {
         }
     });
 
-    it('should give each text role family, size, weight and leading', () => {
+    it('should give each text role family, size, weight, leading, case and tracking', () => {
         const text = DEFAULT_TOKENS.text as TokenTree;
 
         expect(Object.keys(text)).toEqual(['display', 'title', 'heading', 'body', 'label', 'caption', 'code']);
-        for (const role of Object.values(text)) {
-            expect(Object.keys(role as TokenTree).sort()).toEqual(['family', 'leading', 'size', 'weight']);
+        for (const [name, role] of Object.entries(text)) {
+            // a label also has the weight of a mark of emphasis within a control
+            const extra = name === 'label' ? ['emphasis'] : [];
+            expect(Object.keys(role as TokenTree).sort()).toEqual(['case', ...extra, 'family', 'leading', 'size', 'tracking', 'weight']);
         }
     });
 

@@ -186,6 +186,9 @@ function isEasing(text: string): boolean {
     return x1 >= 0 && x1 <= 1 && x2 >= 0 && x2 <= 1;
 }
 
+/** The letter cases a text role may take: `text-transform` keywords */
+const TEXT_CASES: readonly string[] = ['none', 'uppercase', 'lowercase', 'capitalize'];
+
 function isFontWeight(text: string): boolean {
     if (text === 'normal' || text === 'bold') return true;
     const weight = Number(text);
@@ -214,6 +217,8 @@ function matchesType(type: TokenType, text: string): boolean {
         }
         case 'fontWeight':
             return isFontWeight(text);
+        case 'textCase':
+            return TEXT_CASES.includes(text);
     }
 }
 

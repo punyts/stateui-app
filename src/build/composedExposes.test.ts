@@ -62,7 +62,7 @@ function confirmDialog(exposes: Record<string, unknown> = EXPOSES): string {
         body: { component: 'text', _text: 'This cannot be undone.' },
         footer: {
             component: 'toolbar',
-            align: 'end',
+            justify: 'end',
             children: {
                 cancel: { component: 'button', variant: 'ghost', _title: 'Cancel', on: { press: { command: 'close', target: '#confirmDialog' } } },
                 confirm: { component: 'button', tone: 'danger', _title: 'Delete', on: { press: [{ command: 'close', target: '#confirmDialog' }] } }

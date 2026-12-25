@@ -7,7 +7,8 @@ export const ARTICULATION_LISTS = {
     density: ['compact', 'comfortable', 'spacious'],
     elevation: ['flat', 'raised', 'overlay'],
     corners: ['rounded', 'pill', 'square'],
-    textRole: ['display', 'title', 'heading', 'body', 'label', 'caption', 'code']
+    textRole: ['display', 'title', 'heading', 'body', 'label', 'caption', 'code'],
+    iconStyle: ['outline', 'filled']
 } as const;
 
 /** One plain sentence on what each articulation property changes, given to every shape that has it */
@@ -20,6 +21,7 @@ export const ARTICULATION_DESCRIPTIONS = {
     elevation: 'How far the component stands off the page: flat, raised with a light shadow, overlay with the shadow of a floating layer',
     corners: 'The shape of the corners: rounded by the radius tokens, pill fully round, square with none',
     textRole: 'The text style the component uses, from the theme: display, title, heading, body, label, caption or code',
+    iconStyle: 'How the icons inside the component are drawn: outline, or filled where the icon has a filled form; unset, they follow the component around them',
     hidden: 'Leaves the component out of the screen while true'
 } as const;
 

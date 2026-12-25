@@ -1557,6 +1557,20 @@
                 "description": "Line height of display text"
             },
             {
+                "path": "text.display.case",
+                "type": "textCase",
+                "default": "none",
+                "group": "text",
+                "description": "Letter case of display text: none, uppercase, lowercase or capitalize"
+            },
+            {
+                "path": "text.display.tracking",
+                "type": "number",
+                "default": "0",
+                "group": "text",
+                "description": "Letter spacing of display text, in em: 0 for none, 0.05 for the open spacing of small capitals"
+            },
+            {
                 "path": "text.title.family",
                 "type": "fontFamily",
                 "default": "{font.family.sans}",
@@ -1583,6 +1597,20 @@
                 "default": "{font.leading.tight}",
                 "group": "text",
                 "description": "Line height of titles"
+            },
+            {
+                "path": "text.title.case",
+                "type": "textCase",
+                "default": "none",
+                "group": "text",
+                "description": "Letter case of titles: none, uppercase, lowercase or capitalize"
+            },
+            {
+                "path": "text.title.tracking",
+                "type": "number",
+                "default": "0",
+                "group": "text",
+                "description": "Letter spacing of titles, in em: 0 for none, 0.05 for the open spacing of small capitals"
             },
             {
                 "path": "text.heading.family",
@@ -1613,6 +1641,20 @@
                 "description": "Line height of headings"
             },
             {
+                "path": "text.heading.case",
+                "type": "textCase",
+                "default": "none",
+                "group": "text",
+                "description": "Letter case of headings: none, uppercase, lowercase or capitalize"
+            },
+            {
+                "path": "text.heading.tracking",
+                "type": "number",
+                "default": "0",
+                "group": "text",
+                "description": "Letter spacing of headings, in em: 0 for none, 0.05 for the open spacing of small capitals"
+            },
+            {
                 "path": "text.body.family",
                 "type": "fontFamily",
                 "default": "{font.family.sans}",
@@ -1641,6 +1683,20 @@
                 "description": "Line height of body text"
             },
             {
+                "path": "text.body.case",
+                "type": "textCase",
+                "default": "none",
+                "group": "text",
+                "description": "Letter case of body text: none, uppercase, lowercase or capitalize"
+            },
+            {
+                "path": "text.body.tracking",
+                "type": "number",
+                "default": "0",
+                "group": "text",
+                "description": "Letter spacing of body text, in em: 0 for none, 0.05 for the open spacing of small capitals"
+            },
+            {
                 "path": "text.label.family",
                 "type": "fontFamily",
                 "default": "{font.family.sans}",
@@ -1662,11 +1718,32 @@
                 "description": "Font weight of labels and button text"
             },
             {
+                "path": "text.label.emphasis",
+                "type": "fontWeight",
+                "default": "{font.weight.emphasis}",
+                "group": "text",
+                "description": "The weight of a mark of emphasis within a control: the chosen tab, today on a calendar, the current step and page"
+            },
+            {
                 "path": "text.label.leading",
                 "type": "number",
                 "default": "{font.leading.normal}",
                 "group": "text",
                 "description": "Line height of labels and button text"
+            },
+            {
+                "path": "text.label.case",
+                "type": "textCase",
+                "default": "none",
+                "group": "text",
+                "description": "Letter case of labels: none, uppercase, lowercase or capitalize"
+            },
+            {
+                "path": "text.label.tracking",
+                "type": "number",
+                "default": "0",
+                "group": "text",
+                "description": "Letter spacing of labels, in em: 0 for none, 0.05 for the open spacing of small capitals"
             },
             {
                 "path": "text.caption.family",
@@ -1697,6 +1774,20 @@
                 "description": "Line height of captions and hints"
             },
             {
+                "path": "text.caption.case",
+                "type": "textCase",
+                "default": "none",
+                "group": "text",
+                "description": "Letter case of captions: none, uppercase, lowercase or capitalize"
+            },
+            {
+                "path": "text.caption.tracking",
+                "type": "number",
+                "default": "0",
+                "group": "text",
+                "description": "Letter spacing of captions, in em: 0 for none, 0.05 for the open spacing of small capitals"
+            },
+            {
                 "path": "text.code.family",
                 "type": "fontFamily",
                 "default": "{font.family.mono}",
@@ -1723,6 +1814,20 @@
                 "default": "{font.leading.normal}",
                 "group": "text",
                 "description": "Line height of code"
+            },
+            {
+                "path": "text.code.case",
+                "type": "textCase",
+                "default": "none",
+                "group": "text",
+                "description": "Letter case of code: none, uppercase, lowercase or capitalize"
+            },
+            {
+                "path": "text.code.tracking",
+                "type": "number",
+                "default": "0",
+                "group": "text",
+                "description": "Letter spacing of code, in em: 0 for none, 0.05 for the open spacing of small capitals"
             },
             {
                 "path": "motion.duration.fast",

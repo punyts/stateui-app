@@ -51,6 +51,14 @@ export function themeSource(document: ThemeDocument, name: string | undefined): 
     return { tokens: document.theme?.tokens ?? {}, ...(document.themes === undefined ? {} : { overlays: document.themes }), ...(presentation === undefined ? {} : { presentation }) };
 }
 
+/**
+ * The presentation of the theme an app starts with (`startTheme` with `requested`): what the nodes that leave a themed
+ * property unset show
+ */
+export function startPresentation(document: ThemeDocument, requested?: string): Presentation | undefined {
+    return themeSource(document, startTheme(document, requested)).presentation;
+}
+
 /** How a refused theme name names the app's themes in `SUI-STATE-INVALID` */
 export function themeWords(document: ThemeDocument): string {
     return `the app's themes (${appThemeNames(document).join(', ')})`;

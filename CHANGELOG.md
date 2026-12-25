@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+- **The core gate is 281,000 bytes.** The core components' themed presentation properties take the core package to
+  280,139 bytes gzipped. Test: `runtime-bundle/build.ts` (the gate).
+- **The inspector reads what a theme gives a node.** `nodeInfo` holds `themed`: each look property the node leaves
+  unset, with its chosen value and where it comes from (`ancestor`, `narrow`, `theme`, `suggested`, `default`),
+  under the app's start theme; `propertiesView` gives such a shape the chosen value as its default and `chosenFrom`.
+  `chooseThemedFrom`, `nodeDefaults`, `nodeThemedChoices` and `startPresentation` are exported from `/core`. Test:
+  `src/core/theme/presentation.test.ts` ("should read each themed value a node leaves unset with where it comes from").
+- **A presentation's shared defaults reach any themed property.** `defaultsProblems` accepts in `shared` every
+  property some component marks `themed`, not only the shared articulation names. Test:
+  `src/core/theme/presentation.test.ts`.
+- **A component's corners are its own.** Fix: a `pill` or `square` node passed `--corner-radius` to every component
+  inside it; each host now starts it unset. Test: `src/build/build.test.ts` (golden).
+- **`iconStyle` is a shared articulation property.** `outline|filled`; the shared sheet sets `--icon-style` and shows
+  an icon's filled form under `filled`. Test: `src/core/articulation/articulation.test.ts`.
+- **Text roles take a case and a tracking, and labels an emphasis weight.** `text.<role>.case` (the new token type
+  `textCase`: none, uppercase, lowercase, capitalize), `text.<role>.tracking` (em), `text.label.emphasis` and
+  `font.weight.emphasis` (600); the shared sheet passes case and tracking as `--text-case` and `--text-tracking`.
+  Test: `src/core/theme/theme.test.ts` ("should give each text role family, size, weight, leading, case and
+  tracking"), `src/build/build.test.ts` (golden).
 - **An unset themed property that applies only sometimes is no longer reported as unused.** Fix: a node holds no
   default for a themed property, so `SUI-STATE-UNUSED` took a button's unset or linked `iconPosition` for a value set
   while it has no `icon`. A missing value now counts as the default. Test: statenet's `src/edge/http/linkSweep.test.ts`.
