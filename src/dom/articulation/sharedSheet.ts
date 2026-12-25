@@ -56,6 +56,7 @@ const FORCED_COLORS_RULE = `@media (forced-colors: active) {
         --tone: ButtonText;
         --tone-soft: Canvas;
         --tone-on: CanvasText;
+        --tone-text: CanvasText;
         --surface: Canvas;
         --shadow: none;
     }
@@ -85,7 +86,7 @@ function rule(attribute: string, value: string, declarations: readonly [string, 
 
 /**
  * The shared articulation stylesheet, built from the closed lists. Each attribute `<sui-node>` reflects becomes
- * local custom properties on the host: `tone` gives `--tone`, `--tone-soft` and `--tone-on`, and `category` (after
+ * local custom properties on the host: `tone` gives `--tone`, `--tone-soft`, `--tone-on` and `--tone-text` (text in the tone, on its soft fill or the page), and `category` (after
  * it, so it wins) the same from a categorical colour, on the host or on an element with `data-category`; `size` gives
  * `--control-height`, `--icon-size` and `--size-text-scale` (by which a control scales its own text token); `elevation` gives `--surface` and `--shadow`; `textRole` gives
  * `--text-family`, `--text-size`, `--text-weight`, `--text-leading`, `--text-case` and `--text-tracking`; `corners` `pill` or `square` gives `--corner-radius`,
@@ -102,7 +103,8 @@ export function generateSharedSheet(leaves: readonly TokenLeaf[] = DEFAULT_LEAVE
             rule('tone', tone, [
                 ['--tone', `--ui-color-${tone}-base`],
                 ['--tone-soft', `--ui-color-${tone}-soft`],
-                ['--tone-on', `--ui-color-${tone}-on`]
+                ['--tone-on', `--ui-color-${tone}-on`],
+                ['--tone-text', `--ui-color-${tone}-text`]
             ])
         );
     }
@@ -112,7 +114,8 @@ export function generateSharedSheet(leaves: readonly TokenLeaf[] = DEFAULT_LEAVE
         const body = [
             ['--tone', 'base'],
             ['--tone-soft', 'soft'],
-            ['--tone-on', 'on']
+            ['--tone-on', 'on'],
+            ['--tone-text', 'text']
         ]
             .map(([name, leaf]) => `    ${name}: var(--ui-color-data-categorical-${category}-${leaf});`)
             .join('\n');

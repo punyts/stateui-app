@@ -353,6 +353,13 @@
                 "description": "Text and icons on the solid neutral color"
             },
             {
+                "path": "color.neutral.text",
+                "type": "color",
+                "default": "{palette.neutral.700}",
+                "group": "color",
+                "description": "Text and icons in the neutral color, on its soft background or the page; its base unless the theme sets it"
+            },
+            {
                 "path": "color.accent.base",
                 "type": "color",
                 "default": "{palette.blue.600}",
@@ -372,6 +379,13 @@
                 "default": "{palette.white}",
                 "group": "color",
                 "description": "Text and icons on the solid brand color"
+            },
+            {
+                "path": "color.accent.text",
+                "type": "color",
+                "default": "{palette.blue.700}",
+                "group": "color",
+                "description": "Text and icons in the brand color, on its soft background or the page; its base unless the theme sets it"
             },
             {
                 "path": "color.secondary.base",
@@ -395,6 +409,13 @@
                 "description": "Text and icons on the solid second brand color"
             },
             {
+                "path": "color.secondary.text",
+                "type": "color",
+                "default": "{palette.violet.600}",
+                "group": "color",
+                "description": "Text and icons in the second brand color, on its soft background or the page; its base unless the theme sets it"
+            },
+            {
                 "path": "color.tertiary.base",
                 "type": "color",
                 "default": "{palette.teal.600}",
@@ -414,6 +435,13 @@
                 "default": "{palette.neutral.950}",
                 "group": "color",
                 "description": "Text and icons on the solid third brand color"
+            },
+            {
+                "path": "color.tertiary.text",
+                "type": "color",
+                "default": "{palette.teal.800}",
+                "group": "color",
+                "description": "Text and icons in the third brand color, on its soft background or the page; its base unless the theme sets it"
             },
             {
                 "path": "color.danger.base",
@@ -437,6 +465,13 @@
                 "description": "Text and icons on the solid danger color"
             },
             {
+                "path": "color.danger.text",
+                "type": "color",
+                "default": "{palette.red.700}",
+                "group": "color",
+                "description": "Text and icons in the danger color, on its soft background or the page; its base unless the theme sets it"
+            },
+            {
                 "path": "color.warning.base",
                 "type": "color",
                 "default": "{palette.amber.500}",
@@ -456,6 +491,13 @@
                 "default": "{palette.neutral.950}",
                 "group": "color",
                 "description": "Text and icons on the solid warning color"
+            },
+            {
+                "path": "color.warning.text",
+                "type": "color",
+                "default": "{palette.amber.800}",
+                "group": "color",
+                "description": "Text and icons in the warning color, on its soft background or the page; its base unless the theme sets it"
             },
             {
                 "path": "color.success.base",
@@ -479,6 +521,13 @@
                 "description": "Text and icons on the solid success color"
             },
             {
+                "path": "color.success.text",
+                "type": "color",
+                "default": "{palette.green.700}",
+                "group": "color",
+                "description": "Text and icons in the success color, on its soft background or the page; its base unless the theme sets it"
+            },
+            {
                 "path": "color.info.base",
                 "type": "color",
                 "default": "{palette.teal.700}",
@@ -498,6 +547,13 @@
                 "default": "{palette.white}",
                 "group": "color",
                 "description": "Text and icons on the solid info color"
+            },
+            {
+                "path": "color.info.text",
+                "type": "color",
+                "default": "{palette.teal.700}",
+                "group": "color",
+                "description": "Text and icons in the info color, on its soft background or the page; its base unless the theme sets it"
             },
             {
                 "path": "color.backdrop",
@@ -528,6 +584,13 @@
                 "description": "Text and icons on category color 1"
             },
             {
+                "path": "color.data.categorical.1.text",
+                "type": "color",
+                "default": "{palette.green.800}",
+                "group": "color",
+                "description": "Text and icons in category color 1, on its soft background or the page"
+            },
+            {
                 "path": "color.data.categorical.2.base",
                 "type": "color",
                 "default": "{palette.violet.500}",
@@ -547,6 +610,13 @@
                 "default": "{palette.neutral.950}",
                 "group": "color",
                 "description": "Text and icons on category color 2"
+            },
+            {
+                "path": "color.data.categorical.2.text",
+                "type": "color",
+                "default": "{palette.violet.700}",
+                "group": "color",
+                "description": "Text and icons in category color 2, on its soft background or the page"
             },
             {
                 "path": "color.data.categorical.3.base",
@@ -570,6 +640,13 @@
                 "description": "Text and icons on category color 3"
             },
             {
+                "path": "color.data.categorical.3.text",
+                "type": "color",
+                "default": "{palette.red.700}",
+                "group": "color",
+                "description": "Text and icons in category color 3, on its soft background or the page"
+            },
+            {
                 "path": "color.data.categorical.4.base",
                 "type": "color",
                 "default": "{palette.blue.600}",
@@ -589,6 +666,13 @@
                 "default": "{palette.white}",
                 "group": "color",
                 "description": "Text and icons on category color 4"
+            },
+            {
+                "path": "color.data.categorical.4.text",
+                "type": "color",
+                "default": "{palette.blue.700}",
+                "group": "color",
+                "description": "Text and icons in category color 4, on its soft background or the page"
             },
             {
                 "path": "color.data.categorical.5.base",
@@ -612,6 +696,13 @@
                 "description": "Text and icons on category color 5"
             },
             {
+                "path": "color.data.categorical.5.text",
+                "type": "color",
+                "default": "{palette.amber.900}",
+                "group": "color",
+                "description": "Text and icons in category color 5, on its soft background or the page"
+            },
+            {
                 "path": "color.data.categorical.6.base",
                 "type": "color",
                 "default": "{palette.teal.700}",
@@ -631,6 +722,13 @@
                 "default": "{palette.white}",
                 "group": "color",
                 "description": "Text and icons on category color 6"
+            },
+            {
+                "path": "color.data.categorical.6.text",
+                "type": "color",
+                "default": "{palette.teal.700}",
+                "group": "color",
+                "description": "Text and icons in category color 6, on its soft background or the page"
             },
             {
                 "path": "color.data.categorical.7.base",
@@ -654,6 +752,13 @@
                 "description": "Text and icons on category color 7"
             },
             {
+                "path": "color.data.categorical.7.text",
+                "type": "color",
+                "default": "{palette.amber.800}",
+                "group": "color",
+                "description": "Text and icons in category color 7, on its soft background or the page"
+            },
+            {
                 "path": "color.data.categorical.8.base",
                 "type": "color",
                 "default": "{palette.neutral.500}",
@@ -673,6 +778,13 @@
                 "default": "{palette.white}",
                 "group": "color",
                 "description": "Text and icons on category color 8"
+            },
+            {
+                "path": "color.data.categorical.8.text",
+                "type": "color",
+                "default": "{palette.neutral.600}",
+                "group": "color",
+                "description": "Text and icons in category color 8, on its soft background or the page"
             },
             {
                 "path": "color.data.sequential.1",

@@ -98,20 +98,26 @@ export function validateTokens(tree: JsonObject, options: ValidateTokensOptions 
     return validateReferences(effectiveLeaves(entries, components));
 }
 
-/** The default tree merged with a sparse tree; used by callers that need the effective values */
+/**
+ * The default tree merged with a sparse tree; used by callers that need the effective values. A colour that sets its
+ * `base` and not its `text` takes its base as its text, so a theme's own tone never shows in the default's hue
+ */
 export function mergeOverDefaults(tree: JsonObject): TokenTree {
     const result = structuredClone(DEFAULT_TOKENS);
-    const apply = (target: TokenTree, source: JsonObject): void => {
+    const apply = (target: TokenTree, source: JsonObject, path: string): void => {
+        if (typeof source['base'] === 'string' && source['text'] === undefined && typeof target['text'] === 'string') {
+            target['text'] = `{${path}.base}`;
+        }
         for (const [key, value] of Object.entries(source)) {
             if (typeof value === 'string') target[key] = value;
             else if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
                 const existing = target[key];
                 const next: TokenTree = typeof existing === 'object' ? existing : {};
                 target[key] = next;
-                apply(next, value);
+                apply(next, value, path === '' ? key : `${path}.${key}`);
             }
         }
     };
-    apply(result, tree);
+    apply(result, tree, '');
     return result;
 }

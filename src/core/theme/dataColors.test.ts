@@ -11,7 +11,7 @@ import { mergeOverDefaults, validateTokens } from './validate.js';
 
 const MODES = ['light', 'dark', 'contrast'] as const;
 const CATEGORICAL = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `color.data.categorical.${n}.base`);
-const CATEGORICAL_LEAVES = [1, 2, 3, 4, 5, 6, 7, 8].flatMap((n) => ['base', 'soft', 'on'].map((leaf) => `color.data.categorical.${n}.${leaf}`));
+const CATEGORICAL_LEAVES = [1, 2, 3, 4, 5, 6, 7, 8].flatMap((n) => ['base', 'soft', 'on', 'text'].map((leaf) => `color.data.categorical.${n}.${leaf}`));
 const SEQUENTIAL = [1, 2, 3, 4, 5, 6, 7].map((n) => `color.data.sequential.${n}`);
 const DIVERGING = ['neg3', 'neg2', 'neg1', 'zero', 'pos1', 'pos2', 'pos3'].map((step) => `color.data.diverging.${step}`);
 const DATA_PATHS = [...CATEGORICAL_LEAVES, ...SEQUENTIAL, ...DIVERGING];
@@ -101,7 +101,7 @@ function dataLeaves(tree: TokenTree): { path: string; value: string }[] {
 }
 
 describe('data visualisation tokens', () => {
-    it('should add the 38 semantic color tokens to the default tree, each a reference to a palette primitive', () => {
+    it('should add the 46 semantic color tokens to the default tree, each a reference to a palette primitive', () => {
         // Act
         const leaves = DEFAULT_LEAVES.filter((entry) => entry.path.startsWith('color.data.'));
 
@@ -215,7 +215,7 @@ describe('data visualisation tokens', () => {
 
     it('should warn when a data colour has less than 3:1 against the surface', () => {
         // Arrange
-        const tree = mergeOverDefaults({ color: { data: { categorical: { '3': { base: '#dddddd', on: '#000000' } } } } });
+        const tree = mergeOverDefaults({ color: { data: { categorical: { '3': { base: '#dddddd', on: '#000000', text: '#000000' } } } } });
 
         // Act
         const warnings = checkContrast(tree);

@@ -108,7 +108,7 @@ function dataColorPaths(tree: TokenTree): string[] {
     const walk = (node: TokenTree | string | undefined, prefix: string): void => {
         if (node === undefined) return;
         if (typeof node === 'string') {
-            if (!/\.categorical\.\d+\.(soft|on)$/.test(prefix)) paths.push(prefix);
+            if (!/\.categorical\.\d+\.(soft|on|text)$/.test(prefix)) paths.push(prefix);
             return;
         }
         for (const [key, child] of Object.entries(node)) walk(child, `${prefix}.${key}`);
@@ -120,8 +120,8 @@ function dataColorPaths(tree: TokenTree): string[] {
 }
 
 /**
- * Checks `color.<tone>.base` against `color.<tone>.on` and `color.text.base` against `color.<tone>.soft` for every tone
- * and categorical colour, and `color.text.base` against `color.surface.base`, on the effective tree. A pair below 4.5:1 is a `SUI-THEME-CONTRAST` warning with both
+ * Checks `color.<tone>.base` against `color.<tone>.on`, `color.text.base` against `color.<tone>.soft`, and
+ * `color.<tone>.text` against `color.<tone>.soft` and `color.surface.base` for every tone and categorical colour, and `color.text.base` against `color.surface.base`, on the effective tree. A pair below 4.5:1 is a `SUI-THEME-CONTRAST` warning with both
  * state paths. Every `color.data.*` colour is checked against `color.surface.base` at 3:1 the same way. A pair that
  * does not resolve to opaque literal colours is skipped
  */
@@ -130,6 +130,9 @@ export function checkContrast(effectiveTree: TokenTree): BuildError[] {
     for (const n of CATEGORIES) pairs.push([`color.data.categorical.${n}.base`, `color.data.categorical.${n}.on`]);
     for (const tone of TONES) pairs.push(['color.text.base', `color.${tone}.soft`]);
     for (const n of CATEGORIES) pairs.push(['color.text.base', `color.data.categorical.${n}.soft`]);
+    for (const tone of [...TONES.map((tone) => `color.${tone}`), ...CATEGORIES.map((n) => `color.data.categorical.${n}`)]) {
+        pairs.push([`${tone}.text`, `${tone}.soft`], [`${tone}.text`, 'color.surface.base']);
+    }
     pairs.push(['color.text.base', 'color.surface.base']);
 
     const limits = new Map<string, number>();

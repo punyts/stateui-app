@@ -56,7 +56,7 @@ describe('default token tree', () => {
         const color = DEFAULT_TOKENS.color as TokenTree;
 
         for (const tone of ['neutral', 'accent', 'secondary', 'tertiary', 'danger', 'warning', 'success', 'info']) {
-            expect(Object.keys(color[tone] as TokenTree).sort()).toEqual(['base', 'on', 'soft']);
+            expect(Object.keys(color[tone] as TokenTree).sort()).toEqual(['base', 'on', 'soft', 'text']);
         }
     });
 
@@ -443,7 +443,7 @@ describe('contrast', () => {
     });
 
     it('should warn for a failing pair with both paths', () => {
-        const effective = mergeOverDefaults({ color: { accent: { base: '#aaaaaa', on: '#ffffff' } } });
+        const effective = mergeOverDefaults({ color: { accent: { base: '#aaaaaa', on: '#ffffff', text: '#000000' } } });
 
         const warnings = checkContrast(effective);
 
@@ -454,6 +454,33 @@ describe('contrast', () => {
             statePath: '$.theme.tokens.color.accent.base'
         });
         expect(warnings[0]?.message).toContain('$.theme.tokens.color.accent.on');
+    });
+
+    it('should take a tone\'s base as its text when a theme sets the base alone, and warn when that text does not read on its soft fill or the page', () => {
+        // Arrange
+        const effective = mergeOverDefaults({ color: { accent: { base: '#aaaaaa', on: '#000000' } } });
+
+        // Act
+        const warnings = checkContrast(effective);
+
+        // Assert
+        expect((effective.color as TokenTree)['accent']).toMatchObject({ text: '{color.accent.base}' });
+        expect(warnings.filter((warning) => warning.statePath === '$.theme.tokens.color.accent.text').map((warning) => warning.message.match(/and (\S+)/)?.[1])).toEqual([
+            '$.theme.tokens.color.accent.soft',
+            '$.theme.tokens.color.surface.base'
+        ]);
+    });
+
+    it('should keep the text a theme sets beside its base', () => {
+        // Arrange
+        const tree = { color: { accent: { base: '#aaaaaa', on: '#000000', text: '#1f2937' } } };
+
+        // Act
+        const effective = mergeOverDefaults(tree);
+
+        // Assert
+        expect((effective.color as TokenTree)['accent']).toMatchObject({ text: '#1f2937' });
+        expect(checkContrast(effective).filter((warning) => warning.statePath === '$.theme.tokens.color.accent.text')).toEqual([]);
     });
 
     it('should follow references to literals and warn on text over surface', () => {
