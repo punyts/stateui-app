@@ -183,8 +183,8 @@ function reportUnknown(walk: Walk, shape: Shape, name: string, path: string): vo
 function checkApplies(properties: Record<string, PropertyShape>, present: ReadonlySet<string>, linked: ReadonlySet<string>, values: JsonObject, base: string, walk: Walk): void {
     const valueOf = (name: string): unknown => (linked.has(name) ? LINKED : Object.hasOwn(values, name) ? values[name] : properties[name]?.default);
     for (const name of present) {
-        // A node merged with its component's defaults holds every property: only a value other than the default is set
-        if (properties[name]?.appliesWhen === undefined || JSON.stringify(values[name]) === JSON.stringify(properties[name].default) || propertyApplies(name, properties as never, valueOf)) continue;
+        // A node merged with its component's defaults holds every property but the themed ones: only a value other than the default is set
+        if (properties[name]?.appliesWhen === undefined || JSON.stringify(values[name] ?? properties[name].default) === JSON.stringify(properties[name].default) || propertyApplies(name, properties as never, valueOf)) continue;
         const path = `${base}.${name}`;
         walk.errors.push(buildError('SUI-STATE-UNUSED', { name, path, statePath: path, component: walk.component, other: properties[name].appliesWhen!.map((condition) => condition.property).join(', ') }));
     }

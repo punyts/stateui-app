@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **An unset themed property that applies only sometimes is no longer reported as unused.** Fix: a node holds no
+  default for a themed property, so `SUI-STATE-UNUSED` took a button's unset or linked `iconPosition` for a value set
+  while it has no `icon`. A missing value now counts as the default. Test: statenet's `src/edge/http/linkSweep.test.ts`.
 - **The inspector's sections write only what changed and keep typed text only where it is the node's own.** Fix: a
   layout setting left as it is writes nothing (`layoutSection`); `keepTyped` is on the node's own Text field and not
   on its translations, so a refused translation shows the app's text again; a list needs `selectable` single or none
