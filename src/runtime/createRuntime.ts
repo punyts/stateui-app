@@ -8,7 +8,7 @@ import { appIconNames } from '../core/icons/appIcons.js';
 import type { BuildError } from '../core/errors/index.js';
 import { entryShape } from '../core/resolve/index.js';
 import type { ComponentLibrary } from '../core/resolve/index.js';
-import { isNodeValue } from '../core/resolve/merge.js';
+import { isNodeValue, isObject as isJsonObject } from '../core/resolve/merge.js';
 import type { FunctionCatalog } from '../core/functions/index.js';
 import type { ComponentOverlays } from '../core/locale/index.js';
 import { THEME_KEY, themeOverlays, themeSource } from '../core/theme/index.js';
@@ -57,7 +57,8 @@ import { runCommandMessage } from './runCommandMessage.js';
 import { isRuntimeProperty } from './runtimeProperties.js';
 import { validateMessage } from './validate.js';
 import { noRequests, pageBrowser, pageLeave, pageOpen, pageRequests } from '../dom/mount/requests.js';
-import type { LiveAdapter, LogicRequestAdapter } from '../core/logic/types.js';
+import type { LiveAdapter, LogicBrowserAdapter, LogicRequestAdapter } from '../core/logic/types.js';
+import { isIconsMap } from './icons.js';
 
 const STEP_NAME = 'runtime-load';
 const ICONS_PATH = '$.runtime.icons';
@@ -433,6 +434,22 @@ export function createRuntime(options: RuntimeCoreOptions): RuntimeCore {
         mounted = undefined;
     }
 
+    /**
+     * The page's browser adapter with `icons`, which this runtime answers itself: the request's path data by name, as
+     * an icons map (`isIconsMap`), written to `$.runtime.icons` as the host's are; a request that is no such map fails
+     */
+    function withIcons(browser: LogicBrowserAdapter): LogicBrowserAdapter {
+        return (kind, request, signal) => {
+            if (kind !== 'icons') return browser(kind, request, signal);
+            const asked = isJsonObject(request) && isJsonObject(request['icons']) ? request['icons'] : undefined;
+            const icons = asked === undefined ? undefined : Object.fromEntries(Object.entries(asked).map(([name, d]) => [name, { outline: [d] }]));
+            const store = mounted?.store;
+            if (icons === undefined || !isIconsMap(icons) || store === undefined) return Promise.reject(new Error('The icons asked for are not icons'));
+            writeIcons(store, icons);
+            return Promise.resolve({ value: true });
+        };
+    }
+
     /** Writes the host's icons to `$.runtime.icons`, all but those the document carries of its own, which win */
     function writeIcons(store: NonNullable<MountedApp['store']>, icons: IconsMap): void {
         for (const [name, icon] of Object.entries(icons)) if (!documentIcons.has(name)) store.set(`${ICONS_PATH}.${name}`, icon as never);
@@ -465,7 +482,7 @@ export function createRuntime(options: RuntimeCoreOptions): RuntimeCore {
         // The page itself has the window: it leaves the page, opens tabs, writes the clipboard and keeps values
         const leave = options.window === true ? pageLeave(host) : undefined;
         const open = options.window === true ? pageOpen(host) : undefined;
-        const windowed = options.window === true ? { ...(leave !== undefined && { leave }), ...(open !== undefined && { open }), browser: pageBrowser(host, options.live) } : undefined;
+        const windowed = options.window === true ? { ...(leave !== undefined && { leave }), ...(open !== undefined && { open }), browser: withIcons(pageBrowser(host, options.live)) } : undefined;
         const pageLocale = mountSteps().find(([name]) => name === LOCALE_STEP_NAME)?.[1];
         const unregisterLocale = registerMountStep(LOCALE_STEP_NAME, localeStep.step);
         const unregister = registerMountStep(STEP_NAME, {

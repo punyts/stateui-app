@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **An `icons` browser effect.** `BROWSER_EFFECTS` gains `icons`: the runtime's window adapter adds the request's
+  `icons` (path data `d` by name) to `$.runtime.icons` and answers `true`; a map that is not one is refused. The
+  editor's own icons arrive through it. Test: magnetic's `test/systemSeed.test.ts` (the seed's effect validates).
+
 - **A `live` browser effect.** `BROWSER_EFFECTS` gains `live`: the engine hands the request to the page's
   `LiveAdapter` (`RuntimeOptions.live`, passed on by `pageBrowser(host, live)`) and answers what it answers; without
   an adapter it fails. An editor asks the live app it shows through it. Covered by `src/core/logic/browserEffect.test.ts`.

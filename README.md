@@ -604,7 +604,8 @@ see Functions below) for the rest. A cell sets a value in state; listeners (rule
   entry holding `entry`, and `back: true` goes back. A page-mounted app (`window`) hears Back and Forward as the app
   event `address.moved` with the `PageAddress` it moved to; `live` hands the request to the page's `LiveAdapter`
   (`RuntimeOptions.live`, which a page that shows a live app passes, such as an editor's host) and answers what it
-  answers, and fails without one. It takes no `run`, `route`, `method`, `records`,
+  answers, and fails without one; `icons` adds the request's `icons` (path data by name) to the page's icons
+  (`$.runtime.icons`) and answers `true`. It takes no `run`, `route`, `method`, `records`,
   `window` or `cache` (`SUI-LOGIC-SHAPE`), and like a request effect it runs in the browser (`SUI-LOGIC-RUNS`). The
   engine calls the host's `browser(kind, request, signal)` adapter (`LogicBrowserAdapter`); without one it fails.
   `mountApp` passes `MountOptions.browser`, by default `pageBrowser` of the page's window (its clipboard, and its

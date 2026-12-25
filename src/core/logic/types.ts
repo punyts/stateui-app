@@ -184,9 +184,10 @@ export type RequestMethod = (typeof REQUEST_METHODS)[number];
  * replaces the history's entry, or with `push: true` adds one that holds the request's `entry`; one with `back: true`
  * goes back an entry. Each answers the address (`PageAddress`) as it is then. Back and Forward raise `address.moved`;
  * `live` asks the page's host about the live app the page runs beside the app (an editor's): the host answers it
- * (`LiveAdapter`), and an app with no such host fails it
+ * (`LiveAdapter`), and an app with no such host fails it; `icons` adds the request's `icons` (path data, `d`, by
+ * icon name) to the icons the app draws with (`$.runtime.icons`), all but the document's own, and answers `true`
  */
-export const BROWSER_EFFECTS = ['clipboard', 'kept', 'address', 'live'] as const;
+export const BROWSER_EFFECTS = ['clipboard', 'kept', 'address', 'live', 'icons'] as const;
 
 /**
  * The page host's answer to a `live` browser effect: what the request asks of the live app the page runs (the host's
