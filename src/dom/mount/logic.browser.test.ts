@@ -121,6 +121,28 @@ describe('browser logic', () => {
         expect(app.store!.get('$.app.children.count.text')).toBe('****');
     });
 
+    it('should run a compute and a rule on a change of a working value', async () => {
+        // Arrange
+        host = document_().body.appendChild(document_().createElement('div'));
+        const logic = {
+            work: { qty: 0, count: 0 },
+            computes: { double: { inputs: { qty: '$.work.qty' }, run: '$.functions.host.double', outputs: { out: '$.work.count' } } },
+            rules: { label: { when: { path: '$.work.count' }, do: [{ command: 'set', target: '#count.text', value: '{{ $.work.count }} items' }] } }
+        };
+        app = mountApp(host, documentWith(logic), library, {}, {
+            functions: [catalogOf('host', [loaded('$.functions.host.double', 'compute', (({ qty }) => ({ out: typeof qty === 'number' ? qty * 2 : 0 })) as LogicComputeFunction)])]
+        });
+        await flush();
+
+        // Act
+        app.store!.set('$.work.qty' as never, 3 as never);
+        await flush();
+
+        // Assert
+        expect(app.store!.get('$.work.count' as never)).toBe(6);
+        expect(app.store!.get('$.app.children.count.text')).toBe('6 items');
+    });
+
     it('should run the effect functions of the catalogs it is given', async () => {
         // Arrange
         host = document_().body.appendChild(document_().createElement('div'));

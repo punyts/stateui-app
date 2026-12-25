@@ -8,6 +8,9 @@
   none, `logicFor` gives both sides the working values, `$.work` is a root logic may watch and write
   (`SUI-LOGIC-PATH`), and a mounted app's state starts with `work: {}`. A name that is not a word is refused.
   It never syncs: each side keeps its own. Tests: `logic.test.ts` (working values), `runs.test.ts`.
+- **A mounted app's logic hears its working values.** Fix: the mount watched `$.app`, `$.data` and `$.raised` only,
+  so a rule, machine or compute triggered by a `$.work` path never ran in the page. Covered by
+  `src/dom/mount/logic.browser.test.ts` ("should run a compute and a rule on a change of a working value").
 - **Browser effects run in the browser and need the window.** Fix: a browser effect without `runs` went to the server
   side of a Full-mode app; a runtime for an app that is not the page got the window's adapters in a frame; `icons`
   outside a runtime and any unknown kind fell into `kept`; `back: true` answered the address before it moved and now
@@ -19,7 +22,8 @@
 - **A `live` browser effect.** `BROWSER_EFFECTS` gains `live`: the engine hands the request to the page's
   `LiveAdapter` (`RuntimeOptions.live`, passed on by `pageBrowser(host, live)`) and answers what it answers; without
   an adapter it fails. An editor asks the live app it shows through it. Covered by `src/core/logic/browserEffect.test.ts`.
-- **The core gate makes room for a panel's `measure`.** `CORE_GZIP_LIMIT` is 270,500 bytes (core measured 270,221).
+- **The core gate makes room for a panel's `measure` and the theme's presentation.** `CORE_GZIP_LIMIT` is 274,000
+  bytes (core measured 273,410).
   Covered by the runtime bundle's build.
 
 - **Logic reads and moves the page's address.** The browser effect `address` answers the page's address

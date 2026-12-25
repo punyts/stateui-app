@@ -11,8 +11,11 @@ import { installBrowserLogic } from './browserLogic.js';
 import { isRoutePath, writeRoute } from './screens.js';
 import type { AppDocument, JsonValue, Node } from '../../core/types.js';
 
-/** The events nodes raise (`$.raised`, dom/on/raised.ts) are watched too, so a rule or machine triggers on one */
-const WATCHED = ['$.app.$all', '$.data.$all', '$.raised.$all'];
+/**
+ * The logic's working values (`$.work`) and the events nodes raise (`$.raised`, dom/on/raised.ts) are watched too, so
+ * a rule, machine or compute triggers on one
+ */
+const WATCHED = ['$.app.$all', '$.data.$all', '$.work.$all', '$.raised.$all'];
 /** Also watched in an app with screens */
 const SCREEN_WATCHED = ['$.screens.$all', '$.route.$all'];
 const WRITE = { origin: LOGIC_ORIGIN };
