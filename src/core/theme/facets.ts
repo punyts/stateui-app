@@ -6,9 +6,14 @@ import { isColorRoleReference } from './diagram.js';
 import { isColor } from './value.js';
 import { mergeTokenTrees } from './overlays/catalog.js';
 import type { OverlayKind } from './overlays/types.js';
+import { mergePresentation } from './presentation.js';
+import type { Presentation } from './presentation.js';
 
-/** The kinds of facet, in the order a theme applies them; facets own disjoint token groups, so the order changes nothing */
-export const FACET_KINDS = ['palette', 'typography', 'spacing', 'shape', 'elevation', 'motion', 'material', 'diagram'] as const;
+/**
+ * The kinds of facet, in the order a theme applies them; facets own disjoint token groups, so the order changes nothing.
+ * A `presentation` facet holds no tokens: it holds the defaults of the properties a theme may set
+ */
+export const FACET_KINDS = ['palette', 'typography', 'spacing', 'shape', 'elevation', 'motion', 'material', 'diagram', 'presentation'] as const;
 
 export type FacetKind = (typeof FACET_KINDS)[number];
 
@@ -24,7 +29,8 @@ export const FACET_GROUPS: Readonly<Record<FacetKind, readonly string[]>> = {
     elevation: ['elevation'],
     motion: ['motion'],
     material: ['material'],
-    diagram: ['diagram']
+    diagram: ['diagram'],
+    presentation: []
 };
 
 /** The overlay kinds each kind of facet may carry */
@@ -36,12 +42,13 @@ export const FACET_OVERLAYS: Readonly<Record<FacetKind, readonly OverlayKind[]>>
     elevation: ['mode'],
     motion: ['motion'],
     material: [],
-    diagram: []
+    diagram: [],
+    presentation: []
 };
 
 /** The reasons `SUI-THEME-FACET` gives; fixed phrases, never content */
 export const FACET_REASONS = {
-    kind: 'facet must be one of palette, typography, spacing, shape, elevation, motion, material, diagram',
+    kind: 'facet must be one of palette, typography, spacing, shape, elevation, motion, material, diagram, presentation',
     roleOnly: 'a diagram facet gives each slot one reference to a color role',
     group: 'token outside the facet\'s groups',
     overlay: 'overlay kind the facet may not carry',
@@ -60,12 +67,17 @@ export interface FacetedTheme {
     facets?: unknown;
     tokens?: unknown;
     overlays?: unknown;
+    shared?: unknown;
+    components?: unknown;
+    narrow?: unknown;
 }
 
 /** The tokens and overlays a theme gives once its facets are applied */
 export interface ResolvedTheme {
     tokens: JsonObject;
     overlays?: Record<string, { kind: string; tokens: JsonObject }>;
+    /** The defaults of the properties the theme sets, its presentation facet's with its own over them */
+    presentation?: Presentation;
 }
 
 export interface ThemeResolution {
@@ -202,6 +214,7 @@ export function resolveTheme(name: string, theme: FacetedTheme, themes: Readonly
         }
     };
     const named = isTree(theme.facets) && theme.facet === undefined ? theme.facets : {};
+    let presentationFacet: FacetedTheme | undefined;
     for (const kind of FACET_KINDS) {
         const facet = named[kind];
         if (typeof facet !== 'string' || !Object.hasOwn(themes, facet)) continue;
@@ -211,6 +224,7 @@ export function resolveTheme(name: string, theme: FacetedTheme, themes: Readonly
             continue;
         }
         facets.push(facet);
+        if (kind === 'presentation') presentationFacet = part;
         if (isTree(part.tokens)) trees.push(part.tokens);
         addOverlays(part);
     }
@@ -220,7 +234,9 @@ export function resolveTheme(name: string, theme: FacetedTheme, themes: Readonly
     }
     addOverlays(theme);
     const tokens = mergeTokenTrees(...trees.map(cloneTree));
-    return { theme: { tokens, ...(Object.keys(overlays).length > 0 && { overlays }) }, facets, errors };
+    // A theme that is itself a presentation facet gives its own presentation, as the one facet of a probe theme does
+    const presentation = mergePresentation(presentationFacet, theme.facet === undefined || theme.facet === 'presentation' ? theme : undefined);
+    return { theme: { tokens, ...(Object.keys(overlays).length > 0 && { overlays }), ...(presentation !== undefined && { presentation }) }, facets, errors };
 }
 
 /** `tree` without the leaves `own` sets: a copy, pruned of groups left empty */

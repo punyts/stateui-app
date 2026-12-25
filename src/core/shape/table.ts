@@ -110,6 +110,8 @@ const SHAPE_RESERVED: readonly string[] = [
     RESERVED_KEYS.layout,
     RESERVED_KEYS.placement,
     RESERVED_KEYS.theme,
+    RESERVED_KEYS.presentation,
+    RESERVED_KEYS.suggested,
     RESERVED_KEYS.on
 ];
 
@@ -294,6 +296,34 @@ export const PROPERTY_KEYS: readonly KeyRule<PropertyDraft>[] = [
         }
     },
     {
+        name: 'themed',
+        type: 'boolean',
+        required: false,
+        rule(value, draft) {
+            if (value === true) draft.themed = true;
+        }
+    },
+    {
+        name: 'nodeOnly',
+        type: 'array',
+        required: false,
+        rule(value, draft, context) {
+            if ((value as JsonValue[]).length === 0) {
+                context.errors.push(invalid(context, 'nodeOnly'));
+                return;
+            }
+            draft.nodeOnly = value as JsonValue[];
+        }
+    },
+    {
+        name: 'subtree',
+        type: 'boolean',
+        required: false,
+        rule(value, draft) {
+            if (value === true) draft.subtree = true;
+        }
+    },
+    {
         name: 'row',
         type: 'boolean',
         required: false,
@@ -374,6 +404,11 @@ function checkCombination(draft: PropertyDraft, where: string, context: RuleCont
     if (draft.childComponents !== undefined && !types.includes('node')) problem('childComponents');
     if (draft.reflect && (context.nested || types.some((type) => NOT_REFLECTED.includes(type)))) problem('reflect');
     if (draft.runtime && (context.nested || draft.default === undefined || draft.required)) problem('runtime');
+    // A theme sets a reflected enum or boolean the node may leave unset; its node-only values are some of its values
+    const enumOrBoolean = draft.values !== undefined || (types.length === 1 && types[0] === 'boolean');
+    if (draft.themed && (!draft.reflect || draft.runtime || draft.required || !enumOrBoolean)) problem('themed');
+    if (draft.nodeOnly !== undefined && (!draft.themed || draft.values === undefined || !draft.nodeOnly.every((value) => draft.values!.includes(value)))) problem('nodeOnly');
+    if (draft.subtree && !draft.themed) problem('subtree');
     if (draft.exposed && !draft.runtime) problem('exposed');
     if ((draft.appliesWhen || draft.writtenOn || draft.part || draft.wording || draft.written) && context.nested) problem('appliesWhen');
     if (draft.writtenOn && (draft.runtime || draft.written)) problem('writtenOn');
@@ -500,6 +535,9 @@ const SHARED_ENTRY_KEYS: readonly KeyRule<SharedEntry>[] = [
     }
 ];
 
+/** The shared properties that say what a node means, which only the node sets: never `themed` */
+const NOT_THEMED: readonly SharedName[] = ['tone', 'category', 'textRole'];
+
 /** One `shared` entry: its default, and the part of the closed list the component paints (all of it when absent) */
 interface SharedEntry {
     default?: JsonValue;
@@ -517,6 +555,8 @@ function sharedProperty(name: SharedName, fallback: JsonValue | undefined, value
         validators: {},
         runtime: false,
         reflect: true,
+        // What a node means (its tone, its category, its text role) is the node's; how the app draws it a theme may set
+        ...(!NOT_THEMED.includes(name) && { themed: true as const }),
         row: false,
         exposed: false
     };

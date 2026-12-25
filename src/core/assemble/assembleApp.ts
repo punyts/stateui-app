@@ -2,6 +2,8 @@ import { isReported, report } from '@punyts/core';
 import type { AppBlueprint, AssetPart, DataBinding, IconAsset, ModelPart, PartKind, PartRef, ThemePart } from '../blueprint/types.js';
 import { facetError, isFacet, namedFacets, resolveTheme } from '../theme/facets.js';
 import type { ResolvedTheme } from '../theme/facets.js';
+import { presentationProblems } from '../theme/presentation.js';
+import { FIXED_KEY } from '../theme/suggest.js';
 import { REPORT, elapsed, reportClock } from '../report.js';
 import { buildError } from '../errors/index.js';
 import type { BuildError } from '../errors/index.js';
@@ -96,6 +98,7 @@ class Assembler {
         if (part !== undefined) {
             this.use('components', name);
             const tree = cloneJson(part.tree as unknown as JsonValue) as JsonObject;
+            if (part.fixed !== undefined && part.fixed.length > 0) tree[FIXED_KEY] = [...part.fixed];
             this.composed[name] = tree as Node;
             this.components(part.tree as unknown as JsonValue, `$.composed.${name}`);
             return;
@@ -300,12 +303,17 @@ export function assembleApp(blueprint: AppBlueprint, parts: PartSource, options:
         }
         const resolution = resolveTheme(name, part, parts.themes ?? {}, '$');
         for (const facet of resolution.facets) assembler.use('themes', facet);
+        // The presentation defaults are checked against the library in the part that holds them: the theme's own, its facet's
+        for (const holder of [name, ...resolution.facets.filter((facet) => (parts.themes?.[facet] as ThemePart | undefined)?.facet === 'presentation')]) {
+            const body = parts.themes?.[holder] as unknown as Record<string, unknown>;
+            for (const error of presentationProblems(holder, body, options.library)) assembler.errors.push({ ...error, part: { kind: 'themes', name: holder } });
+        }
         for (const { theme, ...error } of resolution.errors) assembler.errors.push({ ...error, part: { kind: 'themes', name: theme } });
         resolved.set(name, resolution.theme);
     });
     const first = themes[0] === undefined ? undefined : resolved.get(themes[0]);
     if (first !== undefined) {
-        document.theme = { tokens: first.tokens };
+        document.theme = { tokens: first.tokens, ...(first.presentation !== undefined && { presentation: first.presentation }) };
         if (first.overlays !== undefined) document.themes = cloneJson(first.overlays as unknown as JsonValue) as unknown as AppDocument['themes'];
     }
     const listed: NonNullable<AppDocument['appThemes']> = {};

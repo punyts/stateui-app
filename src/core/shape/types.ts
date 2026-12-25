@@ -145,6 +145,16 @@ export interface PropertyShape {
     runtime: boolean;
     /** True when `<sui-node>` writes the property as a host attribute */
     reflect: boolean;
+    /**
+     * True when a theme's presentation may set the property's default (docs/design/theme-presentation.md): a reflected
+     * enum or boolean that is not runtime. A node that leaves it unset shows the value chosen from its ancestors, the
+     * theme and its default, and its state holds no default
+     */
+    themed?: true;
+    /** The values of a themed property only a node may choose, never a theme (`titlePosition: hidden`) */
+    nodeOnly?: JsonValue[];
+    /** A themed property whose value a node sets is the default of the same property in the node's subtree (a form's `titlePosition`) */
+    subtree?: true;
     /** True when a `node` property (or a node field of a map item) is a row template, where `$row` is legal */
     row: boolean;
     /** True when the property is a runtime property other nodes may link to by node reference (`#orders.current`) */

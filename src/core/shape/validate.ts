@@ -20,6 +20,8 @@ const TREE_KEYS: readonly string[] = [
     RESERVED_KEYS.layout,
     RESERVED_KEYS.placement,
     RESERVED_KEYS.theme,
+    RESERVED_KEYS.presentation,
+    RESERVED_KEYS.suggested,
     RESERVED_KEYS.on
 ];
 

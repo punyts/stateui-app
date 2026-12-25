@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- **Themes set how components are presented: the `presentation` facet.** A presentation facet, or a theme, holds
+  `shared`, `components` and `narrow` defaults of the properties a shape marks `themed` (a reflected enum or boolean;
+  every shared articulation property except `tone`, `category` and `textRole`). `nodeOnly` lists values only a node may
+  choose, `subtree` passes a node's own value to its subtree (a form's `titlePosition`), and a node's `presentation`
+  sets defaults for its subtree. A node that leaves a themed property unset shows the nearest ancestor's default, the
+  theme's narrow default below the `sm` width (`$.theme.narrow`), its component and shared defaults, then the shape's;
+  themed defaults are no longer written into node state. Problems are `SUI-THEME-PRESENTATION`. Breaking: a node's
+  state holds no default for a themed property. Tests: `src/core/theme/presentation.test.ts`.
+- **A library part's look values are suggestions below the theme.** A composed component's tree is split when it is
+  expanded, and `suggestThemed` splits a pattern's tree: each themed value moves into its node's `suggested`, chosen
+  after the theme and before the shape's default. A part keeps a value as the node's by listing its path in `fixed`
+  (composed files, owner components and patterns). `presentation` and `suggested` are reserved node keys. Tests:
+  `src/core/theme/presentation.test.ts`, `src/core/convention/patterns.test.ts`.
 - **The logic's working values: `$.work`.** A logic document's `work` names the values the logic keeps while it
   works (a request about to be sent, an answer, a held value), each with the value it starts with; they live at
   `$.work.<name>`, beside `$.data`, which keeps only data. The engine writes each at start where the state has

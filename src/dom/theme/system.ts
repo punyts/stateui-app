@@ -1,3 +1,4 @@
+import { BREAKPOINTS } from '../../core/layout/breakpoints.js';
 import { SYSTEM, SYSTEM_KINDS } from '../../core/theme/index.js';
 
 /** The part of a `MediaQueryList` that following the system needs */
@@ -15,6 +16,7 @@ export interface SystemHooks {
 
 const DARK_QUERY = '(prefers-color-scheme: dark)';
 const REDUCED_QUERY = '(prefers-reduced-motion: reduce)';
+const NARROW_QUERY = `(width < ${String(BREAKPOINTS.sm)}px)`;
 
 function reader(hooks: SystemHooks): ((query: string) => MediaQueryLike) | undefined {
     if (hooks.matchMedia) return (query) => hooks.matchMedia!(query);
@@ -61,4 +63,12 @@ export function followSystem(hooks: SystemHooks, changed: (kind: string) => void
     return () => {
         for (const [list, listener] of queries) list.removeEventListener('change', listener);
     };
+}
+
+/**
+ * The query that is true while the app is narrower than the `sm` breakpoint, where a theme's `narrow` presentation
+ * defaults apply; undefined where there is no `matchMedia`
+ */
+export function narrowQuery(hooks: SystemHooks): MediaQueryLike | undefined {
+    return reader(hooks)?.(NARROW_QUERY);
 }

@@ -2,6 +2,7 @@ import type { Store, WriteOptions } from '@punyts/state';
 import type { NodeOptions } from '@punyts/stateui';
 import type { BuildError } from '../../core/errors/index.js';
 import type { ComponentToken } from '../../core/theme/index.js';
+import type { Presentation } from '../../core/theme/presentation.js';
 import type { ComponentLibrary } from '../../core/resolve/index.js';
 import type { LeaveAdapter, RouteState } from '../../core/route/index.js';
 import type { AppInstance } from '../../core/snapshot/index.js';
@@ -16,7 +17,14 @@ import type { SystemHooks } from '../theme/system.js';
 /** The shape of the store `mountApp` builds */
 export interface AppState {
     /** Every token value (the document's over the default tree) and the active overlay name per kind */
-    theme: { tokens: JsonObject; active: Record<string, string> };
+    theme: {
+        tokens: JsonObject;
+        active: Record<string, string>;
+        /** The active theme's presentation: the defaults of the properties it sets (docs/design/theme-presentation.md) */
+        presentation?: Presentation;
+        /** True while the app is narrower than the `sm` breakpoint, where the presentation's `narrow` defaults apply */
+        narrow?: boolean;
+    };
     /** A copy of the document's `data` */
     data: JsonObject;
     /** The document's locale; `"en"` when it gives none */

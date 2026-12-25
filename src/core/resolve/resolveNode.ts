@@ -4,6 +4,7 @@ import { buildDefaults } from '../shape/index.js';
 import type { Shape } from '../shape/index.js';
 import { RESERVED_KEYS } from '../types.js';
 import type { JsonObject, JsonValue, Node } from '../types.js';
+import { FIXED_KEY, fixedPaths, suggestThemed } from '../theme/suggest.js';
 import { cloneJson, isNodeValue, isObject, mergeValues } from './merge.js';
 import type { ComponentLibrary, DocumentComposed, LibraryEntry, ResolveOptions, ResolveResult } from './types.js';
 
@@ -112,8 +113,12 @@ class Resolver {
             return cloneJson(node);
         }
 
-        const tree: JsonObject = { ...entry.tree };
-        delete tree[EXPOSES];
+        // the tree's look values are its author's suggestions, chosen below the theme, except the paths it lists as fixed
+        const own: JsonObject = { ...entry.tree };
+        const fixed = fixedPaths(own[FIXED_KEY]) ?? [];
+        delete own[EXPOSES];
+        delete own[FIXED_KEY];
+        const tree: JsonObject = suggestThemed(own as Node, this.library, fixed);
         const overrides: JsonObject = { ...node };
         delete overrides[RESERVED_KEYS.component];
         const merged = mergeValues(tree, overrides, false, this.shapeOf);

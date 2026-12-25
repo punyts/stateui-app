@@ -4,7 +4,8 @@ import { REPORT, elapsed, reportClock } from '../report.js';
 import type { BuildError } from '../errors/index.js';
 import { appIconNames } from '../icons/appIcons.js';
 import { checkLimits } from '../limits.js';
-import { checkExposes, EXPOSES_KEY } from '../convention/composed.js';
+import { checkExposes, checkFixed, EXPOSES_KEY } from '../convention/composed.js';
+import { FIXED_KEY } from '../theme/suggest.js';
 import { resolveNode } from '../resolve/index.js';
 import type { ComponentLibrary, LibraryEntry } from '../resolve/index.js';
 import { isObject } from '../resolve/merge.js';
@@ -88,6 +89,7 @@ function runChecks(
         const path = `$.composed.${name}`;
         const own: JsonObject = { ...tree };
         delete own[EXPOSES_KEY];
+        delete own[FIXED_KEY];
         // The composed names were checked with the app node's resolution above
         const result = resolveNode(own as Node, library, composed, { path, checkNames: false });
         composedTrees[name] = { node: result.node, instances: result.instances };
@@ -99,6 +101,11 @@ function runChecks(
             for (const issue of checkExposes(tree[EXPOSES_KEY], own as Node, library, composed)) {
                 const where = issue.path === '' ? `${path}.${EXPOSES_KEY}` : `${path}.${EXPOSES_KEY}.${issue.path}`;
                 errors.push(buildError('SUI-DOC-EXPOSES', { key: issue.path === '' ? EXPOSES_KEY : issue.path, name: issue.reason, statePath: where }));
+            }
+        }
+        if (tree[FIXED_KEY] !== undefined) {
+            for (const issue of checkFixed(tree[FIXED_KEY], own as Node, library, composed)) {
+                errors.push(buildError('SUI-DOC-EXPOSES', { key: issue.path === '' ? FIXED_KEY : issue.path, name: issue.reason, statePath: `${path}.${FIXED_KEY}` }));
             }
         }
     }

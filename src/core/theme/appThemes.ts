@@ -4,6 +4,7 @@ import { SHIPPED_OVERLAYS } from './overlays/shipped.js';
 import { KIND_GROUPS, OVERLAY_KINDS, SYSTEM, SYSTEM_KINDS, isOverlayKind } from './overlays/types.js';
 import type { ThemeOverlays, TokenOverlay } from './overlays/types.js';
 import type { TokenTree } from './types.js';
+import type { Presentation } from './presentation.js';
 import { mergeOverDefaults } from './validate.js';
 
 /** The key of `$.theme.active` that names the active theme of an app with `appThemes` */
@@ -13,6 +14,8 @@ export const THEME_KEY = 'theme';
 export interface ThemeSource {
     tokens: JsonObject;
     overlays?: Record<string, ThemeOverlay>;
+    /** The defaults of the properties the theme sets */
+    presentation?: Presentation;
 }
 
 type ThemeDocument = Pick<AppDocument, 'theme' | 'themes' | 'appThemes'>;
@@ -42,9 +45,10 @@ export function startTheme(document: ThemeDocument, requested?: string): string 
 export function themeSource(document: ThemeDocument, name: string | undefined): ThemeSource {
     if (hasAppTheme(document, name)) {
         const entry = (document.appThemes as Record<string, ThemeSource>)[name] as ThemeSource;
-        return { tokens: entry.tokens ?? {}, ...(entry.overlays === undefined ? {} : { overlays: entry.overlays }) };
+        return { tokens: entry.tokens ?? {}, ...(entry.overlays === undefined ? {} : { overlays: entry.overlays }), ...(entry.presentation === undefined ? {} : { presentation: entry.presentation }) };
     }
-    return { tokens: document.theme?.tokens ?? {}, ...(document.themes === undefined ? {} : { overlays: document.themes }) };
+    const presentation = document.theme?.presentation;
+    return { tokens: document.theme?.tokens ?? {}, ...(document.themes === undefined ? {} : { overlays: document.themes }), ...(presentation === undefined ? {} : { presentation }) };
 }
 
 /** How a refused theme name names the app's themes in `SUI-STATE-INVALID` */

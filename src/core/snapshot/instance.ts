@@ -42,7 +42,7 @@ export interface LaidInstance {
 }
 
 /** The keys of a node that belong to the definition, never to an instance */
-const STRUCTURE: readonly string[] = [RESERVED_KEYS.component, RESERVED_KEYS.layout, RESERVED_KEYS.placement, RESERVED_KEYS.theme, RESERVED_KEYS.on];
+const STRUCTURE: readonly string[] = [RESERVED_KEYS.component, RESERVED_KEYS.layout, RESERVED_KEYS.placement, RESERVED_KEYS.theme, RESERVED_KEYS.presentation, RESERVED_KEYS.suggested, RESERVED_KEYS.on];
 
 /** The properties a component declares, by its name; undefined for a name it does not know */
 export type DeclaredProperties = (component: string) => ReadonlySet<string> | undefined;

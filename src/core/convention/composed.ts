@@ -4,6 +4,7 @@ import { entryShape, resolveNode } from '../resolve/index.js';
 import type { ComponentLibrary, DocumentComposed } from '../resolve/index.js';
 import { MAX_SUMMARY_LENGTH, categoryError, checkPurposes, isComponentCategory, isRuntimePackageName, packageError, purposesError } from '../shape/index.js';
 import type { ComponentCategory, RuntimePackageName, Shape } from '../shape/index.js';
+import { FIXED_KEY, fixedPaths } from '../theme/suggest.js';
 import { RESERVED_KEYS } from '../types.js';
 import type { JsonObject, JsonValue, Node } from '../types.js';
 
@@ -131,6 +132,17 @@ export function checkExposes(
     return issues;
 }
 
+/**
+ * Checks a `fixed` value against a default tree: a list of paths, each resolving in the tree as an exposed path does.
+ * The look values at those paths stay node values when the tree is expanded; its other look values are suggestions
+ */
+export function checkFixed(fixed: JsonValue, tree: Node, library: ComponentLibrary, composed: DocumentComposed = {}): ExposesIssue[] {
+    const paths = fixedPaths(fixed);
+    if (paths === undefined) return [{ path: '', reason: 'must be a list of paths' }];
+    const resolved = resolveNode(tree, library, composed, { path: '$' }).node;
+    return paths.filter((path) => !exposedPathResolves(resolved, path, library)).map((path) => ({ path, reason: 'does not resolve in the default tree' }));
+}
+
 /** The tree of a composed value without its `exposes` key */
 export function withoutExposes(tree: Node): Node {
     const { [EXPOSES_KEY]: _exposes, ...rest } = tree;
@@ -151,6 +163,8 @@ export function parseComposed(json: unknown, file: string): ParsedComposed {
     const { summary: _summary, category: _category, package: _package, purposes: _purposes, ...treeKeys } = withoutExposes(json as Node);
     const tree = treeKeys as Node;
     const { errors: searchErrors, ...search } = readSearchKeys(json, file);
+    // `fixed` stays in the tree, where the resolver reads it; its paths are checked with the library, as `exposes` are
+    if (json[FIXED_KEY] !== undefined && fixedPaths(json[FIXED_KEY]) === undefined) searchErrors.push(buildError('SUI-BUILD-EXPOSES', { file, key: FIXED_KEY, name: 'must be a list of paths' }));
     const raw = json[EXPOSES_KEY];
     if (raw === undefined) return { tree, exposes: [], ...search, errors: searchErrors };
     if (!isObject(raw)) {

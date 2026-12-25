@@ -1,4 +1,5 @@
 import { nearestNames } from '../assemble/nearest.js';
+import { nodePresentationProblems, nodeSuggestedProblems } from './presentation.js';
 import { buildError } from '../errors/index.js';
 import type { BuildError } from '../errors/index.js';
 import { entryShape } from '../resolve/index.js';
@@ -183,7 +184,17 @@ function walk(root: Node, rootPath: string, library: ComponentLibrary, visitNode
 export function validateNodeThemes(context: DocumentValidationContext, components: readonly ComponentToken[]): BuildError[] {
     const errors: BuildError[] = [];
     const types = typeTable(components);
-    const check = (node: Node, path: string): void => checkTheme(node, path, types, errors);
+    const check = (node: Node, path: string): void => {
+        checkTheme(node, path, types, errors);
+        // A node's presentation is the defaults of its subtree, checked against the library as a theme's are
+        if (Object.hasOwn(node, RESERVED_KEYS.presentation)) {
+            errors.push(...nodePresentationProblems(String(node.component), node[RESERVED_KEYS.presentation], `${path}.${RESERVED_KEYS.presentation}`, context.library));
+        }
+        // A node's suggested values are its own component's look values, chosen below the theme
+        if (Object.hasOwn(node, RESERVED_KEYS.suggested)) {
+            errors.push(...nodeSuggestedProblems(String(node.component), node[RESERVED_KEYS.suggested], `${path}.${RESERVED_KEYS.suggested}`, context.library));
+        }
+    };
     walk(context.tree.node, APP_PATH, context.library, check);
     for (const [name, tree] of Object.entries(context.screens ?? {})) walk(tree.node, `$.screens.${name}`, context.library, check);
     for (const [name, tree] of Object.entries(context.composed ?? {})) walk(tree.node, `$.composed.${name}`, context.library, check);

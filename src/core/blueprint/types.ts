@@ -1,3 +1,4 @@
+import type { PresentationDefaults } from '../theme/presentation.js';
 import type { Archetype } from '../archetype/archetypes.js';
 import type { RigFamilyName } from '../shape/rigs.js';
 import type { ExposedPath } from '../convention/composed.js';
@@ -149,6 +150,10 @@ export interface ThemePart {
     facets?: Partial<Record<FacetKind, string>>;
     tokens: JsonObject;
     overlays?: Record<string, ThemePartOverlay>;
+    /** The presentation defaults of a presentation facet or a theme (docs/design/theme-presentation.md) */
+    shared?: PresentationDefaults['shared'];
+    components?: PresentationDefaults['components'];
+    narrow?: PresentationDefaults;
 }
 
 /** A dataset a module needs, by the model its records follow */
@@ -433,6 +438,8 @@ export interface DatasetPart {
 export interface ComposedPart {
     tree: Node;
     exposes: ExposedPath[];
+    /** The paths of look values the tree means as node values; its other look values are suggestions below the theme (docs/design/theme-presentation.md) */
+    fixed?: string[];
     summary?: string;
     category?: ComponentCategory;
     purposes?: string[];
@@ -509,4 +516,6 @@ export interface PatternPart {
     tree: Node;
     slots: Record<string, PatternSlot>;
     params: Record<string, PatternParam>;
+    /** The paths of look values the tree means as node values; its other look values are suggestions below the theme (docs/design/theme-presentation.md) */
+    fixed?: string[];
 }

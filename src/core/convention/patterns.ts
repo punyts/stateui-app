@@ -11,10 +11,11 @@ import type { JsonObject, JsonValue, Node } from '../types.js';
 import { acceptsComponent } from '../validate/tree.js';
 import { exposedPathResolves } from './composed.js';
 import { validateOn } from '../on/validateOn.js';
+import { FIXED_KEY, fixedPaths } from '../theme/suggest.js';
 import { VERSION_KEY, versionProblems } from '../versions/hash.js';
 
 /** The keys of a `*.pattern.json`; `kind` may be left out, the folder names it */
-const PATTERN_KEYS = ['kind', 'summary', 'purposes', 'tree', 'slots', 'params', VERSION_KEY] as const;
+const PATTERN_KEYS = ['kind', 'summary', 'purposes', 'tree', 'slots', 'params', FIXED_KEY, VERSION_KEY] as const;
 const SLOT_KEYS = ['path', 'description'] as const;
 const PARAM_KEYS = ['type', 'default', 'required', 'paths', 'description', 'of', 'pick', 'rows', 'count', 'each'] as const;
 
@@ -213,10 +214,11 @@ class PatternReader {
 
 /**
  * Reads the JSON of a `*.pattern.json`: a `summary` of one line, three to eight `purposes`, a `tree` (a node), and
- * optional `slots` (name to `{ path, description }`) and `params` (name to `{ type, default?, required?, paths,
- * description }`, `type` one of `PATTERN_PARAM_TYPES`). `kind` comes from the pattern's folder; a `kind` key in the
- * file must agree. Every problem is a `SUI-PATTERN-SHAPE` naming its path; `pattern` is set only when there is none.
- * Whether the tree's nodes and paths are right needs the library: `checkPattern` does that
+ * optional `fixed` (the paths of look values it means as node values), `slots` (name to `{ path, description }`) and
+ * `params` (name to `{ type, default?, required?, paths, description }`, `type` one of `PATTERN_PARAM_TYPES`). `kind`
+ * comes from the pattern's folder; a `kind` key in the file must agree. Every problem is a `SUI-PATTERN-SHAPE` naming
+ * its path; `pattern` is set only when there is none. Whether the tree's nodes and paths are right needs the library:
+ * `checkPattern` does that
  */
 export function readPattern(json: unknown, file: string, kind: PatternKind): ReadPatternResult {
     const reader = new PatternReader(file);
@@ -234,9 +236,11 @@ export function readPattern(json: unknown, file: string, kind: PatternKind): Rea
     if (!isNode(json.tree)) reader.problem('$.tree', 'must be a node with a "component" name');
     const slots = reader.slots(json.slots);
     const params = reader.params(json.params);
+    const fixed = json[FIXED_KEY] === undefined ? undefined : fixedPaths(json[FIXED_KEY]);
+    if (json[FIXED_KEY] !== undefined && fixed === undefined) reader.problem(`$.${FIXED_KEY}`, 'must be a list of paths');
     if (reader.errors.length > 0) return { errors: reader.errors };
     return {
-        pattern: { kind, summary: json.summary as string, purposes: [...(json.purposes as string[])], tree: json.tree as Node, slots, params },
+        pattern: { kind, summary: json.summary as string, purposes: [...(json.purposes as string[])], tree: json.tree as Node, slots, params, ...(fixed !== undefined && fixed.length > 0 && { fixed: [...fixed] }) },
         errors: []
     };
 }
@@ -290,6 +294,9 @@ export function checkPattern(pattern: PatternPart, library: ComponentLibrary, fi
     }
     for (const [name, slot] of Object.entries(pattern.slots)) {
         if (!exposedPathResolves(resolved, slot.path, library)) problem(`$.slots.${name}.path`, `"${slot.path}" does not resolve in the tree`);
+    }
+    for (const [index, path] of (pattern.fixed ?? []).entries()) {
+        if (!exposedPathResolves(resolved, path, library)) problem(`$.${FIXED_KEY}.${index}`, `"${path}" does not resolve in the tree`);
     }
     for (const [name, param] of Object.entries(pattern.params)) {
         for (const [index, path] of param.paths.entries()) {

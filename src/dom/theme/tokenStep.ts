@@ -16,10 +16,12 @@ import {
     overlayError
 } from '../../core/theme/index.js';
 import type { ThemeSource } from '../../core/theme/index.js';
+import type { Presentation } from '../../core/theme/presentation.js';
 import type { JsonObject } from '../../core/types.js';
 import { registerMountStep } from '../mount/steps.js';
 import type { MountContext, StartedContext } from '../mount/types.js';
-import { followSystem, resolveSystem } from './system.js';
+import { followSystem, narrowQuery, resolveSystem } from './system.js';
+import { NARROW_PATH, PRESENTATION_PATH, presentationDefaults } from './presentation.js';
 
 /** The names `$.theme.active` holds unless the document gives others */
 export const DEFAULT_ACTIVE: Readonly<Record<string, string>> = { mode: 'light', brand: 'default', motion: 'full' };
@@ -107,6 +109,8 @@ function follow(context: StartedContext): () => void {
         const active = activeAfterSwitch(readActive(context), overlays, source.overlays);
         Object.assign(applied, resolveSystem(active, hooks));
         store.set(TOKENS_PATH, mountTokens(source, active, context) as never);
+        // The nodes that leave a themed property unset redraw from the new theme's presentation; nothing is written into them
+        store.set(PRESENTATION_PATH, cloneJson((source.presentation ?? {}) as unknown as JsonObject) as never);
         for (const kind of OVERLAY_KINDS) {
             if (store.get(`${ACTIVE_PATH}.${kind}`) !== active[kind]) store.set(`${ACTIVE_PATH}.${kind}`, active[kind] as never);
         }
@@ -117,8 +121,14 @@ function follow(context: StartedContext): () => void {
     if (theme !== undefined) listeners.push([`${ACTIVE_PATH}.${THEME_KEY}`, switchTheme]);
     for (const [path, listener] of listeners) store.on(path, listener);
     const stop = followSystem(hooks, sync);
+    const narrow = narrowQuery(hooks);
+    const onNarrow = (): void => {
+        if (narrow !== undefined && store.get(NARROW_PATH) !== narrow.matches) store.set(NARROW_PATH, narrow.matches as never);
+    };
+    narrow?.addEventListener('change', onNarrow);
     return () => {
         stop();
+        narrow?.removeEventListener('change', onNarrow);
         for (const [path, listener] of listeners) store.off(path, listener);
     };
 }
@@ -140,7 +150,15 @@ registerMountStep(THEME_STEP, {
         const active: Record<string, string> = { ...DEFAULT_ACTIVE, ...(document.theme?.active ?? {}), ...context.instanceActive };
         if (theme === undefined) delete active[THEME_KEY];
         else active[THEME_KEY] = theme;
-        context.state.theme = { tokens: mountTokens(themeSource(document, theme), active, context), active };
+        const source = themeSource(document, theme);
+        context.state.theme = {
+            tokens: mountTokens(source, active, context),
+            active,
+            presentation: cloneJson((source.presentation ?? {}) as unknown as JsonObject) as Presentation,
+            narrow: narrowQuery(context.hooks)?.matches === true
+        };
+        // A node that leaves a themed property unset shows the value its ancestors and the active theme choose
+        context.options.defaults = presentationDefaults(context.library);
         if (isReported(REPORT.mount)) report(REPORT.mount, 'Theme applied', { active: { ...active } });
     },
     start: follow

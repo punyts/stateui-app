@@ -1,3 +1,4 @@
+import type { Presentation } from './theme/presentation.js';
 import type { AppIcon } from './icons/appIcons.js';
 /** Any JSON value */
 export type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
@@ -20,11 +21,15 @@ export interface ThemeOverlay {
 export interface AppTheme {
     tokens: JsonObject;
     overlays?: Record<string, ThemeOverlay>;
+    /** The defaults of the properties the theme sets (docs/design/theme-presentation.md) */
+    presentation?: Presentation;
 }
 
 /** The theme part of a document: token values and the active overlay name per kind */
 export interface ThemeState {
     tokens?: JsonObject;
+    /** The active theme's presentation: the defaults of the properties it sets, read where each node is shown */
+    presentation?: Presentation;
     active?: Record<string, string>;
 }
 
@@ -130,6 +135,8 @@ export const RESERVED_KEYS = {
     layout: 'layout',
     placement: 'placement',
     theme: 'theme',
+    presentation: 'presentation',
+    suggested: 'suggested',
     on: 'on'
 } as const;
 
