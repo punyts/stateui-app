@@ -5,6 +5,7 @@ import { validatePaints, validateShapeLabels } from './paint.js';
 import { validateConnectors } from './connectors.js';
 import { validateFunctions } from './functions.js';
 import { validateSceneCount } from './scenes.js';
+import { validateAlikeScreens } from './alike.js';
 import { validateVectorImages } from './vector.js';
 import { validateSteps } from './steps.js';
 import type { DocumentValidator } from './types.js';
@@ -40,6 +41,7 @@ registerDocumentValidator('paint', validatePaints);
 registerDocumentValidator('label', validateShapeLabels);
 registerDocumentValidator('connectors', validateConnectors);
 registerDocumentValidator('scenes', validateSceneCount);
+registerDocumentValidator('alike', validateAlikeScreens);
 registerDocumentValidator('vector', validateVectorImages);
 // Keeps the logic validator's place in the order: the logic code registers it (core/logic/validator.ts), which the
 // `@punyts/stateui-app/core` barrel and the `logic` runtime package import; the browser runtime's `core` does not hold it

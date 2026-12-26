@@ -510,22 +510,37 @@ describe('pattern arrangements', () => {
         expect(singleErrors.map((error) => error.code)).toEqual(['SUI-PATTERN-SHAPE']);
     });
 
-    it('should refuse an arrangement that leaves out a slot or writes at a node the tree does not have', () => {
+    it('should refuse an arrangement that writes at a node the tree does not have', () => {
         // Arrange
         const json = arrangedJson();
-        ((json.arrangements as JsonObject)['two-up'] as JsonObject).writes = { 'children.actions': null, 'children.nothing.placement': { span: 2 } };
+        ((json.arrangements as JsonObject)['two-up'] as JsonObject).writes = { 'children.nothing.placement': { span: 2 } };
         const { pattern } = readPattern(json, FILE, 'screen');
 
         // Act
         const missing = checkPattern(pattern as PatternPart, LIBRARY, FILE);
-        ((json.arrangements as JsonObject)['two-up'] as JsonObject).writes = { 'children.actions': null };
-        const slotGone = checkPattern(readPattern(json, FILE, 'screen').pattern as PatternPart, LIBRARY, FILE);
         const good = checkPattern(readPattern(arrangedJson(), FILE, 'screen').pattern as PatternPart, LIBRARY, FILE);
 
         // Assert
         expect(missing.map((error) => error.message).join('\n')).toContain('"children.nothing" is not a node of the tree');
-        expect(slotGone.map((error) => error.message).join('\n')).toContain('$.arrangements.two-up');
         expect(good).toEqual([]);
+    });
+
+    it('should leave out the slots of a node an arrangement leaves out, and keep the others at their paths', () => {
+        // Arrange
+        const json = arrangedJson();
+        ((json.arrangements as JsonObject)['two-up'] as JsonObject).writes = { 'children.actions': null };
+        const { pattern } = readPattern(json, FILE, 'screen');
+
+        // Act
+        const errors = checkPattern(pattern as PatternPart, LIBRARY, FILE);
+        const stacked = applyPattern(pattern as PatternPart, { products: '$.data.items' }, undefined, 'stacked');
+        const twoUp = applyPattern(pattern as PatternPart, { products: '$.data.items' }, undefined, 'two-up');
+
+        // Assert
+        expect(errors).toEqual([]);
+        expect(Object.keys(twoUp.tree?.children as JsonObject)).not.toContain('actions');
+        expect(twoUp.slots).toEqual(stacked.slots.filter((slot) => !slot.path.startsWith('children.actions')));
+        expect(twoUp.slots.length).toBeLessThan(stacked.slots.length);
     });
 });
 

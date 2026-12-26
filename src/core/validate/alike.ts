@@ -1,0 +1,58 @@
+import { buildError } from '../errors/index.js';
+import type { BuildError } from '../errors/index.js';
+import { entryShape } from '../resolve/index.js';
+import type { ComponentLibrary } from '../resolve/index.js';
+import { nodeChildren } from '../shape/index.js';
+import type { Shape } from '../shape/index.js';
+import type { JsonObject, Node } from '../types.js';
+import type { DocumentValidationContext } from './types.js';
+
+/** How deep a screen's signature reads its tree: the root and two levels of children (docs/design/varied-screens.md) */
+export const SIGNATURE_DEPTH = 3;
+
+/** The fewest nodes a signature counts before two screens that share it are warned about; smaller screens are alike by nature */
+export const MIN_ALIKE_NODES = 6;
+
+function shapeOf(library: ComponentLibrary, component: string): Shape | undefined {
+    return Object.hasOwn(library, component) ? entryShape(library[component]) : undefined;
+}
+
+/**
+ * A screen's signature (docs/design/varied-screens.md): its tree to `SIGNATURE_DEPTH` levels, each node reduced to its
+ * component and its layout's type, in the order of its children, with keys, texts and every other value dropped, as
+ * `panel[column](text,panel[grid](card,card))`. Two screens with one signature are laid out alike. `nodes` counts the
+ * nodes it reads
+ */
+export function screenSignature(root: Node, library: ComponentLibrary, path = '$'): { signature: string; nodes: number } {
+    let nodes = 0;
+    const read = (node: Node, at: string, depth: number): string => {
+        nodes += 1;
+        const layout = node.layout as JsonObject | undefined;
+        const own = `${node.component}${typeof layout?.type === 'string' ? `[${layout.type}]` : ''}`;
+        if (depth >= SIGNATURE_DEPTH) return own;
+        const children = nodeChildren(node as JsonObject, at, shapeOf(library, node.component)).map((child) => read(child.node as Node, child.path, depth + 1));
+        return children.length === 0 ? own : `${own}(${children.join(',')})`;
+    };
+    const signature = read(root, path, 1);
+    return { signature, nodes };
+}
+
+/**
+ * The `alike` plug-in of `validateDocument`: a warning (`SUI-LAYOUT-ALIKE`) at each screen whose signature an earlier
+ * screen of the app already has, when it reads at least `MIN_ALIKE_NODES` nodes. Two screens on one pattern and
+ * arrangement look alike; the warning asks whether that is meant (a list of orders and a list of returns) or another
+ * arrangement or pattern fits one of them better
+ */
+export function validateAlikeScreens(context: DocumentValidationContext): BuildError[] {
+    const seen = new Map<string, string>();
+    const errors: BuildError[] = [];
+    for (const [name, tree] of Object.entries(context.screens ?? {})) {
+        const path = `$.screens.${name}`;
+        const { signature, nodes } = screenSignature(tree.node, context.library, path);
+        if (nodes < MIN_ALIKE_NODES) continue;
+        const first = seen.get(signature);
+        if (first === undefined) seen.set(signature, name);
+        else errors.push(buildError('SUI-LAYOUT-ALIKE', { path, name, other: first, statePath: path }));
+    }
+    return errors;
+}

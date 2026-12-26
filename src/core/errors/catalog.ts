@@ -63,6 +63,10 @@ export const ERROR_CATALOG = {
         template: 'One page at {path} shows {actual} scene3d nodes; Chromium keeps at most {limit} WebGL contexts per page, so the oldest scenes show their _fallback text',
         severity: 'warning'
     },
+    'SUI-LAYOUT-ALIKE': {
+        template: 'Screen "{name}" at {path} is laid out like screen "{other}" (the same components and layouts three levels deep): if they are not meant to look alike, give one of them another arrangement or pattern',
+        severity: 'warning'
+    },
     'SUI-NODE-UNKNOWN': { template: 'Unknown component "{component}" at {path}' },
     'SUI-NODE-CYCLE': { template: 'Composed component "{component}" contains itself at {path}' },
     'SUI-NODE-MISSING': { template: 'No node at {path}' },

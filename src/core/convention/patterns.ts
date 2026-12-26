@@ -363,7 +363,8 @@ export function checkPattern(pattern: PatternPart, library: ComponentLibrary, fi
         if (errors.length > 0) continue;
         const left = (path: string): boolean => !leftOut(path, arrangement);
         const params = Object.fromEntries(Object.entries(pattern.params).map(([key, param]) => [key, { ...param, paths: param.paths.filter(left), ...(param.rows !== undefined && { rows: param.rows.filter(left) }) }]));
-        const arranged: PatternPart = { ...pattern, tree: arrangedTree(pattern.tree, arrangement), params, fixed: (pattern.fixed ?? []).filter(left) };
+        const slots = Object.fromEntries(Object.entries(pattern.slots).filter(([, slot]) => left(slot.path)));
+        const arranged: PatternPart = { ...pattern, tree: arrangedTree(pattern.tree, arrangement), slots, params, fixed: (pattern.fixed ?? []).filter(left) };
         for (const error of checkPatternTree(arranged, library, file)) {
             errors.push(buildError('SUI-PATTERN-SHAPE', { file, path: `$.arrangements.${name}`, reason: `arranged, ${error.message}` }));
         }
@@ -573,7 +574,7 @@ const PARAM_ORDER: Readonly<Record<PatternParamType, number>> = { string: 0, num
 /**
  * Copies a pattern with its params: each given value, or the param's default, is written at every path of its param
  * in a copy of the tree, arranged by the named arrangement or else the first (a path in a node it leaves out is
- * skipped; an arrangement the pattern does not have is a `SUI-PATTERN-PARAM` naming it), and the slots come back as `{ name, path, description }`. With `models`, a `field`,
+ * skipped; an arrangement the pattern does not have is a `SUI-PATTERN-PARAM` naming it), and the slots come back as `{ name, path, description }`, less those in a node the arrangement leaves out. With `models`, a `field`,
  * `fields` or `codes` param reads the model of the dataset its `path` param binds: a given field or code the model
  * does not have is refused, and one left out takes the model's (its `pick`, its first `count` shown fields, or the
  * codes of its code field) before the param's default. A `fields` or `codes` param with `each` is written as an
@@ -669,7 +670,9 @@ export function applyPattern(pattern: PatternPart, values: Readonly<JsonObject> 
         for (const path of param.paths) if (!leftOut(path, chosenArrangement)) writeAt(tree, path, structuredClone(written) as JsonValue);
         if (param.type === 'field') for (const path of param.rows ?? []) if (!leftOut(path, chosenArrangement)) writeAt(tree, path, `$row.${value as string}`);
     }
-    const slots = Object.entries(pattern.slots).map(([name, slot]) => ({ name, path: slot.path, description: slot.description }));
+    const slots = Object.entries(pattern.slots)
+        .filter(([, slot]) => !leftOut(slot.path, chosenArrangement))
+        .map(([name, slot]) => ({ name, path: slot.path, description: slot.description }));
     if (errors.length > 0) return { slots, errors };
     return { tree, slots, errors };
 }
