@@ -18,8 +18,11 @@ import { VERSION_KEY, versionProblems } from '../versions/hash.js';
 const PATTERN_KEYS = ['kind', 'summary', 'purposes', 'tree', 'slots', 'params', 'arrangements', FIXED_KEY, VERSION_KEY] as const;
 const ARRANGEMENT_KEYS = ['summary', 'purposes', 'writes'] as const;
 
-/** The node keys an arrangement writes; a write at a node's own path is `null`, which leaves the node out */
-const ARRANGED_KEYS = ['layout', 'placement'] as const;
+/**
+ * The node keys an arrangement writes: a layout or placement object, or an `orientation` name (a menu's items in a
+ * column or a row); a write at a node's own path is `null`, which leaves the node out
+ */
+const ARRANGED_KEYS = ['layout', 'placement', 'orientation'] as const;
 
 /**
  * What an arrangement may not write, as each draws children in another order than the keyboard reaches them: a
@@ -198,10 +201,11 @@ class PatternReader {
                     if (arranged) this.problem(where, 'null leaves a node out: write it at the node\'s path, not its layout or placement');
                     continue;
                 }
-                if (!arranged || !isObject(write)) {
-                    this.problem(where, `writes a node's ${quoted(ARRANGED_KEYS)} as an object, or null at a node's path`);
+                if (key === 'orientation' ? typeof write !== 'string' : !arranged || !isObject(write)) {
+                    this.problem(where, `writes a node's layout or placement as an object, its orientation as a name, or null at a node's path`);
                     continue;
                 }
+                if (!isObject(write)) continue;
                 if (key === 'layout' && write.type === 'region') this.problem(where, 'a "region" layout draws its children by area, not in the order a keyboard reaches them');
                 const outOfOrder = key === 'placement' ? OUT_OF_ORDER_PLACEMENT.filter((name) => Object.hasOwn(write, name)) : [];
                 if (outOfOrder.length > 0) this.problem(where, `sets ${quoted(outOfOrder)}, which draws a child out of the order a keyboard reaches it`);
@@ -291,8 +295,8 @@ class PatternReader {
  * Reads the JSON of a `*.pattern.json`: a `summary` of one line, three to eight `purposes`, a `tree` (a node), and
  * optional `fixed` (the paths of look values it means as node values), `slots` (name to `{ path, description }`) and
  * `params` (name to `{ type, default?, required?, paths, description }`, `type` one of `PATTERN_PARAM_TYPES`) and
- * `arrangements` (two or more names to `{ summary, purposes, writes }`, each write a node's layout or placement, or null
- * at a node's path; never a placement's `order`, `col` or `row`, nor a `region` layout). `kind`
+ * `arrangements` (two or more names to `{ summary, purposes, writes }`, each write a node's layout, placement or
+ * orientation, or null at a node's path; never a placement's `order`, `col` or `row`, nor a `region` layout). `kind`
  * comes from the pattern's folder; a `kind` key in the file must agree. Every problem is a `SUI-PATTERN-SHAPE` naming
  * its path; `pattern` is set only when there is none. Whether the tree's nodes and paths are right needs the library:
  * `checkPattern` does that
@@ -355,7 +359,7 @@ export function checkPattern(pattern: PatternPart, library: ComponentLibrary, fi
     if (errors.length > 0) return errors;
     for (const [name, arrangement] of Object.entries(pattern.arrangements ?? {})) {
         for (const path of Object.keys(arrangement.writes)) {
-            const node = path.split('.').at(-1) === 'layout' || path.split('.').at(-1) === 'placement' ? path.split('.').slice(0, -1).join('.') : path;
+            const node = (ARRANGED_KEYS as readonly string[]).includes(path.split('.').at(-1) as string) ? path.split('.').slice(0, -1).join('.') : path;
             if (node !== '' && !exposedPathResolves(resolved, node, library)) {
                 errors.push(buildError('SUI-PATTERN-SHAPE', { file, path: `$.arrangements.${name}.writes.${path}`, reason: `"${node}" is not a node of the tree` }));
             }
@@ -372,7 +376,7 @@ export function checkPattern(pattern: PatternPart, library: ComponentLibrary, fi
     return errors;
 }
 
-/** A copy of a tree with an arrangement's writes made: a layout or placement replaced whole, a node at a null path left out */
+/** A copy of a tree with an arrangement's writes made: a layout, placement or orientation replaced whole, a node at a null path left out */
 export function arrangedTree(tree: Node, arrangement: PatternArrangement): Node {
     const copy = structuredClone(tree) as Node;
     for (const [path, write] of Object.entries(arrangement.writes)) {

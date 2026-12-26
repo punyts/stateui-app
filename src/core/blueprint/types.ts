@@ -513,7 +513,7 @@ export interface PatternModel {
 
 /**
  * A named alternative layout of a pattern's tree (docs/design/varied-screens.md): each of its writes is a node's
- * `layout` or `placement` at a path in the tree, replaced whole, or `null` at a node's path, which leaves that node
+ * `layout`, `placement` or `orientation` at a path in the tree, replaced whole, or `null` at a node's path, which leaves that node
  * out. It adds, renames and moves no node, so the slots keep their paths
  */
 export interface PatternArrangement {

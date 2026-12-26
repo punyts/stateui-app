@@ -525,6 +525,23 @@ describe('pattern arrangements', () => {
         expect(good).toEqual([]);
     });
 
+    it('should write an orientation an arrangement names, and refuse one that is not a name', () => {
+        // Arrange
+        const json = arrangedJson();
+        ((json.arrangements as JsonObject)['two-up'] as JsonObject).writes = { 'children.more.orientation': 'horizontal' };
+        const wrong = arrangedJson();
+        ((wrong.arrangements as JsonObject)['two-up'] as JsonObject).writes = { 'children.more.orientation': { type: 'row' } };
+        const { pattern } = readPattern(json, FILE, 'screen');
+
+        // Act
+        const twoUp = applyPattern(pattern as PatternPart, { products: '$.data.items' }, undefined, 'two-up');
+        const errors = readPattern(wrong, FILE, 'screen').errors.map((error) => error.message).join('\n');
+
+        // Assert
+        expect(((twoUp.tree?.children as JsonObject).more as JsonObject).orientation).toBe('horizontal');
+        expect(errors).toContain('its orientation as a name');
+    });
+
     it('should leave out the slots of a node an arrangement leaves out, and keep the others at their paths', () => {
         // Arrange
         const json = arrangedJson();
