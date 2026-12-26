@@ -47,6 +47,7 @@ export type {
     PatternParam,
     PatternParamType,
     PatternFieldPick,
+    PatternArrangement,
     PatternPart,
     PatternSlot,
     PersonBinding,

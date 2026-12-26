@@ -1,5 +1,5 @@
 import { PATTERN_FIELD_PICKS, PATTERN_KINDS, PATTERN_PARAM_TYPES } from '../blueprint/types.js';
-import type { PatternFieldPick, PatternKind, PatternModel, PatternParam, PatternParamType, PatternPart, PatternSlot } from '../blueprint/types.js';
+import type { PatternArrangement, PatternFieldPick, PatternKind, PatternModel, PatternParam, PatternParamType, PatternPart, PatternSlot } from '../blueprint/types.js';
 import { buildError } from '../errors/index.js';
 import type { BuildError } from '../errors/index.js';
 import { entryShape, resolveNode } from '../resolve/index.js';
@@ -15,9 +15,22 @@ import { FIXED_KEY, fixedPaths } from '../theme/suggest.js';
 import { VERSION_KEY, versionProblems } from '../versions/hash.js';
 
 /** The keys of a `*.pattern.json`; `kind` may be left out, the folder names it */
-const PATTERN_KEYS = ['kind', 'summary', 'purposes', 'tree', 'slots', 'params', FIXED_KEY, VERSION_KEY] as const;
+const PATTERN_KEYS = ['kind', 'summary', 'purposes', 'tree', 'slots', 'params', 'arrangements', FIXED_KEY, VERSION_KEY] as const;
+const ARRANGEMENT_KEYS = ['summary', 'purposes', 'writes'] as const;
+
+/** The node keys an arrangement writes; a write at a node's own path is `null`, which leaves the node out */
+const ARRANGED_KEYS = ['layout', 'placement'] as const;
+
+/**
+ * What an arrangement may not write, as each draws children in another order than the keyboard reaches them: a
+ * placement's `order`, a grid child's `col` and `row`, and a `region` layout
+ */
+const OUT_OF_ORDER_PLACEMENT = ['order', 'col', 'row'] as const;
+
+/** An arrangement name: a word in kebab case, such as `hero-figure` */
+const ARRANGEMENT_NAME = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 const SLOT_KEYS = ['path', 'description'] as const;
-const PARAM_KEYS = ['type', 'default', 'required', 'paths', 'description', 'of', 'pick', 'rows', 'count', 'each'] as const;
+const PARAM_KEYS = ['type', 'default', 'required', 'paths', 'description', 'of', 'pick', 'rows', 'count', 'each', 'options'] as const;
 
 /** A field name or code a `field`, `fields` or `codes` param holds */
 const NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
@@ -85,6 +98,7 @@ function quoted(keys: readonly string[]): string {
 export function fitsParamType(type: PatternParamType, value: JsonValue | undefined): boolean {
     switch (type) {
         case 'string':
+        case 'choice':
             return typeof value === 'string';
         case 'number':
             return typeof value === 'number' && Number.isFinite(value);
@@ -148,6 +162,56 @@ class PatternReader {
         return slots;
     }
 
+    arrangements(value: unknown): Record<string, PatternArrangement> | undefined {
+        if (value === undefined) return undefined;
+        const arrangements: Record<string, PatternArrangement> = {};
+        if (!isObject(value) || Object.keys(value).length < 2) {
+            this.problem('$.arrangements', 'must be an object of two or more arrangement names to { summary, purposes, writes }');
+            return arrangements;
+        }
+        for (const [name, arrangement] of Object.entries(value)) {
+            const at = `$.arrangements.${name}`;
+            if (!ARRANGEMENT_NAME.test(name)) this.problem(at, 'must be named in kebab case, such as "hero-figure"');
+            if (!isObject(arrangement)) {
+                this.problem(at, 'must be an object { summary, purposes, writes }');
+                continue;
+            }
+            this.unknownKeys(arrangement, ARRANGEMENT_KEYS, at);
+            const before = this.errors.length;
+            if (!oneLine(arrangement.summary, MAX_SUMMARY_LENGTH)) this.problem(`${at}.summary`, `must be one line of at most ${MAX_SUMMARY_LENGTH} characters`);
+            const purposes = checkPurposes(arrangement.purposes);
+            if (purposes !== undefined) this.problem(`${at}.purposes`, purposes);
+            const writes = arrangement.writes;
+            if (!isObject(writes)) {
+                this.problem(`${at}.writes`, 'must be an object of tree path to a layout, a placement or null');
+                continue;
+            }
+            for (const [path, write] of Object.entries(writes)) {
+                const where = `${at}.writes.${path}`;
+                if (!isTreePath(path)) {
+                    this.problem(where, 'must be a path in the tree');
+                    continue;
+                }
+                const key = path.split('.').at(-1) as string;
+                const arranged = (ARRANGED_KEYS as readonly string[]).includes(key);
+                if (write === null) {
+                    if (arranged) this.problem(where, 'null leaves a node out: write it at the node\'s path, not its layout or placement');
+                    continue;
+                }
+                if (!arranged || !isObject(write)) {
+                    this.problem(where, `writes a node's ${quoted(ARRANGED_KEYS)} as an object, or null at a node's path`);
+                    continue;
+                }
+                if (key === 'layout' && write.type === 'region') this.problem(where, 'a "region" layout draws its children by area, not in the order a keyboard reaches them');
+                const outOfOrder = key === 'placement' ? OUT_OF_ORDER_PLACEMENT.filter((name) => Object.hasOwn(write, name)) : [];
+                if (outOfOrder.length > 0) this.problem(where, `sets ${quoted(outOfOrder)}, which draws a child out of the order a keyboard reaches it`);
+            }
+            if (this.errors.length > before) continue;
+            arrangements[name] = { summary: arrangement.summary as string, purposes: [...(arrangement.purposes as string[])], writes: structuredClone(writes) };
+        }
+        return arrangements;
+    }
+
     params(value: unknown): Record<string, PatternParam> {
         const params: Record<string, PatternParam> = {};
         if (value === undefined) return params;
@@ -163,7 +227,7 @@ class PatternReader {
             }
             this.unknownKeys(param, PARAM_KEYS, at);
             const before = this.errors.length;
-            const { type, required, paths, description, of, pick, rows, count, each } = param;
+            const { type, required, paths, description, of, pick, rows, count, each, options } = param;
             if (!isParamType(type)) this.problem(`${at}.type`, `must be one of ${quoted(PATTERN_PARAM_TYPES)}`);
             const wants = isParamType(type) ? ofType(type) : undefined;
             if (wants === undefined && of !== undefined) this.problem(`${at}.of`, 'only a "field", "fields" or "codes" param names another');
@@ -184,8 +248,18 @@ class PatternReader {
                 this.problem(`${at}.each`, 'only a "fields" or "codes" param has an entry, an object');
             }
             if (required !== undefined && typeof required !== 'boolean') this.problem(`${at}.required`, 'must be true or false');
+            const isChoice = type === 'choice';
+            if (options !== undefined && !isChoice) this.problem(`${at}.options`, 'only a "choice" param has options');
+            if (isChoice && (!isObject(options) || Object.keys(options).length < 2 || !Object.values(options).every((option) => isObject(option) && Object.keys(option).every(isTreePath)))) {
+                this.problem(`${at}.options`, 'must be an object of two or more option names, each to the values it writes, tree path to value');
+            }
+            if (isChoice && isObject(options) && Object.hasOwn(param, 'default') && !(typeof param.default === 'string' && Object.hasOwn(options, param.default))) {
+                this.problem(`${at}.default`, 'must name one of the options');
+            }
             const hasRows = Array.isArray(rows) && rows.length > 0;
-            if (!Array.isArray(paths) || (paths.length === 0 && !hasRows) || !paths.every(isTreePath)) {
+            if (isChoice) {
+                if (!Array.isArray(paths) || paths.length > 0) this.problem(`${at}.paths`, 'a "choice" param writes its options\' values, so its paths are empty');
+            } else if (!Array.isArray(paths) || (paths.length === 0 && !hasRows) || !paths.every(isTreePath)) {
                 this.problem(`${at}.paths`, 'must list one or more paths in the tree, or none when rows lists some');
             }
             if (!oneLine(description)) this.problem(`${at}.description`, 'must be one line of text');
@@ -205,7 +279,8 @@ class PatternReader {
                 ...(pick !== undefined ? { pick: pick as PatternFieldPick } : {}),
                 ...(Array.isArray(rows) ? { rows: [...(rows as string[])] } : {}),
                 ...(count !== undefined ? { count: count as number } : {}),
-                ...(isObject(each) ? { each: structuredClone(each) } : {})
+                ...(isObject(each) ? { each: structuredClone(each) } : {}),
+                ...(isChoice && isObject(options) ? { options: structuredClone(options) as Record<string, Record<string, JsonValue>> } : {})
             };
         }
         return params;
@@ -215,7 +290,9 @@ class PatternReader {
 /**
  * Reads the JSON of a `*.pattern.json`: a `summary` of one line, three to eight `purposes`, a `tree` (a node), and
  * optional `fixed` (the paths of look values it means as node values), `slots` (name to `{ path, description }`) and
- * `params` (name to `{ type, default?, required?, paths, description }`, `type` one of `PATTERN_PARAM_TYPES`). `kind`
+ * `params` (name to `{ type, default?, required?, paths, description }`, `type` one of `PATTERN_PARAM_TYPES`) and
+ * `arrangements` (two or more names to `{ summary, purposes, writes }`, each write a node's layout or placement, or null
+ * at a node's path; never a placement's `order`, `col` or `row`, nor a `region` layout). `kind`
  * comes from the pattern's folder; a `kind` key in the file must agree. Every problem is a `SUI-PATTERN-SHAPE` naming
  * its path; `pattern` is set only when there is none. Whether the tree's nodes and paths are right needs the library:
  * `checkPattern` does that
@@ -236,11 +313,12 @@ export function readPattern(json: unknown, file: string, kind: PatternKind): Rea
     if (!isNode(json.tree)) reader.problem('$.tree', 'must be a node with a "component" name');
     const slots = reader.slots(json.slots);
     const params = reader.params(json.params);
+    const arrangements = reader.arrangements(json.arrangements);
     const fixed = json[FIXED_KEY] === undefined ? undefined : fixedPaths(json[FIXED_KEY]);
     if (json[FIXED_KEY] !== undefined && fixed === undefined) reader.problem(`$.${FIXED_KEY}`, 'must be a list of paths');
     if (reader.errors.length > 0) return { errors: reader.errors };
     return {
-        pattern: { kind, summary: json.summary as string, purposes: [...(json.purposes as string[])], tree: json.tree as Node, slots, params, ...(fixed !== undefined && fixed.length > 0 && { fixed: [...fixed] }) },
+        pattern: { kind, summary: json.summary as string, purposes: [...(json.purposes as string[])], tree: json.tree as Node, slots, params, ...(fixed !== undefined && fixed.length > 0 && { fixed: [...fixed] }), ...(arrangements !== undefined && { arrangements }) },
         errors: []
     };
 }
@@ -258,6 +336,67 @@ function shapeOf(library: ComponentLibrary, component: string): Shape | undefine
  * app and the app is validated. Each problem is a `SUI-PATTERN-SHAPE` naming its path below `$.tree`, `$.slots` or `$.params`
  */
 export function checkPattern(pattern: PatternPart, library: ComponentLibrary, file: string): BuildError[] {
+    const errors = checkPatternTree(pattern, library, file);
+    if (errors.length > 0) return errors;
+    const resolved = resolveNode(pattern.tree, library, {}, { path: '$.tree' }).node;
+    for (const [name, param] of Object.entries(pattern.params)) {
+        for (const [option, writes] of Object.entries(param.options ?? {})) {
+            const at = `$.params.${name}.options.${option}`;
+            const missing = Object.keys(writes).filter((path) => !exposedPathResolves(resolved, path, library));
+            for (const path of missing) errors.push(buildError('SUI-PATTERN-SHAPE', { file, path: `${at}.${path}`, reason: `"${path}" does not resolve in the tree` }));
+            if (missing.length > 0) continue;
+            const tree = structuredClone(pattern.tree) as Node;
+            for (const [path, value] of Object.entries(writes)) writeAt(tree, path, structuredClone(value));
+            for (const error of checkPatternTree({ ...pattern, tree }, library, file)) {
+                errors.push(buildError('SUI-PATTERN-SHAPE', { file, path: at, reason: `with this option, ${error.message}` }));
+            }
+        }
+    }
+    if (errors.length > 0) return errors;
+    for (const [name, arrangement] of Object.entries(pattern.arrangements ?? {})) {
+        for (const path of Object.keys(arrangement.writes)) {
+            const node = path.split('.').at(-1) === 'layout' || path.split('.').at(-1) === 'placement' ? path.split('.').slice(0, -1).join('.') : path;
+            if (node !== '' && !exposedPathResolves(resolved, node, library)) {
+                errors.push(buildError('SUI-PATTERN-SHAPE', { file, path: `$.arrangements.${name}.writes.${path}`, reason: `"${node}" is not a node of the tree` }));
+            }
+        }
+        if (errors.length > 0) continue;
+        const left = (path: string): boolean => !leftOut(path, arrangement);
+        const params = Object.fromEntries(Object.entries(pattern.params).map(([key, param]) => [key, { ...param, paths: param.paths.filter(left), ...(param.rows !== undefined && { rows: param.rows.filter(left) }) }]));
+        const arranged: PatternPart = { ...pattern, tree: arrangedTree(pattern.tree, arrangement), params, fixed: (pattern.fixed ?? []).filter(left) };
+        for (const error of checkPatternTree(arranged, library, file)) {
+            errors.push(buildError('SUI-PATTERN-SHAPE', { file, path: `$.arrangements.${name}`, reason: `arranged, ${error.message}` }));
+        }
+    }
+    return errors;
+}
+
+/** A copy of a tree with an arrangement's writes made: a layout or placement replaced whole, a node at a null path left out */
+export function arrangedTree(tree: Node, arrangement: PatternArrangement): Node {
+    const copy = structuredClone(tree) as Node;
+    for (const [path, write] of Object.entries(arrangement.writes)) {
+        if (write === null) removeAt(copy, path);
+        else writeAt(copy, path, structuredClone(write));
+    }
+    return copy;
+}
+
+/** True when a path is at or below a node an arrangement leaves out */
+function leftOut(path: string, arrangement: PatternArrangement | undefined): boolean {
+    if (arrangement === undefined) return false;
+    return Object.entries(arrangement.writes).some(([at, write]) => write === null && (path === at || path.startsWith(`${at}.`)));
+}
+
+/** Leaves out the value at a dotted path of a tree copy, when it is there */
+function removeAt(tree: JsonObject, path: string): void {
+    const segments = path.split('.');
+    let at: JsonValue | undefined = tree;
+    for (const segment of segments.slice(0, -1)) at = isObject(at) ? at[segment] : undefined;
+    if (isObject(at)) delete at[segments.at(-1) as string];
+}
+
+/** The checks of `checkPattern` on one tree: its nodes, and the slot, fixed and param paths in it */
+function checkPatternTree(pattern: PatternPart, library: ComponentLibrary, file: string): BuildError[] {
     const errors: BuildError[] = [];
     const problem = (path: string, reason: string): void => {
         errors.push(buildError('SUI-PATTERN-SHAPE', { file, path, reason }));
@@ -429,11 +568,12 @@ function labelOf(model: PatternModel | undefined, field: string): string {
 }
 
 /** The order params are written in: a param after the one its `of` names */
-const PARAM_ORDER: Readonly<Record<PatternParamType, number>> = { string: 0, number: 0, boolean: 0, path: 0, field: 1, fields: 1, codes: 2 };
+const PARAM_ORDER: Readonly<Record<PatternParamType, number>> = { string: 0, number: 0, boolean: 0, path: 0, choice: 0, field: 1, fields: 1, codes: 2 };
 
 /**
  * Copies a pattern with its params: each given value, or the param's default, is written at every path of its param
- * in a copy of the tree, and the slots come back as `{ name, path, description }`. With `models`, a `field`,
+ * in a copy of the tree, arranged by the named arrangement or else the first (a path in a node it leaves out is
+ * skipped; an arrangement the pattern does not have is a `SUI-PATTERN-PARAM` naming it), and the slots come back as `{ name, path, description }`. With `models`, a `field`,
  * `fields` or `codes` param reads the model of the dataset its `path` param binds: a given field or code the model
  * does not have is refused, and one left out takes the model's (its `pick`, its first `count` shown fields, or the
  * codes of its code field) before the param's default. A `fields` or `codes` param with `each` is written as an
@@ -441,8 +581,15 @@ const PARAM_ORDER: Readonly<Record<PatternParamType, number>> = { string: 0, num
  * missing required param and a value that does not fit its param's type are each a `SUI-PATTERN-PARAM` naming the
  * param, and then no tree comes back. The pattern is not changed
  */
-export function applyPattern(pattern: PatternPart, values: Readonly<JsonObject> = {}, models?: PatternModels): ApplyPatternResult {
+export function applyPattern(pattern: PatternPart, values: Readonly<JsonObject> = {}, models?: PatternModels, arrangement?: string): ApplyPatternResult {
     const errors: BuildError[] = [];
+    const arrangements = pattern.arrangements ?? {};
+    const names = Object.keys(arrangements);
+    if (arrangement !== undefined && !Object.hasOwn(arrangements, arrangement)) {
+        const reason = names.length === 0 ? `names "${arrangement}", but this pattern has no arrangements` : `names "${arrangement}", not an arrangement of this pattern (its arrangements are ${quoted(names)})`;
+        errors.push(buildError('SUI-PATTERN-PARAM', { name: 'arrangement', reason }));
+    }
+    const chosenArrangement = arrangements[arrangement ?? names[0] ?? ''];
     const known = Object.keys(pattern.params);
     for (const name of Object.keys(values)) {
         if (!Object.hasOwn(pattern.params, name)) {
@@ -450,7 +597,7 @@ export function applyPattern(pattern: PatternPart, values: Readonly<JsonObject> 
             errors.push(buildError('SUI-PATTERN-PARAM', { name, reason }));
         }
     }
-    const tree = structuredClone(pattern.tree) as Node;
+    const tree = chosenArrangement === undefined ? structuredClone(pattern.tree) as Node : arrangedTree(pattern.tree, chosenArrangement);
     const chosen = new Map<string, JsonValue>();
     const modelOf = (name: string | undefined): PatternModel | undefined => {
         const param = name === undefined ? undefined : pattern.params[name];
@@ -496,6 +643,16 @@ export function applyPattern(pattern: PatternPart, values: Readonly<JsonObject> 
             used.add(value);
             taken.set(param.of ?? '', used);
         }
+        if (param.type === 'choice') {
+            const writes = param.options?.[value as string];
+            if (writes === undefined) {
+                errors.push(buildError('SUI-PATTERN-PARAM', { name, reason: `must be one of ${quoted(Object.keys(param.options ?? {}))}` }));
+                continue;
+            }
+            chosen.set(name, value);
+            for (const [path, write] of Object.entries(writes)) if (!leftOut(path, chosenArrangement)) writeAt(tree, path, structuredClone(write));
+            continue;
+        }
         chosen.set(name, value);
         let written: JsonValue = value;
         if (param.each !== undefined && Array.isArray(value)) {
@@ -509,8 +666,8 @@ export function applyPattern(pattern: PatternPart, values: Readonly<JsonObject> 
                 return [key, entryOf(param.each as JsonObject, words, param.type === 'fields' ? optionsOf(model, key) : undefined) as JsonValue];
             }));
         }
-        for (const path of param.paths) writeAt(tree, path, structuredClone(written) as JsonValue);
-        if (param.type === 'field') for (const path of param.rows ?? []) writeAt(tree, path, `$row.${value as string}`);
+        for (const path of param.paths) if (!leftOut(path, chosenArrangement)) writeAt(tree, path, structuredClone(written) as JsonValue);
+        if (param.type === 'field') for (const path of param.rows ?? []) if (!leftOut(path, chosenArrangement)) writeAt(tree, path, `$row.${value as string}`);
     }
     const slots = Object.entries(pattern.slots).map(([name, slot]) => ({ name, path: slot.path, description: slot.description }));
     if (errors.length > 0) return { slots, errors };

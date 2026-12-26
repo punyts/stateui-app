@@ -465,9 +465,10 @@ export type PatternKind = (typeof PATTERN_KINDS)[number];
 /**
  * The types of a pattern param. `path` is a state path string, such as `$.data.products`. `field` is a field name of
  * the model of the dataset the `path` param its `of` names binds; `fields` an ordered list of them; `codes` an
- * ordered list of the codes of the code field the `field` param its `of` names
+ * ordered list of the codes of the code field the `field` param its `of` names. `choice` is the name of one of its
+ * `options`, each a set of node values written at their paths (a header drawn plain, as a band or as a display title)
  */
-export const PATTERN_PARAM_TYPES = ['string', 'number', 'boolean', 'path', 'field', 'fields', 'codes'] as const;
+export const PATTERN_PARAM_TYPES = ['string', 'number', 'boolean', 'path', 'field', 'fields', 'codes', 'choice'] as const;
 
 export type PatternParamType = (typeof PATTERN_PARAM_TYPES)[number];
 
@@ -501,11 +502,24 @@ export interface PatternParam {
      * field's codes as `{ code: { _label } }` (left out for any other field); without it the names are written as a list
      */
     each?: JsonObject;
+    /** `choice`: option name to the values it writes, tree path to value; its `paths` are empty */
+    options?: Record<string, Record<string, JsonValue>>;
 }
 
 /** What a pattern reads of a bound dataset's model: its fields in order, each with its type, its label and, for a code field, its codes and their labels in order */
 export interface PatternModel {
     fields: Record<string, { type: string; label?: string; required?: boolean; codes?: Record<string, string> }>;
+}
+
+/**
+ * A named alternative layout of a pattern's tree (docs/design/varied-screens.md): each of its writes is a node's
+ * `layout` or `placement` at a path in the tree, replaced whole, or `null` at a node's path, which leaves that node
+ * out. It adds, renames and moves no node, so the slots keep their paths
+ */
+export interface PatternArrangement {
+    summary: string;
+    purposes: string[];
+    writes: Record<string, JsonValue>;
 }
 
 /** A screen pattern (the `*.pattern.json` format); the kind stands in for a category */
@@ -518,4 +532,6 @@ export interface PatternPart {
     params: Record<string, PatternParam>;
     /** The paths of look values the tree means as node values; its other look values are suggestions below the theme (docs/design/theme-presentation.md) */
     fixed?: string[];
+    /** Named alternative layouts of the tree in order; the first is applied when none is named (docs/design/varied-screens.md) */
+    arrangements?: Record<string, PatternArrangement>;
 }

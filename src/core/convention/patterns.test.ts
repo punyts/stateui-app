@@ -128,7 +128,7 @@ describe('readPattern', () => {
 
     it('should name the allowed keys for an unknown key', () => {
         expect(problems({ ...screenJson(), layout: 'grid' })).toEqual([
-            `SUI-PATTERN-SHAPE Pattern ${FILE} is not valid at $.layout: unknown key (the keys here are "kind", "summary", "purposes", "tree", "slots", "params", "fixed", "@version")`
+            `SUI-PATTERN-SHAPE Pattern ${FILE} is not valid at $.layout: unknown key (the keys here are "kind", "summary", "purposes", "tree", "slots", "params", "arrangements", "fixed", "@version")`
         ]);
     });
 
@@ -145,7 +145,7 @@ describe('readPattern', () => {
     });
 
     it.each([
-        ['of an unknown type', { type: 'date', default: 'x', paths: ['_title'], description: 'd' }, '$.params.p.type: must be one of "string", "number", "boolean", "path", "field", "fields", "codes"'],
+        ['of an unknown type', { type: 'date', default: 'x', paths: ['_title'], description: 'd' }, '$.params.p.type: must be one of "string", "number", "boolean", "path", "field", "fields", "codes", "choice"'],
         ['with no paths', { type: 'string', default: 'x', paths: [], description: 'd' }, '$.params.p.paths: must list one or more paths in the tree, or none when rows lists some'],
         ['with a default that does not fit', { type: 'number', default: 'twelve', paths: ['_title'], description: 'd' }, '$.params.p.default: does not fit the type "number"'],
         ['with a path default that is not a state path', { type: 'path', default: 'products', paths: ['_title'], description: 'd' }, '$.params.p.default: does not fit the type "path"'],
@@ -436,5 +436,153 @@ describe('applyPattern rows and options', () => {
             name: { _term: 'Name', field: 'name' },
             stage: { _term: 'Stage', field: 'stage', options: { open: { _label: 'Open' }, shut: { _label: 'Shut' } } }
         });
+    });
+});
+
+/** The good screen pattern with two arrangements: the grid as written, and the heading left out over a two-column grid */
+function arrangedJson(): JsonObject {
+    return {
+        ...screenJson(),
+        tree: { ...(screenJson().tree as JsonObject), layout: { type: 'column', gap: 'md' } },
+        arrangements: {
+            stacked: { summary: 'The heading over the grid', purposes: ['grid under a heading', 'stacked product sections', 'heading first then items'], writes: {} },
+            'two-up': {
+                summary: 'No heading, the sections two to a row',
+                purposes: ['two sections side by side', 'products without a heading', 'a compact two column grid'],
+                writes: { layout: { type: 'grid', cols: 2, collapseBelow: 'md' }, 'children.more.placement': { span: 2 }, 'children.heading': null }
+            }
+        }
+    };
+}
+
+describe('pattern arrangements', () => {
+    it('should apply the first arrangement when none is named, and the named one with its writes and a left out node', () => {
+        // Arrange
+        const { pattern } = readPattern(arrangedJson(), FILE, 'screen');
+
+        // Act
+        const first = applyPattern(pattern as PatternPart, { products: '$.data.items' });
+        const twoUp = applyPattern(pattern as PatternPart, { products: '$.data.items' }, undefined, 'two-up');
+
+        // Assert
+        expect(first.errors).toEqual([]);
+        expect(first.tree?.layout).toEqual({ type: 'column', gap: 'md' });
+        expect((first.tree?.children as JsonObject).heading).toEqual({ component: 'text', _text: 'Products' });
+        expect(twoUp.errors).toEqual([]);
+        expect(twoUp.tree?.layout).toEqual({ type: 'grid', cols: 2, collapseBelow: 'md' });
+        expect(Object.keys(twoUp.tree?.children as JsonObject)).toEqual(['grid', 'actions', 'more']);
+        expect((twoUp.tree?.children as JsonObject).more).toEqual({ component: 'card', placement: { span: 2 } });
+        expect(twoUp.slots).toEqual(first.slots);
+    });
+
+    it('should refuse an arrangement the pattern does not have, naming the ones it has', () => {
+        // Arrange
+        const { pattern } = readPattern(arrangedJson(), FILE, 'screen');
+
+        // Act
+        const result = applyPattern(pattern as PatternPart, { products: '$.data.items' }, undefined, 'three-up');
+
+        // Assert
+        expect(result.tree).toBeUndefined();
+        expect(result.errors.map((error) => error.code)).toEqual(['SUI-PATTERN-PARAM']);
+        expect(result.errors[0]?.message).toContain('"stacked", "two-up"');
+    });
+
+    it('should refuse a write that is not a layout or placement, a placement order, a region layout and a single arrangement', () => {
+        // Arrange
+        const json = arrangedJson();
+        const arrangements = json.arrangements as JsonObject;
+        (arrangements['two-up'] as JsonObject).writes = {
+            'children.heading._text': 'Hi',
+            'children.more.placement': { order: 1 },
+            layout: { type: 'region' }
+        };
+        const single = { ...arrangedJson(), arrangements: { only: arrangements.stacked } };
+
+        // Act
+        const errors = readPattern(json, FILE, 'screen').errors.map((error) => error.message).join('\n');
+        const singleErrors = readPattern(single, FILE, 'screen').errors;
+
+        // Assert
+        expect(errors).toContain('children.heading._text');
+        expect(errors).toContain('"order"');
+        expect(errors).toContain('"region"');
+        expect(singleErrors.map((error) => error.code)).toEqual(['SUI-PATTERN-SHAPE']);
+    });
+
+    it('should refuse an arrangement that leaves out a slot or writes at a node the tree does not have', () => {
+        // Arrange
+        const json = arrangedJson();
+        ((json.arrangements as JsonObject)['two-up'] as JsonObject).writes = { 'children.actions': null, 'children.nothing.placement': { span: 2 } };
+        const { pattern } = readPattern(json, FILE, 'screen');
+
+        // Act
+        const missing = checkPattern(pattern as PatternPart, LIBRARY, FILE);
+        ((json.arrangements as JsonObject)['two-up'] as JsonObject).writes = { 'children.actions': null };
+        const slotGone = checkPattern(readPattern(json, FILE, 'screen').pattern as PatternPart, LIBRARY, FILE);
+        const good = checkPattern(readPattern(arrangedJson(), FILE, 'screen').pattern as PatternPart, LIBRARY, FILE);
+
+        // Assert
+        expect(missing.map((error) => error.message).join('\n')).toContain('"children.nothing" is not a node of the tree');
+        expect(slotGone.map((error) => error.message).join('\n')).toContain('$.arrangements.two-up');
+        expect(good).toEqual([]);
+    });
+});
+
+describe('choice params', () => {
+    /** The good screen pattern with a heading drawn plain or as a big title */
+    function choiceJson(): JsonObject {
+        const json = screenJson();
+        (json.params as JsonObject).header = {
+            type: 'choice',
+            default: 'plain',
+            paths: [],
+            description: 'How the heading is drawn',
+            options: { plain: {}, display: { 'children.heading._text': 'PRODUCTS', 'children.actions._title': 'Tools' } }
+        };
+        return json;
+    }
+
+    it('should write the values of the chosen option, and of the default when none is given', () => {
+        // Arrange
+        const { pattern } = readPattern(choiceJson(), FILE, 'screen');
+
+        // Act
+        const plain = applyPattern(pattern as PatternPart, { products: '$.data.items' });
+        const display = applyPattern(pattern as PatternPart, { products: '$.data.items', header: 'display' });
+
+        // Assert
+        expect(checkPattern(pattern as PatternPart, LIBRARY, FILE)).toEqual([]);
+        expect(((plain.tree?.children as JsonObject).heading as JsonObject)._text).toBe('Products');
+        expect(((display.tree?.children as JsonObject).heading as JsonObject)._text).toBe('PRODUCTS');
+        expect(((display.tree?.children as JsonObject).actions as JsonObject)._title).toBe('Tools');
+    });
+
+    it('should refuse an option the param does not have, a default that is no option and paths on a choice', () => {
+        // Arrange
+        const { pattern } = readPattern(choiceJson(), FILE, 'screen');
+        const json = choiceJson();
+        Object.assign((json.params as JsonObject).header as JsonObject, { default: 'band', paths: ['children.heading._text'] });
+
+        // Act
+        const applied = applyPattern(pattern as PatternPart, { products: '$.data.items', header: 'band' });
+        const read = readPattern(json, FILE, 'screen').errors.map((error) => error.message).join('\n');
+
+        // Assert
+        expect(applied.errors[0]?.message).toContain('"plain", "display"');
+        expect(read).toContain('$.params.header.default');
+        expect(read).toContain('$.params.header.paths');
+    });
+
+    it('should refuse an option that writes at a path the tree does not have', () => {
+        // Arrange
+        const json = choiceJson();
+        (((json.params as JsonObject).header as JsonObject).options as JsonObject).display = { 'children.nothing.textRole': 'display' };
+
+        // Act
+        const errors = checkPattern(readPattern(json, FILE, 'screen').pattern as PatternPart, LIBRARY, FILE);
+
+        // Assert
+        expect(errors.map((error) => error.message).join('\n')).toContain('children.nothing.textRole');
     });
 });
