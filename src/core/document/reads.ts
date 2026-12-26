@@ -9,6 +9,7 @@ import { nodeThemedChoices } from '../theme/presentation.js';
 import type { ThemedChoice } from '../theme/presentation.js';
 import { startPresentation } from '../theme/appThemes.js';
 import type { LocaleLibrary } from './localeInfo.js';
+import type { EditorCode } from './viewReads.js';
 
 type JsonRecord = Record<string, unknown>;
 
@@ -65,13 +66,15 @@ function groupsOf(entry: JsonRecord, partials: unknown, properties: unknown): Re
 }
 
 /**
- * What the editor knows of one app besides its assembled document: the app part's revision and body, and the parts its
- * bindings name (`ScopeParts`), each dataset as its model only (`/edit/<id>/source`)
+ * What the editor knows of one app besides its assembled document: the app part's revision and body, the parts its
+ * bindings name (`ScopeParts`), each dataset as its model only, and the themes, modules and models the Code pane shows
+ * (`EditorCode`) (`/edit/<id>/source`)
  */
 export interface EditorSource {
     readonly revision: number;
     readonly body: JsonRecord;
     readonly parts: ScopeParts;
+    readonly code?: EditorCode;
 }
 
 /** The editor library made ready to read with: the shapes by component and the locale library */

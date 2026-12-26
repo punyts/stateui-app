@@ -11,6 +11,7 @@ export * from '../document/reads.js';
 export * from '../document/computedValue.js';
 export * from '../document/saveRecord.js';
 export * from '../document/localeInfo.js';
+export * from '../document/viewReads.js';
 export * from '../document/sections.js';
 export * from '../document/dataChoices.js';
 export * from '../document/dataSection.js';
