@@ -7,6 +7,41 @@ import type { Shape } from '../shape/index.js';
 import type { JsonObject, Node } from '../types.js';
 import type { DocumentValidationContext } from './types.js';
 
+/**
+ * The child keys from a screen's root to its own content, when the root is a composed component the screen fills in,
+ * as a framed screen is (docs/design/framed-screens.md): following the root's overrides (children entries with no
+ * component) to the first node with one. Empty when the screen holds its own tree, so its signature reads from the root
+ */
+export function contentKeys(root: Node): string[] {
+    const find = (node: JsonObject, keys: string[]): string[] | undefined => {
+        const children = node['children'];
+        if (typeof children !== 'object' || children === null || Array.isArray(children)) return undefined;
+        for (const [key, child] of Object.entries(children)) {
+            if (typeof child !== 'object' || child === null || Array.isArray(child)) continue;
+            const entry = child as JsonObject;
+            if (typeof entry['component'] === 'string') {
+                if (keys.length > 0) return [...keys, key];
+                continue;
+            }
+            const found = find(entry, [...keys, key]);
+            if (found !== undefined) return found;
+        }
+        return undefined;
+    };
+    return find(root as JsonObject, []) ?? [];
+}
+
+/** The node at child keys below a node; undefined when the keys are empty or one is missing */
+function nodeAt(node: Node, keys: readonly string[]): Node | undefined {
+    if (keys.length === 0) return undefined;
+    let at: JsonObject | undefined = node as JsonObject;
+    for (const key of keys) {
+        const children: unknown = at?.['children'];
+        at = typeof children === 'object' && children !== null && !Array.isArray(children) ? (children as JsonObject)[key] as JsonObject | undefined : undefined;
+    }
+    return at as Node | undefined;
+}
+
 /** How deep a screen's signature reads its tree: the root and two levels of children (docs/design/varied-screens.md) */
 export const SIGNATURE_DEPTH = 3;
 
@@ -48,7 +83,10 @@ export function validateAlikeScreens(context: DocumentValidationContext): BuildE
     const errors: BuildError[] = [];
     for (const [name, tree] of Object.entries(context.screens ?? {})) {
         const path = `$.screens.${name}`;
-        const { signature, nodes } = screenSignature(tree.node, context.library, path);
+        const raw = context.document.screens?.[name]?.root;
+        const keys = raw === undefined ? [] : contentKeys(raw);
+        const content = nodeAt(tree.node, keys);
+        const { signature, nodes } = screenSignature(content ?? tree.node, context.library, content === undefined ? path : `${path}.${keys.map((key) => `children.${key}`).join('.')}`);
         if (nodes < MIN_ALIKE_NODES) continue;
         const first = seen.get(signature);
         if (first === undefined) seen.set(signature, name);

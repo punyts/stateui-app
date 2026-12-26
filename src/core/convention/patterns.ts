@@ -1,5 +1,5 @@
 import { PATTERN_FIELD_PICKS, PATTERN_KINDS, PATTERN_PARAM_TYPES } from '../blueprint/types.js';
-import type { PatternArrangement, PatternFieldPick, PatternKind, PatternModel, PatternParam, PatternParamType, PatternPart, PatternSlot } from '../blueprint/types.js';
+import type { PatternArrangement, PatternFieldPick, PatternFrame, PatternKind, PatternModel, PatternParam, PatternParamType, PatternPart, PatternSlot } from '../blueprint/types.js';
 import { buildError } from '../errors/index.js';
 import type { BuildError } from '../errors/index.js';
 import { entryShape, resolveNode } from '../resolve/index.js';
@@ -15,7 +15,7 @@ import { FIXED_KEY, fixedPaths } from '../theme/suggest.js';
 import { VERSION_KEY, versionProblems } from '../versions/hash.js';
 
 /** The keys of a `*.pattern.json`; `kind` may be left out, the folder names it */
-const PATTERN_KEYS = ['kind', 'summary', 'purposes', 'tree', 'slots', 'params', 'arrangements', FIXED_KEY, VERSION_KEY] as const;
+const PATTERN_KEYS = ['kind', 'summary', 'purposes', 'tree', 'slots', 'params', 'arrangements', 'frame', FIXED_KEY, VERSION_KEY] as const;
 const ARRANGEMENT_KEYS = ['summary', 'purposes', 'writes'] as const;
 
 /**
@@ -320,11 +320,28 @@ export function readPattern(json: unknown, file: string, kind: PatternKind): Rea
     const arrangements = reader.arrangements(json.arrangements);
     const fixed = json[FIXED_KEY] === undefined ? undefined : fixedPaths(json[FIXED_KEY]);
     if (json[FIXED_KEY] !== undefined && fixed === undefined) reader.problem(`$.${FIXED_KEY}`, 'must be a list of paths');
+    const frame = readFrame(json.frame, slots, reader);
     if (reader.errors.length > 0) return { errors: reader.errors };
     return {
-        pattern: { kind, summary: json.summary as string, purposes: [...(json.purposes as string[])], tree: json.tree as Node, slots, params, ...(fixed !== undefined && fixed.length > 0 && { fixed: [...fixed] }), ...(arrangements !== undefined && { arrangements }) },
+        pattern: { kind, summary: json.summary as string, purposes: [...(json.purposes as string[])], tree: json.tree as Node, slots, params, ...(fixed !== undefined && fixed.length > 0 && { fixed: [...fixed] }), ...(arrangements !== undefined && { arrangements }), ...(frame !== undefined && { frame }) },
         errors: []
     };
+}
+
+/** A pattern's `frame`: `content` and an optional `menu`, each the name of one of its slots */
+function readFrame(value: unknown, slots: Readonly<Record<string, PatternSlot>>, reader: PatternReader): PatternFrame | undefined {
+    if (value === undefined) return undefined;
+    if (!isObject(value)) {
+        reader.problem('$.frame', 'must be an object of content and menu slot names');
+        return undefined;
+    }
+    reader.unknownKeys(value, ['content', 'menu'], '$.frame');
+    for (const key of ['content', 'menu'] as const) {
+        const slot = value[key];
+        if (slot === undefined && key === 'menu') continue;
+        if (typeof slot !== 'string' || !Object.hasOwn(slots, slot)) reader.problem(`$.frame.${key}`, 'must name a slot of the pattern');
+    }
+    return { content: value.content as string, ...(typeof value.menu === 'string' && { menu: value.menu }) };
 }
 
 function shapeOf(library: ComponentLibrary, component: string): Shape | undefined {

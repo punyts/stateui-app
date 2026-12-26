@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { STORE_LIBRARY } from '../assemble/fixtures/storeApp.js';
 import type { JsonObject, Node } from '../types.js';
-import { screenSignature, validateDocument } from './index.js';
+import { contentKeys, screenSignature, validateDocument } from './index.js';
 
 const LIBRARY = STORE_LIBRARY;
 
@@ -51,5 +51,25 @@ describe('screens laid out alike', () => {
         expect(alike.map((error) => [error.statePath, error.severity])).toEqual([['$.screens.returns', 'warning']]);
         expect(alike[0]?.message).toContain('"orders"');
         expect(alike[0]?.message).toContain('"returns"');
+    });
+
+    it('should read a framed screen from its content, so screens in one frame are told apart by what they hold', () => {
+        // Arrange
+        const frame = {
+            component: 'panel',
+            layout: { type: 'column' },
+            children: { header: { component: 'panel', children: { title: { component: 'text', _value: 'Shop' }, more: { component: 'text', _value: 'More' } } }, content: { component: 'panel', children: {} } }
+        };
+        const framed = (layout: 'grid' | 'column'): Node => ({ component: 'shop-frame', children: { content: { children: { main: screen(layout) } } } }) as unknown as Node;
+        const document = { ...app({ orders: framed('grid'), stock: framed('column') }), composed: { 'shop-frame': frame } } as unknown as JsonObject;
+
+        // Act
+        const result = validateDocument(document, LIBRARY);
+
+        // Assert
+        expect(contentKeys(framed('grid'))).toEqual(['content', 'main']);
+        expect(contentKeys(screen('grid'))).toEqual([]);
+        expect(result.errors.filter((error) => error.severity !== 'warning')).toEqual([]);
+        expect(result.errors.filter((error) => error.code === 'SUI-LAYOUT-ALIKE')).toEqual([]);
     });
 });

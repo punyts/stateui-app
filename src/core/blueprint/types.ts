@@ -438,6 +438,8 @@ export interface DatasetPart {
 export interface ComposedPart {
     tree: Node;
     exposes: ExposedPath[];
+    /** Where a screen's content and the menu go, when the component frames screens (docs/design/framed-screens.md) */
+    frame?: ComposedFrame;
     /** The paths of look values the tree means as node values; its other look values are suggestions below the theme (docs/design/theme-presentation.md) */
     fixed?: string[];
     summary?: string;
@@ -522,6 +524,24 @@ export interface PatternArrangement {
     writes: Record<string, JsonValue>;
 }
 
+/**
+ * What makes a shell a frame (docs/design/framed-screens.md): the slot a screen's content goes in, and the slot of the
+ * menu that reaches the screens
+ */
+export interface PatternFrame {
+    content: string;
+    menu?: string;
+}
+
+/**
+ * A composed component that frames screens (docs/design/framed-screens.md): `content` is the path in its tree of the
+ * children map a screen's content goes in, `menu` the path of the children map of the nav that reaches the screens
+ */
+export interface ComposedFrame {
+    content: string;
+    menu?: string;
+}
+
 /** A screen pattern (the `*.pattern.json` format); the kind stands in for a category */
 export interface PatternPart {
     kind: PatternKind;
@@ -534,4 +554,6 @@ export interface PatternPart {
     fixed?: string[];
     /** Named alternative layouts of the tree in order; the first is applied when none is named (docs/design/varied-screens.md) */
     arrangements?: Record<string, PatternArrangement>;
+    /** A shell's content and menu slots, which make it a frame for every screen of an app (docs/design/framed-screens.md) */
+    frame?: PatternFrame;
 }

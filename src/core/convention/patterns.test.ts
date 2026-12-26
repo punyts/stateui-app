@@ -126,9 +126,29 @@ describe('readPattern', () => {
         expect(problems(json)).toContain(`SUI-PATTERN-SHAPE Pattern ${FILE} is not valid at $.tree: must be a node with a "component" name`);
     });
 
+    it('should read a frame naming the content and menu slots, and refuse one naming no slot', () => {
+        // Arrange
+        const json = (frame: unknown): JsonObject => ({
+            summary: 'A header over the content',
+            purposes: ['a header over every screen', 'a menu of the screens', 'the content below a bar'],
+            tree: { component: 'panel', children: { menu: { component: 'panel', children: {} }, content: { component: 'panel', children: {} } } },
+            slots: { menu: { path: 'children.menu.children', description: 'The menu' }, content: { path: 'children.content.children', description: 'The content' } },
+            frame
+        }) as unknown as JsonObject;
+
+        // Act
+        const read = readPattern(json({ content: 'content', menu: 'menu' }), FILE, 'screen');
+        const wrong = readPattern(json({ content: 'body' }), FILE, 'screen');
+
+        // Assert
+        expect(read.errors).toEqual([]);
+        expect(read.pattern?.frame).toEqual({ content: 'content', menu: 'menu' });
+        expect(wrong.errors.map((error) => error.message)).toEqual([expect.stringContaining('$.frame.content: must name a slot of the pattern')]);
+    });
+
     it('should name the allowed keys for an unknown key', () => {
         expect(problems({ ...screenJson(), layout: 'grid' })).toEqual([
-            `SUI-PATTERN-SHAPE Pattern ${FILE} is not valid at $.layout: unknown key (the keys here are "kind", "summary", "purposes", "tree", "slots", "params", "arrangements", "fixed", "@version")`
+            `SUI-PATTERN-SHAPE Pattern ${FILE} is not valid at $.layout: unknown key (the keys here are "kind", "summary", "purposes", "tree", "slots", "params", "arrangements", "frame", "fixed", "@version")`
         ]);
     });
 

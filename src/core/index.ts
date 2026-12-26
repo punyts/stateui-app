@@ -285,6 +285,8 @@ export type {
     PatternParamType,
     PatternFieldPick,
     PatternArrangement,
+    PatternFrame,
+    ComposedFrame,
     PatternPart,
     PatternSlot,
     PersonBinding,
@@ -295,7 +297,7 @@ export type {
     ThemePartOverlay
 } from './blueprint/index.js';
 export { assembleApp, declaredDataPaths, nearestNames, validateApp } from './assemble/index.js';
-export { libraryFromCatalog, screenSignature, validateDocument } from './validate/index.js';
+export { contentKeys, libraryFromCatalog, screenSignature, validateDocument } from './validate/index.js';
 export type { AppValidation, AppValidationError, AssembleOptions, AssembleResult, PartSource, ValidateAppOptions } from './assemble/index.js';
 export { splitDocument } from './convert/index.js';
 export type { SplitInput, SplitProblem, SplitRename, SplitResult } from './convert/index.js';
