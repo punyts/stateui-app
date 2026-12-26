@@ -363,7 +363,7 @@ describe('applyPattern with a model', () => {
         expect(node.labelField).toBe('number');
         expect(node.columnField).toBe('stage');
         expect(node.columns).toEqual({ planned: { _title: 'Planned' }, running: { _title: 'Running' }, done: { _title: 'Done' } });
-        expect(node.shown).toEqual(['number', 'productName']);
+        expect(node.shown).toEqual(['productName', 'plannedQuantity']);
     });
 
     it('should refuse a field the model of the bound dataset does not have', () => {
@@ -384,6 +384,33 @@ describe('applyPattern with a model', () => {
 
         // Assert
         expect(((result.tree?.children as JsonObject).board as JsonObject).columns).toEqual({ plannedQuantity: { _title: 'Planned', field: 'plannedQuantity' }, number: { _title: 'Number', field: 'number' } });
+    });
+
+    it('should start a later fields param after the fields an earlier one shows, unless the arrangement leaves that one out', () => {
+        // Arrange: the band and the board read the records, with no field param before them
+        const banded: PatternPart = {
+            ...board,
+            tree: { component: 'panel', children: { band: { component: 'panel' }, board: { component: 'board', '<-records': '$.data.records' } } },
+            params: {
+                records: board.params.records!,
+                key: { type: 'fields', of: 'records', count: 2, default: [], paths: ['children.band.shown'], description: 'The key fields' },
+                shown: { type: 'fields', of: 'records', count: 2, default: [], paths: ['children.board.shown'], description: 'The card lines' }
+            },
+            arrangements: {
+                banded: { summary: 'With the band', purposes: ['a', 'b', 'c'], writes: {} },
+                plain: { summary: 'No band', purposes: ['d', 'e', 'f'], writes: { 'children.band': null } }
+            }
+        };
+
+        // Act
+        const withBand = applyPattern(banded, { records: '$.data.productionRuns' }, models, 'banded');
+        const plain = applyPattern(banded, { records: '$.data.productionRuns' }, models, 'plain');
+
+        // Assert
+        const children = withBand.tree?.children as JsonObject;
+        expect((children.band as JsonObject).shown).toEqual(['number', 'productName']);
+        expect((children.board as JsonObject).shown).toEqual(['plannedQuantity', 'stage']);
+        expect(((plain.tree?.children as JsonObject).board as JsonObject).shown).toEqual(['number', 'productName']);
     });
 
     it('should take the defaults when the dataset has no model to read', () => {
@@ -413,7 +440,7 @@ describe('readPattern with model params', () => {
 });
 
 describe('applyPattern rows and options', () => {
-    it('should write a field as a row link at its rows and a code field\'s options in each entry', () => {
+    it('should write a field as a row link at its rows, and a code field\'s options in each entry of the fields the title does not show', () => {
         // Arrange
         const pattern: PatternPart = {
             kind: 'screen', summary: 'Cards', purposes: ['a', 'b', 'c'], slots: {},
@@ -433,7 +460,6 @@ describe('applyPattern rows and options', () => {
         const grid = (result.tree?.children as JsonObject).grid as JsonObject;
         expect((grid.row as JsonObject)['<-_title']).toBe('$row.name');
         expect(grid.terms).toEqual({
-            name: { _term: 'Name', field: 'name' },
             stage: { _term: 'Stage', field: 'stage', options: { open: { _label: 'Open' }, shut: { _label: 'Shut' } } }
         });
     });

@@ -542,10 +542,10 @@ function picked(model: PatternModel, pick: PatternFieldPick | undefined, taken: 
 const NUMBER_TYPES = ['integer', 'number', 'quantity', 'money', 'decimal'];
 
 /** The first fields of a model a table or card shows, its label field first; with the `number` pick its number fields only */
-function shownFields(model: PatternModel, count: number, pick?: PatternFieldPick): string[] {
-    if (pick === 'number') return Object.entries(model.fields).filter(([, field]) => NUMBER_TYPES.includes(field.type)).map(([name]) => name).slice(0, count);
-    const label = picked(model, 'label', new Set());
-    const rest = Object.entries(model.fields).filter(([name, field]) => name !== label && SHOWN_TYPES.has(field.type)).map(([name]) => name);
+function shownFields(model: PatternModel, count: number, pick?: PatternFieldPick, shown: ReadonlySet<string> = new Set()): string[] {
+    if (pick === 'number') return Object.entries(model.fields).filter(([name, field]) => !shown.has(name) && NUMBER_TYPES.includes(field.type)).map(([name]) => name).slice(0, count);
+    const label = picked(model, 'label', shown);
+    const rest = Object.entries(model.fields).filter(([name, field]) => name !== label && !shown.has(name) && SHOWN_TYPES.has(field.type)).map(([name]) => name);
     return [...(label === undefined ? [] : [label]), ...rest].slice(0, count);
 }
 
@@ -581,7 +581,8 @@ const PARAM_ORDER: Readonly<Record<PatternParamType, number>> = { string: 0, num
  * skipped; an arrangement the pattern does not have is a `SUI-PATTERN-PARAM` naming it), and the slots come back as `{ name, path, description }`, less those in a node the arrangement leaves out. With `models`, a `field`,
  * `fields` or `codes` param reads the model of the dataset its `path` param binds: a given field or code the model
  * does not have is refused, and one left out takes the model's (its `pick`, its first `count` shown fields, or the
- * codes of its code field) before the param's default. A `fields` or `codes` param with `each` is written as an
+ * codes of its code field) before the param's default; a `fields` param takes fields that an earlier `field` param, or
+ * an earlier `fields` param written in the arrangement, of the same dataset does not show, while there are any. A `fields` or `codes` param with `each` is written as an
  * object keyed by name with each entry's `{field}`, `{code}` and `{label}` filled. An unknown param name, a
  * missing required param and a value that does not fit its param's type are each a `SUI-PATTERN-PARAM` naming the
  * param, and then no tree comes back. The pattern is not changed
@@ -620,7 +621,11 @@ export function applyPattern(pattern: PatternPart, values: Readonly<JsonObject> 
         if (!given && model !== undefined) {
             const used = taken.get(param.of ?? '') ?? new Set<string>();
             if (param.type === 'field') value = picked(model, param.pick, used);
-            if (param.type === 'fields') value = shownFields(model, param.count ?? 5, param.pick);
+            if (param.type === 'fields') {
+                const shown = new Set([...(taken.get(`fields ${param.of ?? ''}`) ?? []), ...(taken.get(param.of ?? '') ?? [])]);
+                const fresh = shownFields(model, param.count ?? 5, param.pick, shown);
+                value = fresh.length > 0 ? fresh : shownFields(model, param.count ?? 5, param.pick);
+            }
             if (param.type === 'codes') {
                 const field = chosen.get(param.of ?? '');
                 const codes = typeof field === 'string' ? model.fields[field]?.codes : undefined;
@@ -642,6 +647,11 @@ export function applyPattern(pattern: PatternPart, values: Readonly<JsonObject> 
                 errors.push(buildError('SUI-PATTERN-PARAM', { name, reason: `names ${quoted(missing as string[])}, not a field of the model of "${param.of}"` }));
                 continue;
             }
+        }
+        if (param.type === 'fields' && Array.isArray(value) && param.paths.some((path) => !leftOut(path, chosenArrangement))) {
+            const shown = taken.get(`fields ${param.of ?? ''}`) ?? new Set<string>();
+            for (const field of value) shown.add(field as string);
+            taken.set(`fields ${param.of ?? ''}`, shown);
         }
         if (param.type === 'field' && typeof value === 'string') {
             const used = taken.get(param.of ?? '') ?? new Set<string>();
