@@ -90,7 +90,8 @@ function rule(attribute: string, value: string, declarations: readonly [string, 
  * it, so it wins) the same from a categorical colour, on the host or on an element with `data-category`; `size` gives
  * `--control-height`, `--icon-size` and `--size-text-scale` (by which a control scales its own text token); `elevation` gives `--surface` and `--shadow`; `textRole` gives
  * `--text-family`, `--text-size`, `--text-weight`, `--text-leading`, `--text-case` and `--text-tracking`; `corners` `pill` or `square` gives `--corner-radius`,
- * which a component's corners use before their own radius; `iconStyle` gives `--icon-style`, which shows the filled
+ * which a component's corners use before their own radius, and `pill` gives `--corner-radius-box`, the large radius, which a box of
+ * several lines (an alert, a card, a menu) uses before `--corner-radius`, as pill ends would cut into its lines; `iconStyle` gives `--icon-style`, which shows the filled
  * form of the icons below it; `hidden` removes the host from layout.
  * `:focus-visible` is drawn from the focus tokens, and `forced-colors: active` maps the local colours to system colours.
  * `density` sets `--ui-density-factor` and re-declares the density-dependent `space` tokens on the host, so everything
@@ -137,8 +138,8 @@ export function generateSharedSheet(leaves: readonly TokenLeaf[] = DEFAULT_LEAVE
     }
     // `rounded` keeps the component's own corners; `pill` and `square` override them through `--corner-radius`
     // A component's corners are its own: a pill or square card leaves the calendar or code block inside it as drawn
-    rules.push(':host {\n    --corner-radius: initial;\n}');
-    rules.push(':host([corners=pill]) {\n    --corner-radius: var(--ui-radius-full);\n}');
+    rules.push(':host {\n    --corner-radius: initial;\n    --corner-radius-box: initial;\n}');
+    rules.push(':host([corners=pill]) {\n    --corner-radius: var(--ui-radius-full);\n    --corner-radius-box: var(--ui-radius-lg);\n}');
     rules.push(':host([corners=square]) {\n    --corner-radius: var(--ui-radius-none);\n}');
     // `iconStyle` passes down as `--icon-style`: an icon drawn in the component (a `ui-icon`, or an `icon-paths` mixin)
     // draws its filled form beside its outline, marked `data-icon-alt`, and the style query shows one of them

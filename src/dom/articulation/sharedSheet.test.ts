@@ -86,6 +86,15 @@ describe('generateSharedSheet', () => {
         expect(sheet).not.toContain(':host([corners=rounded])');
     });
 
+    it('should give a box of several lines the large radius for pill corners, and no box radius otherwise', () => {
+        // Arrange and Act
+        const pill = sheet.slice(sheet.indexOf(':host([corners=pill])'));
+
+        // Assert
+        expect(pill).toMatch(/^:host\(\[corners=pill\]\) \{\n {4}--corner-radius: var\(--ui-radius-full\);\n {4}--corner-radius-box: var\(--ui-radius-lg\);\n\}/);
+        expect(sheet).toContain(':host {\n    --corner-radius: initial;\n    --corner-radius-box: initial;\n}');
+    });
+
     it('should remove a hidden host from layout, over a display rule of the component sheet', () => {
         // Assert
         expect(sheet).toContain(':host([hidden]) {\n    display: none !important;\n}');
