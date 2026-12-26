@@ -161,7 +161,10 @@ export function pageOpen(host: Element): LeaveAdapter | undefined {
     };
 }
 
-/** Where a browser effect's kept values are, in the window's `localStorage`: this prefix, then the request's key */
+/**
+ * Where a browser effect's kept values are, in the window's `localStorage`: this prefix, then the page's scope and a
+ * dot (`pageBrowser`'s `scope`, none without one), then the request's key
+ */
 export const KEPT_PREFIX = 'stateui.kept.';
 
 /** The most characters of a kept key */
@@ -196,12 +199,13 @@ function moveAddress(view: Window, asked: Record<string, JsonValue>): void {
 
 /**
  * The browser adapter (`MountOptions.browser`) of the window `host` is in: the clipboard of its navigator, values
- * kept in its `localStorage` (`KEPT_PREFIX` before each key; a value kept that is not JSON is none), and its address
- * and history, and the live app through the page's host (`live`, none without it). Outside a window every browser
- * effect fails
+ * kept in its `localStorage` (`KEPT_PREFIX` and the page's `scope` before each key, so one page of an origin reads
+ * none another kept; a value kept that is not JSON is none), and its address and history, and the live app through the
+ * page's host (`live`, none without it). Outside a window every browser effect fails
  */
-export function pageBrowser(host: Element, live?: LiveAdapter): LogicBrowserAdapter {
+export function pageBrowser(host: Element, live?: LiveAdapter, scope?: string): LogicBrowserAdapter {
     const view = host.ownerDocument.defaultView;
+    const keptAt = KEPT_PREFIX + (scope === undefined || scope === '' ? '' : `${scope}.`);
     return async (kind, request) => {
         if (view === null) throw new Error('no window');
         const asked = request !== null && typeof request === 'object' && !Array.isArray(request) ? request : {};
@@ -233,10 +237,10 @@ export function pageBrowser(host: Element, live?: LiveAdapter): LogicBrowserAdap
         const key = asked['key'];
         if (typeof key !== 'string' || key === '' || key.length > MAX_KEPT_KEY) throw new Error('no "key", or too long');
         if (Object.hasOwn(asked, 'value')) {
-            view.localStorage.setItem(KEPT_PREFIX + key, JSON.stringify(asked['value']));
+            view.localStorage.setItem(keptAt + key, JSON.stringify(asked['value']));
             return { value: asked['value'] as JsonValue };
         }
-        const kept = view.localStorage.getItem(KEPT_PREFIX + key);
+        const kept = view.localStorage.getItem(keptAt + key);
         if (kept === null) return { value: null };
         try {
             return { value: JSON.parse(kept) as JsonValue };

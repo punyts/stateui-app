@@ -46,3 +46,22 @@ describe('pageBrowser: the address in Chromium', () => {
         await expect(icons).rejects.toThrow('does not answer');
     });
 });
+
+describe('pageBrowser: values kept in Chromium', () => {
+    it("should keep a page's values under its scope, so another page of the origin reads none of them", async () => {
+        // Arrange
+        const editor = pageBrowser(document.body, undefined, 'magnetic-editor');
+        const home = pageBrowser(document.body, undefined, 'magnetic-home');
+
+        // Act
+        await editor('kept', { key: 'frame.a1', value: { width: 390 } });
+        const own = await editor('kept', { key: 'frame.a1' });
+        const other = await home('kept', { key: 'frame.a1' });
+
+        // Assert
+        expect(own).toEqual({ value: { width: 390 } });
+        expect(other).toEqual({ value: null });
+        expect(localStorage.getItem('stateui.kept.magnetic-editor.frame.a1')).toBe('{"width":390}');
+        localStorage.removeItem('stateui.kept.magnetic-editor.frame.a1');
+    });
+});

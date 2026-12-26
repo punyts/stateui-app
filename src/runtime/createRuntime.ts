@@ -205,6 +205,8 @@ export interface RuntimeCoreOptions extends Omit<RuntimeOptions, 'host'> {
     readonly apps?: AppHost;
     /** The page host's answer to the `live` browser effect, for an app that has the window (`window`) */
     readonly live?: LiveAdapter;
+    /** The page's name, which scopes the values it keeps in the browser (`pageBrowser`), for an app that has the window */
+    readonly kept?: string;
 }
 
 /** A runtime without its transport: the host hands it messages, and it posts its own through `post` */
@@ -490,7 +492,7 @@ export function createRuntime(options: RuntimeCoreOptions): RuntimeCore {
         const leave = options.window === true ? pageLeave(host) : undefined;
         const open = options.window === true ? pageOpen(host) : undefined;
         // Any other app has no window: its browser effects fail, in a frame as in the page
-        const windowed = options.window === true ? { ...(leave !== undefined && { leave }), ...(open !== undefined && { open }), browser: withIcons(pageBrowser(host, options.live)) } : { browser: NO_WINDOW };
+        const windowed = options.window === true ? { ...(leave !== undefined && { leave }), ...(open !== undefined && { open }), browser: withIcons(pageBrowser(host, options.live, options.kept)) } : { browser: NO_WINDOW };
         const pageLocale = mountSteps().find(([name]) => name === LOCALE_STEP_NAME)?.[1];
         const unregisterLocale = registerMountStep(LOCALE_STEP_NAME, localeStep.step);
         const unregister = registerMountStep(STEP_NAME, {
