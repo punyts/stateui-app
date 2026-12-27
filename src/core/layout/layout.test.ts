@@ -47,7 +47,7 @@ describe('layout lists', () => {
         const errors = validateDocument(document, LIBRARY).errors;
 
         // Assert
-        expect(errors[0]?.message).toBe('Layout setting "gap" at $.app.layout.gap has a value that is not allowed; it takes one of none, sm, md, lg');
+        expect(errors[0]?.message).toBe('Layout setting "gap" at $.app.layout.gap has a value that is not allowed; it takes one of none, sm, md, lg (sm is the smallest gap and lg the largest)');
     });
 
     it('should list the five layout types', () => {
@@ -198,6 +198,17 @@ describe('layout validator', () => {
 });
 
 describe('placement validator', () => {
+    it('should name the fields a placement takes and the one colSpan means, and the ends of a gap', () => {
+        // Act
+        const field = validateDocument({ app: panel({ type: 'grid', cols: 2 }, { colSpan: 2 }) }, LIBRARY).errors;
+        const gap = validateDocument({ app: panel({ type: 'column', gap: 'xs' }) }, LIBRARY).errors;
+
+        // Assert
+        expect(field[0]?.message).toContain('(a colSpan is "span")');
+        expect(field[0]?.message).toContain('it takes ');
+        expect(gap[0]?.message).toContain('sm is the smallest gap and lg the largest');
+    });
+
     it.each([
         [{ type: 'column' }, { region: 'n' }],
         [{ type: 'grid' }, { x: '1px' }],

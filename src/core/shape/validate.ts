@@ -143,6 +143,12 @@ function reportUnknownName(walk: Walk, name: string, path: string, candidates: r
     report(walk, 'SUI-STATE-UNKNOWN', name, path);
     const near = nearestProperties(name, candidates);
     const error = walk.errors[walk.errors.length - 1] as BuildError;
+    // A link (`<-name`) to a property that takes only a value: the property is there, the link is not
+    const linked = name.startsWith(PREFIXES.link) ? name.slice(PREFIXES.link.length) : undefined;
+    if (linked !== undefined && candidates.includes(linked)) {
+        error.message += `; ${linked} here takes a value, not a link: write the value, or set it from logic when it changes`;
+        return;
+    }
     if (near.length > 0) {
         error.message += `; nearest: ${near.join(', ')}`;
         return;

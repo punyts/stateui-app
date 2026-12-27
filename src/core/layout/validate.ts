@@ -103,9 +103,23 @@ function checkLayout(node: Node, path: string, shape: Shape | undefined, errors:
         if (spec === undefined) {
             errors.push(layoutError('SUI-LAYOUT-SETTING', { name, path: settingPath, statePath: settingPath, reason: allowedSettings(layout.type) }));
         } else if (!fitsField(spec, value)) {
-            errors.push(layoutError('SUI-LAYOUT-VALUE', { name, path: settingPath, statePath: settingPath, reason: describeField(spec) }));
+            // A gap of xs or xl is a common guess: say which ends the list has
+            const ends = name === 'gap' ? ' (sm is the smallest gap and lg the largest)' : '';
+            errors.push(layoutError('SUI-LAYOUT-VALUE', { name, path: settingPath, statePath: settingPath, reason: `${describeField(spec)}${ends}` }));
         }
     }
+}
+
+/** Placement names other systems use, and the field that does the same here */
+const PLACEMENT_ALIASES: Readonly<Record<string, string>> = { colSpan: 'span', colspan: 'span', columnSpan: 'span', gridColumn: 'span', flexGrow: 'grow', flex: 'grow', flexBasis: 'basis' };
+
+/** The fields a placement here takes, for the message of an unknown one, with the field an alias such as `colSpan` means */
+function placementFields(name: string, fields: readonly string[]): string {
+    const unique = [...new Set(fields)];
+    if (unique.length === 0) return 'it takes no placement fields here';
+    const listed = `it takes ${unique.map((field) => `"${field}"`).join(', ')}`;
+    const alias = Object.hasOwn(PLACEMENT_ALIASES, name) ? PLACEMENT_ALIASES[name] : undefined;
+    return alias !== undefined && unique.includes(alias) ? `${listed} (a ${name} is "${alias}")` : listed;
 }
 
 /**
@@ -125,7 +139,7 @@ function checkFields(placement: JsonObject, at: string, parent: Parent, type: La
             continue;
         }
         const spec = fields !== undefined && Object.hasOwn(fields, name) ? fields[name] : undefined;
-        if (spec === undefined) errors.push(layoutError('SUI-LAYOUT-FIELD', details));
+        if (spec === undefined) errors.push(layoutError('SUI-LAYOUT-FIELD', { ...details, reason: placementFields(name, [...Object.keys(declared ?? {}), ...Object.keys(fields ?? {})]) }));
         else if (!fitsField(spec, value)) errors.push(layoutError('SUI-LAYOUT-PLACEMENT', { ...details, reason: describeField(spec) }));
     }
 }

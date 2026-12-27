@@ -516,6 +516,18 @@ describe('validateNode', () => {
         expect(codes(shape, { value: 'a', '<-nope': '$.data.x' })).toEqual(['SUI-STATE-UNKNOWN']);
     });
 
+    it('should say an item field takes a value, not a link, when a link names it', () => {
+        // Arrange
+        const toasts = shapeOf({ properties: { messages: { type: 'map', items: { _text: { type: 'string', kind: 'content', default: '' } } } } });
+
+        // Act
+        const errors = validateNode(toasts, { component: 'toastRegion', messages: { added: { '<-_text': '$.data.note' } } }, '$.app');
+
+        // Assert
+        expect(errors[0]?.code).toBe('SUI-STATE-UNKNOWN');
+        expect(errors[0]?.message).toContain('_text here takes a value, not a link');
+    });
+
     it('should name the nearest property of an unknown one, and the alias a writer meant', () => {
         // Arrange
         const field = shapeOf({

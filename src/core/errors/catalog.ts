@@ -170,7 +170,7 @@ export const ERROR_CATALOG = {
         template: 'Component "{component}" at {path} does not support a layout; it arranges its own children. Remove the layout, or put the children in a panel with that layout'
     },
     'SUI-LAYOUT-FIELD': {
-        template: 'Placement field "{name}" at {path} does not fit the layout or placement shape of the parent'
+        template: 'Placement field "{name}" at {path} does not fit the layout or placement shape of the parent; {reason}'
     },
     'SUI-LAYOUT-PLACEMENT': { template: 'Placement field "{name}" at {path} has a value that is not allowed; it takes {reason}' },
     'SUI-LAYOUT-REQUIRED': { template: 'Placement field "{name}" is required at {path}' },
