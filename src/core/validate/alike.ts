@@ -84,6 +84,8 @@ export function validateAlikeScreens(context: DocumentValidationContext): BuildE
     for (const [name, tree] of Object.entries(context.screens ?? {})) {
         const path = `$.screens.${name}`;
         const raw = context.document.screens?.[name]?.root;
+        // A root that is only a component placed whole (a placeholder in its frame) holds no content of its own to compare
+        if (raw !== undefined && Object.keys(raw).length === 1 && typeof raw.component === 'string') continue;
         const keys = raw === undefined ? [] : contentKeys(raw);
         const content = nodeAt(tree.node, keys);
         const { signature, nodes } = screenSignature(content ?? tree.node, context.library, content === undefined ? path : `${path}.${keys.map((key) => `children.${key}`).join('.')}`);

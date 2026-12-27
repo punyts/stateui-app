@@ -53,15 +53,15 @@ describe('screens laid out alike', () => {
         expect(alike[0]?.message).toContain('"returns"');
     });
 
-    it('should read a framed screen from its content, so screens in one frame are told apart by what they hold', () => {
+    it('should read a framed screen from its content, so screens in one frame are told apart by what they hold, and pass over placeholders in it', () => {
         // Arrange
         const frame = {
             component: 'panel',
             layout: { type: 'column' },
-            children: { header: { component: 'panel', children: { title: { component: 'text', _value: 'Shop' }, more: { component: 'text', _value: 'More' } } }, content: { component: 'panel', children: {} } }
+            children: { header: { component: 'panel', children: { title: { component: 'text', _value: 'Shop' }, more: { component: 'text', _value: 'More' } } }, content: { component: 'panel', children: {} }, footer: { component: 'text', _value: 'Footer' } }
         };
         const framed = (layout: 'grid' | 'column'): Node => ({ component: 'shop-frame', children: { content: { children: { main: screen(layout) } } } }) as unknown as Node;
-        const document = { ...app({ orders: framed('grid'), stock: framed('column') }), composed: { 'shop-frame': frame } } as unknown as JsonObject;
+        const document = { ...app({ orders: framed('grid'), stock: framed('column'), later: { component: 'shop-frame' }, after: { component: 'shop-frame' } }), composed: { 'shop-frame': frame } } as unknown as JsonObject;
 
         // Act
         const result = validateDocument(document, LIBRARY);
