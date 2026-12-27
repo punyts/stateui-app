@@ -142,7 +142,7 @@ export const ERROR_CATALOG = {
     'SUI-ON-TEMPLATE': { template: 'The value of command "{command}" at {path} holds a template, which an "on" entry writes as its text: compute the value in a rule' },
     'SUI-ON-NEED': { template: 'Command "{command}" at {path} needs {name}' },
     'SUI-ON-SHAPE':{ template: '"on" entry at {path} must be one command object or a list of them' },
-    'SUI-ON-TARGET': { template: 'Target {target} of "{event}" at {path} does not resolve' },
+    'SUI-ON-TARGET': { template: 'Target {target} of "{event}" at {path} does not resolve{reason}' },
     'SUI-ON-LINKED': {
         template: 'Command "{command}" of "{event}" at {path} writes {target}, which the link "{key}" of the same node already saves; remove the command, or the two writes undo each other'
     },

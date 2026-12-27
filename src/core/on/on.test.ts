@@ -175,6 +175,15 @@ describe('validateOn', () => {
 
         expect(errors).toHaveLength(1);
         expect(errors[0]).toMatchObject({ code: 'SUI-ON-TARGET', statePath: '$.app.children.b.on.press' });
+        expect(errors[0]?.message).toMatch(/; no node of this tree has the key or @id "nobody": write that node first, or in the same call$/);
+    });
+
+    it('should say which node a #name target found when it does not declare the property', () => {
+        const app: Node = { component: 'toolbar', children: { b: { component: 'button', on: { press: { command: 'set', target: '#other.nowhere', value: true } } } as Node, other: { component: 'button' } as Node } };
+
+        const errors = check(app);
+
+        expect(errors[0]?.message).toMatch(/; \$\.app\.children\.other is a button, which has no property nowhere$/);
     });
 
     it('should reject dot climbing', () => {

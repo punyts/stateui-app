@@ -543,8 +543,8 @@ describe('validateNode', () => {
 
         // Assert
         expect(typo[0]?.message).toMatch(/; nearest: value$/);
-        expect(type[0]?.message).toMatch(/; nearest: inputType$/);
-        expect(value[0]?.message).toMatch(/; nearest: checked$/);
+        expect(type[0]?.message).toMatch(/; this textField calls it inputType$/);
+        expect(value[0]?.message).toMatch(/; this switchField calls it checked$/);
         expect(far[0]?.message).toBe('Property "colour" at $.app.colour is not in the shape of "switchField"; it takes checked, hidden');
     });
 
@@ -557,8 +557,8 @@ describe('validateNode', () => {
         const path = validateNode(image, { component: 'image', path: 'x' }, '$.app');
 
         // Assert
-        expect(radius[0]?.message).toMatch(/; nearest: corners$/);
-        expect(path[0]?.message).toMatch(/; nearest: src$/);
+        expect(radius[0]?.message).toMatch(/; this image calls it corners$/);
+        expect(path[0]?.message).toMatch(/; this image calls it src$/);
     });
 
     it('should tell a writer to link a property whose value is a state path', () => {
@@ -589,6 +589,22 @@ describe('validateNode', () => {
         // Assert
         expect(size[0]?.message).toMatch(/; it takes one of cover, contain, fill$/);
         expect(count[0]?.message).toMatch(/; it takes a whole number, at least 0 and at most 9$/);
+    });
+
+    it('should say a choice value that names a switch of the component is a property of its own', () => {
+        // Arrange
+        const text = shapeOf({
+            properties: {
+                look: { type: 'string', default: 'body', description: 'The look', values: ['body', 'caption'] },
+                muted: { type: 'boolean', default: false, description: 'Quieter' }
+            }
+        });
+
+        // Act
+        const errors = validateNode(text, { component: 'text', look: 'muted' }, '$.app');
+
+        // Assert
+        expect(errors[0]?.message).toMatch(/; it takes one of body, caption; "muted" is a property of its own: set muted: true$/);
     });
 
     it('should report names with $ or __ prefix as SUI-NODE-NAME', () => {

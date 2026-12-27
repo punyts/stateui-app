@@ -149,6 +149,12 @@ function reportUnknownName(walk: Walk, name: string, path: string, candidates: r
         error.message += `; ${linked} here takes a value, not a link: write the value, or set it from logic when it changes`;
         return;
     }
+    // A name another component uses for the same thing (`_label` on a button): say what this one calls it
+    const alias = (Object.hasOwn(PROPERTY_ALIASES, name) ? (PROPERTY_ALIASES[name] as readonly string[]) : []).find((candidate) => candidates.includes(candidate));
+    if (alias !== undefined) {
+        error.message += `; this ${walk.component} calls it ${alias}`;
+        return;
+    }
     if (near.length > 0) {
         error.message += `; nearest: ${near.join(', ')}`;
         return;
@@ -433,7 +439,13 @@ export function validateNode(shape: Shape, node: Node, statePath: string, contex
         }
         const value = node[key];
         if (value === undefined) report(walk, 'SUI-STATE-INVALID', key, path);
-        else checkValue(property, value, key, path, walk);
+        else {
+            const before = walk.errors.length;
+            checkValue(property, value, key, path, walk);
+            // `textRole: "muted"` for `muted: true`: the value names a switch of the same component
+            const switched = typeof value === 'string' && Object.hasOwn(shape.properties, value) ? shape.properties[value] : undefined;
+            if (walk.errors.length > before && switched?.type === 'boolean' && !switched.runtime) (walk.errors[before] as BuildError).message += `; "${value}" is a property of its own: set ${value}: true`;
+        }
     }
 
     checkRequired(shape.properties, present, linked, node, statePath, walk);

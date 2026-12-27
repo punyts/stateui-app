@@ -51,7 +51,7 @@ export function readEntry(value: unknown): OnCommand[] | undefined {
 }
 
 /**
- * Reads a target text: `#name.path` (named ancestor), `.path` (own subtree), `$parent`, `$row` and `$row.path` (the
+ * Reads a target text: `#name.path` (an ancestor with that key or `@id`, else the one node of the tree that has it), `.path` (own subtree), `$parent`, `$row` and `$row.path` (the
  * record of a row template) and `$.path` (absolute).
  * Dot climbing (`..x`), empty steps and any other form return undefined
  */

@@ -9,7 +9,7 @@ import { chordProblem, keyEventPrefix } from '../keys/index.js';
 import { PREFIXES, RESERVED_KEYS, isAppEvent } from '../types.js';
 import type { JsonValue } from '../types.js';
 import { parseTarget, readCommand, readEntry } from './parse.js';
-import { findProvider, findRowProvider, resolveTarget } from './resolveTarget.js';
+import { findProvider, findRowProvider, resolveTarget, nodeId } from './resolveTarget.js';
 import { HISTORY_COMMANDS, REQUEST_COMMANDS } from './types.js';
 import type { Frame, Located, OnCommand, TreeNode } from './types.js';
 
@@ -101,7 +101,32 @@ class OnValidator {
 
     private badTarget(target: string, event: string, chain: readonly Frame[], statePath: string): void {
         const self = chain[chain.length - 1] as Frame;
-        this.errors.push(buildError('SUI-ON-TARGET', { target, event, path: self.path, statePath }));
+        this.errors.push(buildError('SUI-ON-TARGET', { target, event, path: self.path, statePath, reason: this.namedReason(target, chain) }));
+    }
+
+    /**
+     * Why a `#name` target found nothing: no node of the tree has that key or `@id` (the node is written in a later
+     * call), more than one has it, or the one that has it does not declare the property
+     */
+    private namedReason(target: string, chain: readonly Frame[]): string {
+        const parsed = parseTarget(target);
+        if (parsed?.form !== 'named') return '';
+        const root = chain[0] as Frame;
+        const found: { node: TreeNode; path: string }[] = [];
+        const walk = (node: TreeNode, path: string): void => {
+            for (const child of nodeChildren(node, path, shapeOf(this.library, node.component))) {
+                const key = child.path.slice(child.path.lastIndexOf('.') + 1);
+                if (nodeId(child.node as TreeNode, key) === parsed.name) found.push({ node: child.node as TreeNode, path: child.path });
+                walk(child.node as TreeNode, child.path);
+            }
+        };
+        walk(root.node, root.path);
+        if (found.length === 0) return `; no node of this tree has the key or @id "${parsed.name}": write that node first, or in the same call`;
+        if (found.length > 1) return `; ${found.length} nodes have the key "${parsed.name}", such as ${found.map((entry) => entry.path).slice(0, 2).join(' and ')}: give the one you mean an @id`;
+        const only = found[0] as { node: TreeNode; path: string };
+        const property = parsed.segments[0];
+        if (property !== undefined && !this.declares(only.node.component, property)) return `; ${only.path} is a ${only.node.component}, which has no property ${property}`;
+        return '';
     }
 
     private checkOn(on: JsonValue, chain: readonly Frame[], owner: number | undefined): void {
