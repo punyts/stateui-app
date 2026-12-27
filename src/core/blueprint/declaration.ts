@@ -24,6 +24,19 @@ export function isFieldType(value: unknown): value is FieldType {
     return (FIELD_TYPES as readonly unknown[]).includes(value);
 }
 
+/** What each validator takes, said in its refusal; a validator not listed takes `true` */
+const VALIDATOR_OPTIONS: Readonly<Record<string, string>> = {
+    oneOf: 'the list of the allowed values, such as ["open", "closed"]',
+    eachOf: 'the list of the values an entry may be, such as ["red", "blue"]',
+    pattern: 'a regular expression as one string, such as "^[0-9]{4}-[0-9]{2}$"',
+    regex: 'the most characters a pattern in the value may have, a whole number',
+    range: '{ min?, max? }, numbers with min no more than max',
+    length: '{ min?, max? }, whole numbers of characters or entries',
+    vector: '2 or 3, the number of coordinates',
+    fields: 'an object of fields by name, each { type, required?, validators? }',
+    media: '{ types? }, a list of the media types it accepts, such as ["image/png"]'
+};
+
 /** One problem of a declaration: where it is and why */
 export interface DeclarationProblem {
     path: string;
@@ -41,7 +54,7 @@ function validatorProblems(validators: JsonValue, type: FieldType | undefined, p
             continue;
         }
         const rule = VALIDATORS[name as keyof ValidatorOptions];
-        if (rule.parse(options as never) === undefined) problems.push({ path: at, reason: `the options of validator "${name}" are not valid` });
+        if (rule.parse(options as never) === undefined) problems.push({ path: at, reason: `the options of validator "${name}" are not valid: it takes ${VALIDATOR_OPTIONS[name] ?? 'true'}` });
         else if (type !== undefined && type !== 'any' && !rule.applies(type as PropertyType)) {
             problems.push({ path: at, reason: `validator "${name}" does not apply to type ${type}` });
         }

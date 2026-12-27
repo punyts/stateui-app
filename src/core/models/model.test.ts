@@ -113,7 +113,7 @@ describe('readModel', () => {
             'Model at $.title is not valid: unknown key "title"',
             'Model at $.fields.count.default is not valid: the default is not of type integer',
             'Model at $.fields.code.validators.enum is not valid: unknown validator "enum"',
-            'Model at $.fields.code.validators.pattern is not valid: the options of validator "pattern" are not valid',
+            'Model at $.fields.code.validators.pattern is not valid: the options of validator "pattern" are not valid: it takes a regular expression as one string, such as "^[0-9]{4}-[0-9]{2}$"',
             'Model at $.fields.age.validators.pattern is not valid: validator "pattern" does not apply to type number'
         ]);
     });

@@ -571,10 +571,10 @@ describe('pattern arrangements', () => {
         expect(good).toEqual([]);
     });
 
-    it('should write an orientation an arrangement names, and refuse one that is not a name', () => {
+    it('should write the orientation, collapseBelow and overflow an arrangement names, and refuse an orientation that is not a name', () => {
         // Arrange
         const json = arrangedJson();
-        ((json.arrangements as JsonObject)['two-up'] as JsonObject).writes = { 'children.more.orientation': 'horizontal' };
+        ((json.arrangements as JsonObject)['two-up'] as JsonObject).writes = { 'children.more.orientation': 'horizontal', 'children.more.collapseBelow': 'none', 'children.more.overflow': 'scroll' };
         const wrong = arrangedJson();
         ((wrong.arrangements as JsonObject)['two-up'] as JsonObject).writes = { 'children.more.orientation': { type: 'row' } };
         const { pattern } = readPattern(json, FILE, 'screen');
@@ -584,8 +584,8 @@ describe('pattern arrangements', () => {
         const errors = readPattern(wrong, FILE, 'screen').errors.map((error) => error.message).join('\n');
 
         // Assert
-        expect(((twoUp.tree?.children as JsonObject).more as JsonObject).orientation).toBe('horizontal');
-        expect(errors).toContain('its orientation as a name');
+        expect((twoUp.tree?.children as JsonObject).more).toMatchObject({ orientation: 'horizontal', collapseBelow: 'none', overflow: 'scroll' });
+        expect(errors).toContain('its orientation, collapseBelow or overflow as a name');
     });
 
     it('should leave out the slots of a node an arrangement leaves out, and keep the others at their paths', () => {

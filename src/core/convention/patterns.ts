@@ -19,10 +19,13 @@ const PATTERN_KEYS = ['kind', 'summary', 'purposes', 'tree', 'slots', 'params', 
 const ARRANGEMENT_KEYS = ['summary', 'purposes', 'writes'] as const;
 
 /**
- * The node keys an arrangement writes: a layout or placement object, or an `orientation` name (a menu's items in a
- * column or a row); a write at a node's own path is `null`, which leaves the node out
+ * The node keys an arrangement writes: a layout or placement object, or a name for how a menu lays out its items
+ * (`NAMED_ARRANGED_KEYS`); a write at a node's own path is `null`, which leaves the node out
  */
-const ARRANGED_KEYS = ['layout', 'placement', 'orientation'] as const;
+const ARRANGED_KEYS = ['layout', 'placement', 'orientation', 'collapseBelow', 'overflow'] as const;
+
+/** The arranged keys written as a name: a menu's items in a column or a row, the width below which it folds into a menu button, and what a row does with items that do not fit */
+const NAMED_ARRANGED_KEYS: readonly string[] = ['orientation', 'collapseBelow', 'overflow'];
 
 /**
  * What an arrangement may not write, as each draws children in another order than the keyboard reaches them: a
@@ -201,8 +204,8 @@ class PatternReader {
                     if (arranged) this.problem(where, 'null leaves a node out: write it at the node\'s path, not its layout or placement');
                     continue;
                 }
-                if (key === 'orientation' ? typeof write !== 'string' : !arranged || !isObject(write)) {
-                    this.problem(where, `writes a node's layout or placement as an object, its orientation as a name, or null at a node's path`);
+                if (NAMED_ARRANGED_KEYS.includes(key) ? typeof write !== 'string' : !arranged || !isObject(write)) {
+                    this.problem(where, `writes a node's layout or placement as an object, its orientation, collapseBelow or overflow as a name, or null at a node's path`);
                     continue;
                 }
                 if (!isObject(write)) continue;
@@ -295,8 +298,8 @@ class PatternReader {
  * Reads the JSON of a `*.pattern.json`: a `summary` of one line, three to eight `purposes`, a `tree` (a node), and
  * optional `fixed` (the paths of look values it means as node values), `slots` (name to `{ path, description }`) and
  * `params` (name to `{ type, default?, required?, paths, description }`, `type` one of `PATTERN_PARAM_TYPES`) and
- * `arrangements` (two or more names to `{ summary, purposes, writes }`, each write a node's layout, placement or
- * orientation, or null at a node's path; never a placement's `order`, `col` or `row`, nor a `region` layout). `kind`
+ * `arrangements` (two or more names to `{ summary, purposes, writes }`, each write a node's layout, placement,
+ * orientation, collapseBelow or overflow, or null at a node's path; never a placement's `order`, `col` or `row`, nor a `region` layout). `kind`
  * comes from the pattern's folder; a `kind` key in the file must agree. Every problem is a `SUI-PATTERN-SHAPE` naming
  * its path; `pattern` is set only when there is none. Whether the tree's nodes and paths are right needs the library:
  * `checkPattern` does that
@@ -393,7 +396,7 @@ export function checkPattern(pattern: PatternPart, library: ComponentLibrary, fi
     return errors;
 }
 
-/** A copy of a tree with an arrangement's writes made: a layout, placement or orientation replaced whole, a node at a null path left out */
+/** A copy of a tree with an arrangement's writes made: a layout, placement, orientation, collapseBelow or overflow replaced whole, a node at a null path left out */
 export function arrangedTree(tree: Node, arrangement: PatternArrangement): Node {
     const copy = structuredClone(tree) as Node;
     for (const [path, write] of Object.entries(arrangement.writes)) {
