@@ -1,5 +1,5 @@
 import { isReported, report } from '@punyts/core';
-import type { AppBlueprint, AssetPart, DataBinding, IconAsset, ModelPart, PartKind, PartRef, ThemePart } from '../blueprint/types.js';
+import type { AppBlueprint, AssetPart, DataBinding, IconAsset, ModelAsset, ModelPart, PartKind, PartRef, ThemePart } from '../blueprint/types.js';
 import { facetError, isFacet, namedFacets, resolveTheme } from '../theme/facets.js';
 import type { ResolvedTheme } from '../theme/facets.js';
 import { presentationProblems } from '../theme/presentation.js';
@@ -42,6 +42,8 @@ class Assembler {
     readonly errors: AssembleError[] = [];
     readonly uses: PartRef[] = [];
     readonly composed: Record<string, Node> = {};
+    /** The model assets a node places, which expand to `model` nodes and go into the document's `assets` */
+    readonly models = new Set<string>();
     private readonly seen = new Set<string>();
     /** Component names already looked up, so a missing one is reported once, at its first use */
     private readonly looked = new Set<string>();
@@ -109,6 +111,16 @@ class Assembler {
             this.use('assets', name);
             this.composed[name] = cloneJson(asset.tree as unknown as JsonValue) as JsonObject as Node;
             this.components(asset.tree as unknown as JsonValue, `$.composed.${name}`);
+            return;
+        }
+        if (asset !== undefined && asset.type === 'model') {
+            // a model asset expands to a `model` node that reads its file at `$.runtime.assets` (docs/design/magnetic-market.md)
+            this.use('assets', name);
+            this.models.add(name);
+            return;
+        }
+        if (asset !== undefined && asset.type !== 'shape' && asset.type !== 'prop') {
+            this.errors.push(buildError('SUI-USES-ASSET', { target: asset.type, name, path, statePath: path }));
             return;
         }
         const library = this.options.library;
@@ -253,15 +265,76 @@ function documentIcons(assets: PartSource['assets'], assembler: Assembler): NonN
     return out;
 }
 
-/** The document's `assets`: each image and clip asset's model and records, by its name, which the runtime puts at `$.runtime.assets` */
-function documentAssets(assets: PartSource['assets'], assembler: Assembler): NonNullable<AppDocument['assets']> {
+/** The runtime path of a model's or a texture's file */
+const assetFilePath = (name: string): string => `$.runtime.assets.${name}.file`;
+
+/**
+ * The document's `assets`, which the runtime puts at `$.runtime.assets`: each image and clip asset's model and records,
+ * and each model asset a node places with the texture assets it names, by name. A model's or texture's file is copied as
+ * stored (its segments byte references or text; assembly never inlines bytes) with the owner whose `/assets` serves its
+ * bytes (`PartSource.assetOwners`; a texture is its model's owner's when unnamed), and a model's `textures` become the
+ * runtime path of each texture's file. A texture the source lacks is `SUI-USES-MISSING` of the model
+ */
+function documentAssets(parts: PartSource, assembler: Assembler): NonNullable<AppDocument['assets']> {
+    const assets = parts.assets ?? {};
     const out: NonNullable<AppDocument['assets']> = {};
-    for (const [name, asset] of Object.entries(assets ?? {}) as [string, AssetPart][]) {
+    for (const [name, asset] of Object.entries(assets) as [string, AssetPart][]) {
         if (asset.type !== 'image' && asset.type !== 'clip') continue;
         assembler.use('assets', name);
         out[name] = { model: asset.model, records: cloneJson(asset.records as unknown as JsonValue) as JsonObject };
     }
+    const textureNames = Object.entries(assets).filter(([, asset]) => asset.type === 'texture').map(([name]) => name);
+    for (const name of assembler.models) {
+        const model = assets[name] as ModelAsset;
+        const owner = parts.assetOwners?.[name];
+        const textures: Record<string, string> = {};
+        for (const [image, texture] of Object.entries(model.textures ?? {})) {
+            const found = Object.hasOwn(assets, texture) ? assets[texture] : undefined;
+            if (found?.type !== 'texture') {
+                assembler.missing('assets', texture, `$.textures.${image}`, textureNames);
+                (assembler.errors[assembler.errors.length - 1] as AssembleError).part = { kind: 'assets', name };
+                continue;
+            }
+            assembler.use('assets', texture);
+            textures[image] = assetFilePath(texture);
+            const textureOwner = parts.assetOwners?.[texture] ?? owner;
+            out[texture] = { type: 'texture', ...(textureOwner !== undefined && { owner: textureOwner }), file: cloneJson(found.file) as JsonObject };
+        }
+        out[name] = {
+            type: 'model',
+            ...(owner !== undefined && { owner }),
+            file: cloneJson(model.file) as JsonObject,
+            ...(Object.keys(textures).length > 0 && { textures }),
+            ...(model.bounds !== undefined && { bounds: [...model.bounds] as [number, number, number] }),
+            ...(model.clips !== undefined && { clips: [...model.clips] }),
+            ...(model.colliders !== undefined && { colliders: cloneJson(model.colliders as unknown as JsonValue) as JsonValue[] })
+        };
+    }
     return out;
+}
+
+/**
+ * Expands each node under `value` that places a model asset (its `component` is the asset's name) in place to a
+ * `model` node that links its file and textures at `$.runtime.assets.<name>`, keeping the node's own transform,
+ * interaction and motion properties; a `src` or `textures` of its own gives way to the asset's
+ */
+function expandModelNodes(value: JsonValue | undefined, models: ReadonlySet<string>, assets: PartSource['assets']): void {
+    if (Array.isArray(value)) {
+        for (const item of value) expandModelNodes(item, models, assets);
+        return;
+    }
+    if (!isObject(value)) return;
+    const name = value['component'];
+    if (typeof name === 'string' && models.has(name)) {
+        const own = Object.entries(value).filter(([key]) => !['component', 'src', '<-src', 'textures', '<-textures'].includes(key));
+        for (const key of Object.keys(value)) delete value[key];
+        value['component'] = 'model';
+        value['<-src'] = assetFilePath(name);
+        const model = assets?.[name] as ModelAsset | undefined;
+        if (model?.textures !== undefined && Object.keys(model.textures).length > 0) value['<-textures'] = `$.runtime.assets.${name}.textures`;
+        for (const [key, child] of own) value[key] = child;
+    }
+    for (const [key, child] of Object.entries(value)) if (key !== 'component') expandModelNodes(child, models, assets);
 }
 
 /**
@@ -359,6 +432,11 @@ export function assembleApp(blueprint: AppBlueprint, parts: PartSource, options:
         document.screens = screens;
         document.start = blueprint.start;
     }
+    if (assembler.models.size > 0) {
+        expandModelNodes(document.app as unknown as JsonValue, assembler.models, parts.assets);
+        for (const screen of Object.values(screens)) expandModelNodes(screen.root as unknown as JsonValue, assembler.models, parts.assets);
+        for (const tree of Object.values(assembler.composed)) expandModelNodes(tree as unknown as JsonValue, assembler.models, parts.assets);
+    }
     if (Object.keys(assembler.composed).length > 0) document.composed = assembler.composed;
     if (Object.keys(logic).length > 0) document.logic = logic as unknown as JsonObject;
     // The nodes' metadata compiles into the path lists the sync layer reads: @transient joins the ephemeral paths
@@ -373,7 +451,7 @@ export function assembleApp(blueprint: AppBlueprint, parts: PartSource, options:
     if (blueprint.uses?.external !== undefined && Object.keys(blueprint.uses.external).length > 0) document.external = cloneJson(blueprint.uses.external as unknown as JsonValue) as unknown as AppDocument['external'];
     const icons = documentIcons(parts.assets, assembler);
     if (Object.keys(icons).length > 0) document.icons = icons;
-    const assets = documentAssets(parts.assets, assembler);
+    const assets = documentAssets(parts, assembler);
     if (Object.keys(assets).length > 0) document.assets = assets;
     if (blueprint.locale !== undefined) document.locale = blueprint.locale;
     if (blueprint.locales !== undefined) document.locales = cloneJson(blueprint.locales as unknown as JsonValue) as AppDocument['locales'];

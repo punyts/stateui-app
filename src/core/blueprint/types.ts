@@ -307,7 +307,7 @@ export interface BundleTerms {
 }
 
 /** The types of an asset: each is drawn or read differently, so the list is closed (docs/design/assets.md) */
-export const ASSET_TYPES = ['icon', 'shape', 'prop', 'image', 'clip'] as const;
+export const ASSET_TYPES = ['icon', 'shape', 'prop', 'image', 'clip', 'model', 'texture', 'source'] as const;
 export type AssetType = (typeof ASSET_TYPES)[number];
 
 /** What every asset has: its type, where it sits in the taxonomy, and what a search finds it by */
@@ -355,8 +355,61 @@ export interface RecordsAsset extends AssetCommon {
     records: Record<string, JsonObject>;
 }
 
+/**
+ * A model asset: a GLB file kept as sent (a media record of `model/gltf-binary`) and the texture assets of the same
+ * owner its images name (`images[i].uri` to a texture asset's name). A node places it by name; assembly expands it to a
+ * `model` node that reads `$.runtime.assets.<name>.file` (docs/design/magnetic-market.md)
+ */
+export interface ModelAsset extends AssetCommon {
+    type: 'model';
+    file: JsonObject;
+    textures?: Record<string, string>;
+    /** The model's size along x, y and z, in metres */
+    bounds?: [number, number, number];
+    /** The names of the animation clips the GLB holds */
+    clips?: string[];
+    /**
+     * The model's physics colliders (from Unity's), kept as data for games: in metres on glTF axes, relative to the
+     * model's root. Nothing draws them
+     */
+    colliders?: ModelCollider[];
+    /** Where the file came from (a pack and its version) */
+    source?: string;
+}
+
+/** One collider of a model asset; `trigger` marks a collider that only reports contact */
+export type ModelCollider =
+    | { shape: 'box'; center: [number, number, number]; size: [number, number, number]; rotation: [number, number, number, number]; trigger?: true }
+    | { shape: 'sphere'; center: [number, number, number]; radius: number; trigger?: true }
+    | { shape: 'capsule'; center: [number, number, number]; radius: number; height: number; axis: 'x' | 'y' | 'z'; rotation: [number, number, number, number]; trigger?: true }
+    | { shape: 'convex'; points: [number, number, number][]; triangles: number[]; rotation?: [number, number, number, number]; trigger?: true }
+    | { shape: 'mesh'; mesh: string; trigger?: true };
+
+/** A texture asset: a PNG or JPEG kept as sent (a media record with `width` and `height`), read by the models that name it */
+export interface TextureAsset extends AssetCommon {
+    type: 'texture';
+    file: JsonObject;
+}
+
+/**
+ * A source asset: an original file of a pack (an FBX, a material, a prefab, a scene, a script) kept byte for byte so the
+ * pack can be converted again. It is never placed in an app: assembly leaves it out, and a node naming it is
+ * `SUI-USES-ASSET`
+ */
+export interface SourceAsset extends AssetCommon {
+    type: 'source';
+    /** A media record of any type, `application/octet-stream` included */
+    file: JsonObject;
+    /** The file's path in the original package (`Assets/Synty/PolygonDarkFantasy/Scenes/Demo_Crypt_01.unity`) */
+    path: string;
+    /** The file's extension in lower case (`fbx`, `mat`, `prefab`, `unity`) */
+    format: string;
+    /** The pack and edition it came from */
+    source?: string;
+}
+
 /** An asset part (`assets`): content an app draws or reads, with no behaviour of its own */
-export type AssetPart = IconAsset | DrawnAsset | RecordsAsset;
+export type AssetPart = IconAsset | DrawnAsset | RecordsAsset | ModelAsset | TextureAsset | SourceAsset;
 
 /** One value of a reference set, keyed by its code */
 export interface ReferenceValue {

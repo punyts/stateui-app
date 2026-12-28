@@ -15,9 +15,15 @@ export interface PartSource {
     components?: Readonly<Record<string, ComposedPart>>;
     /**
      * The owner's assets the app names: icons ride in the document's `icons`, shapes and props expand as composed
-     * components, images and clips ride in the document's `assets`
+     * components, images and clips ride in the document's `assets`, and a model a node places expands to a `model` node
+     * and rides there with the textures it names, which must be here too
      */
     assets?: Readonly<Record<string, AssetPart>>;
+    /**
+     * The owner's address name each model or texture asset belongs to (its own owner's, or the library owner's it links),
+     * the `<owner>` of `/assets/<owner>/<name>/…` the page reads the bytes from; it rides in the document's `assets`
+     */
+    assetOwners?: Readonly<Record<string, string>>;
 }
 
 export interface AssembleOptions {

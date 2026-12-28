@@ -73,6 +73,20 @@ export function mediaSteps(path: unknown): string[] | undefined {
     return steps;
 }
 
+/** Where the app's model and texture assets sit in the runtime's state (docs/design/magnetic-market.md) */
+const ASSETS_PREFIX = '$.runtime.assets.';
+
+/**
+ * The steps of a state path under `$.runtime.assets` (`$.runtime.assets.synty.darkFantasy.wagon.file` gives
+ * `synty`, `darkFantasy`, `wagon`, `file`): a record of an asset the page reads from `/assets`, which the runtime opens
+ * windows on and the host writes the bytes of. Undefined for any other path
+ */
+export function assetMediaSteps(path: unknown): string[] | undefined {
+    if (typeof path !== 'string' || path.length > MAX_PATH_LENGTH || !path.startsWith(ASSETS_PREFIX)) return undefined;
+    const steps = path.slice(ASSETS_PREFIX.length).split('.');
+    return steps.every((step) => STEP.test(step) && !FORBIDDEN_STEPS.has(step)) ? steps : undefined;
+}
+
 /** True when `path` is a state path media may be read or uploaded at (`mediaSteps`) */
 export function isMediaPath(path: unknown): path is string {
     return mediaSteps(path) !== undefined;

@@ -1,12 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { LOSSY_BLOCK_SIZE, MAX_LOSSY_RASTER_SIDE, MAX_RASTER_SIDE, decodeImage, encodeBlocks, diffPixels, isLossyImage, readRasterImage } from '../../core/index.js';
+import { LOSSY_BLOCK_SIZE, MAX_LOSSY_RASTER_SIDE, MAX_RASTER_SIDE, decodeImage, encodeBlocks, encodeImage, diffPixels, isLossyImage, readRasterImage } from '../../core/index.js';
 import { streamCompressor } from './compression.js';
-import { decodePicture, pictureToImage } from './decode.js';
 
-/** A photo-like picture of the size as a JPEG: smooth colour gradients with a little grain */
-async function photo(width: number, height: number, type = 'image/jpeg'): Promise<Blob> {
+/** The pixels of a photo-like picture of the size: smooth colour gradients with a little grain */
+function photo(width: number, height: number): Uint8ClampedArray {
     const canvas = new OffscreenCanvas(width, height);
-    const context = canvas.getContext('2d') as OffscreenCanvasRenderingContext2D;
+    const context = canvas.getContext('2d', { willReadFrequently: true }) as OffscreenCanvasRenderingContext2D;
     const gradient = context.createLinearGradient(0, 0, width, height);
     gradient.addColorStop(0, '#2a6f97');
     gradient.addColorStop(0.5, '#f4d35e');
@@ -15,7 +14,7 @@ async function photo(width: number, height: number, type = 'image/jpeg'): Promis
     context.fillRect(0, 0, width, height);
     context.fillStyle = 'rgba(255, 255, 255, 0.3)';
     for (let at = 0; at < 40; at += 1) context.fillRect((at * 97) % width, (at * 61) % height, 30, 30);
-    return canvas.convertToBlob({ type, quality: 0.9 });
+    return context.getImageData(0, 0, width, height).data;
 }
 
 /** The mean difference per channel between two RGBA buffers of one size */
@@ -26,37 +25,24 @@ function meanDifference(a: Uint8ClampedArray, b: Uint8ClampedArray): number {
 }
 
 describe('lossy webp blocks in Chromium', () => {
-    it('should take a JPEG as webp blocks of 256 pixels that decode close to its pixels', async () => {
+    it('should encode a photo as webp blocks of 256 pixels that decode close to its pixels', async () => {
         // Arrange
-        const blob = await photo(600, 400);
-        const decoded = await decodePicture(blob);
+        const pixels = photo(600, 400);
 
         // Act
-        const image = await pictureToImage(blob, { path: '$.data.photo' });
+        const image = await encodeImage(pixels, 600, 400, streamCompressor, { lossy: true, path: '$.data.photo' });
         const back = await decodeImage(image, streamCompressor);
 
         // Assert
         expect(readRasterImage(image, '$.data.photo').errors).toEqual([]);
         expect([image.block, image.pixel, isLossyImage(image)]).toEqual([LOSSY_BLOCK_SIZE, 'rgb8', true]);
         expect(image.pixels.r0?.c0?.startsWith('webp:')).toBe(true);
-        expect(meanDifference(back, decoded.pixels)).toBeLessThan(6);
-    });
-
-    it('should keep a PNG lossless', async () => {
-        // Arrange
-        const blob = await photo(300, 200, 'image/png');
-
-        // Act
-        const image = await pictureToImage(blob);
-
-        // Assert
-        expect(isLossyImage(image)).toBe(false);
-        expect(await decodeImage(image, streamCompressor)).toEqual((await decodePicture(blob)).pixels);
+        expect(meanDifference(back, pixels)).toBeLessThan(6);
     });
 
     it('should write an edited block of a lossy image back as webp', async () => {
         // Arrange
-        const image = await pictureToImage(await photo(512, 256));
+        const image = await encodeImage(photo(512, 256), 512, 256, streamCompressor, { lossy: true });
         const before = await decodeImage(image, streamCompressor);
         const after = before.slice();
         for (let at = 0; at < 40 * 4; at += 4) after[at] = 0;
@@ -69,12 +55,12 @@ describe('lossy webp blocks in Chromium', () => {
         expect(changes[0]?.value.startsWith('webp:')).toBe(true);
     });
 
-    it('should take a photo of the lossy limit on its longer side and decode it', { timeout: 120_000 }, async () => {
+    it('should encode a photo of the lossy limit on its longer side and decode it', { timeout: 120_000 }, async () => {
         // Arrange
-        const blob = await photo(MAX_LOSSY_RASTER_SIDE, 2304);
+        const pixels = photo(MAX_LOSSY_RASTER_SIDE, 2304);
 
         // Act
-        const image = await pictureToImage(blob);
+        const image = await encodeImage(pixels, MAX_LOSSY_RASTER_SIDE, 2304, streamCompressor, { lossy: true });
         const back = await decodeImage(image, streamCompressor);
 
         // Assert

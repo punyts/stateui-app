@@ -48,6 +48,32 @@ export interface DocumentScreen {
     locales?: Record<string, JsonObject>;
 }
 
+/** An image's or a clip's asset in a document: its model and records */
+export interface DocumentRecordsAsset {
+    model: string;
+    records: JsonObject;
+}
+
+/**
+ * A model's or a texture's asset in a document (docs/design/magnetic-market.md): its file as stored (a media record
+ * whose segments are byte references or text, never inlined by assembly), the owner whose `/assets` the page reads
+ * its bytes from, and for a model the state path of each texture's file by the GLB's image name
+ * (`$.runtime.assets.<texture>.file`), its bounds and clips
+ */
+export interface DocumentFileAsset {
+    type: 'model' | 'texture';
+    /** The owner's address name the asset belongs to, the `<owner>` of `/assets/<owner>/<name>/…` */
+    owner?: string;
+    file: JsonObject;
+    textures?: Record<string, string>;
+    bounds?: [number, number, number];
+    clips?: string[];
+    /** The model's colliders as data for games (`ModelCollider`); nothing draws them */
+    colliders?: JsonValue[];
+}
+
+export type DocumentAsset = DocumentRecordsAsset | DocumentFileAsset;
+
 /** An application is one document */
 export interface AppDocument {
     theme?: ThemeState;
@@ -72,10 +98,11 @@ export interface AppDocument {
     /** The app's own icons by name (`icons/appIcons.ts`); a name here wins over the icon set's */
     icons?: Record<string, AppIcon>;
     /**
-     * The image and clip assets the app reads, by name (docs/design/assets.md): the runtime puts them at
-     * `$.runtime.assets`, so a node links `$.runtime.assets.<name>.records.<key>`
+     * The image and clip assets the app reads, and the model assets it places with the texture assets they name, by name
+     * (docs/design/assets.md, docs/design/magnetic-market.md): the runtime puts them at `$.runtime.assets`, so a node
+     * links `$.runtime.assets.<name>.records.<key>` or `$.runtime.assets.<name>.file`
      */
-    assets?: Record<string, { model: string; records: JsonObject }>;
+    assets?: Record<string, DocumentAsset>;
     /** State paths whose changes reach everyone using the app but are never stored (a pointer, presence); `*` matches one segment */
     ephemeral?: string[];
     /** The paths the nodes mark `@local` (`meta/metadataPaths.ts`), written by assembly: they stay on the device */

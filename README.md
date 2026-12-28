@@ -1159,9 +1159,8 @@ Code is in `src/core/images/` (exported from `@punyts/stateui-app/core`, DOM- an
 - **Encoding.** `encodeImage(pixels, width, height, compressor, { block, pixel, path })` turns an RGBA `Uint8ClampedArray` into an image: one colour blocks become `#rrggbbaa`, the rest are deflated. Without `pixel` it picks the smallest encoding that loses nothing (`pickPixelEncoding`: `gray8` when every pixel is opaque grey, `rgb8` when every pixel is opaque, else `rgba8`). `decodeImage(image, compressor, path)` gives the RGBA pixels back; it throws a `RasterError` carrying the `BuildError`. `decodeBlock` and `placeBlock` work one block, which the `image` component uses to paint a row at a time.
 - **Diffs.** `diffPixels(before, after, header)` gives the `BlockRef`s of the blocks whose pixels differ (all of them with no `before`), and `encodeBlocks(pixels, header, refs, compressor)` the `BlockChange`s to write, each with its `path` under the image (`pixels.r1.c2`) and its value. `paintField` writes only these.
 - **Compression.** A `BlockCompressor` is `{ deflate(bytes), inflate(bytes, maxBytes) }`, passed in so the core needs neither DOM nor Node. `streamCompressor` is the one over `CompressionStream('deflate')` and `DecompressionStream`, which browsers and Node have; inflate stops past `maxBytes`, so a block cannot unpack to more than its size.
-- **Uploads.** `decodePicture(blob, path)` refuses a file over `MAX_PICTURE_BYTES` (64 MiB), reads the type (PNG, JPEG, GIF or WebP, by magic number) and size from the header with `readPictureSize`, then decodes it with `createImageBitmap` (alpha not premultiplied) and reads its pixels through an `OffscreenCanvas`, or a canvas without one; a file of another type or one that does not decode is `SUI-IMAGE-DECODE` and one over 2048 pixels on a side `SUI-IMAGE-SIZE`. `pictureToImage(blob, options)` gives the raster image to write into state.
 
-Tests: `src/core/images/images.test.ts`, `src/dom/images/compression.test.ts`, `src/dom/images/decode.browser.test.ts`.
+Tests: `src/core/images/images.test.ts`, `src/dom/images/compression.test.ts`, `src/dom/images/webp.browser.test.ts`.
 
 ## Building a component library
 

@@ -1,5 +1,5 @@
 import { isIconsMap } from './icons.js';
-import { isGrant, isMediaPath, isPathsSource } from './mediaUrl.js';
+import { assetMediaSteps, isGrant, isMediaPath, isPathsSource } from './mediaUrl.js';
 import {
     CHUNK_HASH_PATTERN,
     CHUNK_NAMES,
@@ -43,6 +43,8 @@ const encoder = new TextEncoder();
 const SYNC_PATH = /^\$\.(data|app|screens|route|theme|locale|raised|work)(\.[^.\s]+)*$/;
 /** What the host writes into the runtime: the sync status, the requests it knows and what the person may write */
 const STATUS_PATH = /^\$\.runtime\.(sync|requests|access)(\.[^.\s]+)*$/;
+/** The bytes of an asset's record the host reads from `/assets` into a window: its `init` or a segment's `bytes` */
+const ASSET_BYTES_PATH = /^\$\.runtime\.assets(\.[A-Za-z0-9_-]+)+\.(init|segments\.s(0|[1-9][0-9]*)\.bytes)$/;
 const MODES = ['standalone', 'persisted', 'full'];
 const FORBIDDEN_SEGMENTS = new Set(['__proto__', 'constructor', 'prototype']);
 const NAME = /^[A-Za-z][A-Za-z0-9_.:-]*$/;
@@ -126,10 +128,11 @@ function isSafePath(path: unknown, pattern: RegExp): path is string {
 /**
  * True when `path` is a state path a write may reach: a synced branch (`$.data`, `$.app`, `$.screens`, `$.route`,
  * `$.theme`, `$.locale`), the logic's working values (`$.work`), the sync status (`$.runtime.sync`), the requests the host knows (`$.runtime.requests`) or what
- * the person may write (`$.runtime.access`: `{ write: [pattern, ...] }`, path patterns in the app's names; never synced)
+ * the person may write (`$.runtime.access`: `{ write: [pattern, ...] }`, path patterns in the app's names; never synced), or
+ * the bytes of an asset's record the host read from `/assets` (`$.runtime.assets.<name>.<record>.segments.s<n>.bytes`, `.init`)
  */
 export function isWritablePath(path: unknown): path is string {
-    return isSafePath(path, SYNC_PATH) || isSafePath(path, STATUS_PATH);
+    return isSafePath(path, SYNC_PATH) || isSafePath(path, STATUS_PATH) || isSafePath(path, ASSET_BYTES_PATH);
 }
 
 /** A change of a synced branch: a writer-made id, the path, the op and a value unless it deletes */
@@ -187,7 +190,7 @@ const SEGMENT_KEY = /^s(0|[1-9][0-9]*)$/;
 
 /** The path of a media record's `segments`: a media path whose last step is `segments` */
 function isSegmentsPath(value: unknown): boolean {
-    return isMediaPath(value) && value.endsWith('.segments');
+    return (isMediaPath(value) || assetMediaSteps(value) !== undefined) && (value as string).endsWith('.segments');
 }
 
 /** The failure form of `uploaded`, `mediaWindowed` and `fileExported`: a code of `TRANSFER_ERROR_CODES` and a message */

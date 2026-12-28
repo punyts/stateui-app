@@ -1,4 +1,4 @@
-import { createMediaUrls, isGrant, isPathsSource, mediaSteps } from './mediaUrl.js';
+import { assetMediaSteps, createMediaUrls, isGrant, isPathsSource, mediaSteps } from './mediaUrl.js';
 
 const URL_BASE = 'https://magnetic.example/paths/1000000001/instance/0b6e8c1a-3f1e-4a52-9a43-2f4f1c8f2d10';
 const GRANT = 'eyJhIjoxfQ.c2lnbmF0dXJl';
@@ -67,5 +67,15 @@ describe('isPathsSource', () => {
         expect(isPathsSource({ url: 'ftp://host/a' })).toBe(false);
         expect(isPathsSource({ url: URL_BASE, more: 1 })).toBe(false);
         expect(isGrant('not a grant')).toBe(false);
+    });
+});
+
+describe('assetMediaSteps', () => {
+    it('should give the steps of a record under $.runtime.assets, and nothing for any other path', () => {
+        // Act and assert
+        expect(assetMediaSteps('$.runtime.assets.synty.darkFantasy.wagon.file')).toEqual(['synty', 'darkFantasy', 'wagon', 'file']);
+        expect(assetMediaSteps('$.runtime.icons.a')).toBeUndefined();
+        expect(assetMediaSteps('$.data.a')).toBeUndefined();
+        expect(assetMediaSteps('$.runtime.assets.__proto__.file')).toBeUndefined();
     });
 });

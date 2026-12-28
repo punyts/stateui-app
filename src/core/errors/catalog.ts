@@ -268,6 +268,7 @@ export const ERROR_CATALOG = {
     },
     'SUI-USES-MISSING': { template: 'The app uses the {target} "{name}" at {path}, and the owner has no such part; nearest names: {other}' },
     'SUI-USES-MODEL': { template: 'The data binding "{name}" at {path} {reason}' },
+    'SUI-USES-ASSET': { template: 'The node at {path} places the {target} asset "{name}", which is never placed in an app; place a model asset, or read a texture through the model that names it' },
     'SUI-USES-NEEDS': { template: 'The logic module "{target}" needs the data binding "{name}", and the app binds none at {path}' },
     'SUI-ROUTE-SCREEN': { template: 'navigate at {path} names no screen: {reason}' },
     'SUI-SYNC-SHARED': {

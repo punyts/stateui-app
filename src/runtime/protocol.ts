@@ -52,7 +52,7 @@ export type {
 } from './messages.js';
 export { isWritablePath, KEY_CHORD, MAX_KEYS, validateMessage } from './validate.js';
 export type { DropReason, ValidationResult } from './validate.js';
-export { isGrant, isMediaPath, isPathsSource, MAX_GRANT_LENGTH, MAX_PATHS_URL_LENGTH, mediaSteps } from './mediaUrl.js';
+export { assetMediaSteps, isGrant, isMediaPath, isPathsSource, MAX_GRANT_LENGTH, MAX_PATHS_URL_LENGTH, mediaSteps } from './mediaUrl.js';
 export type { PathsSource } from './mediaUrl.js';
 export { isMountPath, isUnder, MAX_MOUNTS, mountedLayers, mountOf, OWN_MOUNT } from '../core/snapshot/mounts.js';
 export type { MountLayer } from '../core/snapshot/mounts.js';

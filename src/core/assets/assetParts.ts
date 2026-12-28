@@ -2,6 +2,7 @@ import { ASSET_TYPES } from '../blueprint/types.js';
 import type { AssetType } from '../blueprint/types.js';
 import { socketsProblem } from '../convention/sockets.js';
 import { isAppIconName, MAX_APP_ICON_NAME_LENGTH, pathListProblems } from '../icons/appIcons.js';
+import { isMediaRecord } from '../media/record.js';
 import { isRigFamily, RIG_FAMILY_NAMES } from '../shape/rigs.js';
 import type { JsonObject, JsonValue } from '../types.js';
 
@@ -41,8 +42,19 @@ const TYPE_KEYS: Readonly<Record<AssetType, readonly string[]>> = {
     shape: ['tree', 'exposes'],
     prop: ['tree', 'exposes', 'rig', 'sockets'],
     image: ['model', 'records'],
-    clip: ['model', 'records']
+    clip: ['model', 'records'],
+    model: ['file', 'textures', 'bounds', 'clips', 'colliders', 'source'],
+    texture: ['file'],
+    source: ['file', 'path', 'format', 'source']
 };
+
+/** The shapes of a model asset's colliders, kept as data for games */
+export const COLLIDER_SHAPES = ['box', 'sphere', 'capsule', 'convex', 'mesh'] as const;
+
+/** The file type of a model asset */
+export const MODEL_ASSET_FILE_TYPE = 'model/gltf-binary';
+/** The file types of a texture asset: the PNG or JPEG a pack shipped */
+export const TEXTURE_ASSET_FILE_TYPES: readonly string[] = ['image/png', 'image/jpeg'];
 
 function isRecord(value: unknown): value is JsonObject {
     return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -57,7 +69,10 @@ function stringList(value: JsonValue | undefined): boolean {
  * (`title`, `summary`, `tags`, `purposes`) and the keys of its type. An icon's paths are checked as an app icon's, and
  * an icon is named as icons are (lower-case words joined by hyphens); a prop's `rig` is a rig family and its `sockets`
  * are checked as a composed component's. A shape's or prop's tree and a recorded asset's
- * records are checked by the caller, as a composed component's and a dataset's are. Empty when the shape is valid
+ * records are checked by the caller, as a composed component's and a dataset's are. A model's and a texture's `file` is a media
+ * record of their types (`MODEL_ASSET_FILE_TYPE`, `TEXTURE_ASSET_FILE_TYPES` with width and height), a model's `textures`
+ * name texture assets; a source's `file` is a media record of any type with its `path` and `format`. Empty when the
+ * shape is valid
  */
 export function assetPartProblems(name: string, value: JsonValue | undefined, path = '$'): AssetProblem[] {
     if (!isRecord(value)) return [{ path, reason: 'an asset is { "type", "taxonomy", … }' }];
@@ -88,6 +103,10 @@ export function assetPartProblems(name: string, value: JsonValue | undefined, pa
         if (value['rig'] !== undefined && !isRigFamily(value['rig'])) problems.push({ path: `${path}.rig`, reason: `must be one of ${RIG_FAMILY_NAMES.join(', ')}` });
         const sockets = value['sockets'] === undefined ? undefined : socketsProblem(value['sockets']);
         if (sockets !== undefined) problems.push({ path: `${path}.sockets`, reason: sockets });
+    } else if (type === 'model' || type === 'texture') {
+        problems.push(...fileAssetProblems(type, value, path));
+    } else if (type === 'source') {
+        problems.push(...sourceAssetProblems(value, path));
     } else {
         if (typeof value['model'] !== 'string') problems.push({ path: `${path}.model`, reason: 'must be the name of a model' });
         const records = value['records'];
@@ -96,6 +115,58 @@ export function assetPartProblems(name: string, value: JsonValue | undefined, pa
         if (type === 'image' && isRecord(records) && !isRecord(records['image'])) problems.push({ path: `${path}.records.image`, reason: 'an image holds its one record under "image"' });
     }
     return problems;
+}
+
+/** A model's or texture's file (a media record of its type) and a model's textures, bounds, clips and source */
+function fileAssetProblems(type: 'model' | 'texture', value: JsonObject, path: string): AssetProblem[] {
+    const problems: AssetProblem[] = [];
+    const file = value['file'];
+    const types = type === 'model' ? [MODEL_ASSET_FILE_TYPE] : TEXTURE_ASSET_FILE_TYPES;
+    if (!isMediaRecord(file)) problems.push({ path: `${path}.file`, reason: 'must be a media record { type, codec, size, segments }' });
+    else if (!types.includes(file.type)) problems.push({ path: `${path}.file.type`, reason: `must be ${types.join(' or ')}` });
+    else if (type === 'texture' && (typeof file.width !== 'number' || typeof file.height !== 'number')) problems.push({ path: `${path}.file`, reason: 'a texture records its width and height' });
+    if (type === 'texture') return problems;
+    const textures = value['textures'];
+    if (textures !== undefined) {
+        if (!isRecord(textures)) problems.push({ path: `${path}.textures`, reason: 'must be an object from the GLB\'s image names to texture asset names' });
+        else for (const [image, texture] of Object.entries(textures)) {
+            if (typeof texture !== 'string' || texture.trim() === '') problems.push({ path: `${path}.textures.${image}`, reason: 'must name a texture asset of the same owner' });
+        }
+    }
+    const bounds = value['bounds'];
+    if (bounds !== undefined && !(Array.isArray(bounds) && bounds.length === 3 && bounds.every((size) => typeof size === 'number' && Number.isFinite(size) && size >= 0))) {
+        problems.push({ path: `${path}.bounds`, reason: 'must be [x, y, z] sizes in metres' });
+    }
+    if (value['clips'] !== undefined && !stringList(value['clips'])) problems.push({ path: `${path}.clips`, reason: 'must be a list of clip names' });
+    const colliders = value['colliders'];
+    if (colliders !== undefined) {
+        if (!Array.isArray(colliders)) problems.push({ path: `${path}.colliders`, reason: 'must be a list of colliders' });
+        else colliders.forEach((collider, index) => {
+            if (!isRecord(collider) || !(COLLIDER_SHAPES as readonly unknown[]).includes(collider['shape'])) problems.push({ path: `${path}.colliders.${index}`, reason: `must be a collider whose shape is one of ${COLLIDER_SHAPES.join(', ')}` });
+        });
+    }
+    const source = value['source'];
+    if (source !== undefined && (typeof source !== 'string' || source.trim() === '')) problems.push({ path: `${path}.source`, reason: 'must be a non-empty string' });
+    return problems;
+}
+
+/** A source asset's file (a media record of any type), its path in the original package, its format and source */
+function sourceAssetProblems(value: JsonObject, path: string): AssetProblem[] {
+    const problems: AssetProblem[] = [];
+    if (!isMediaRecord(value['file'])) problems.push({ path: `${path}.file`, reason: 'must be a media record { type, codec, size, segments }' });
+    const at = value['path'];
+    if (typeof at !== 'string' || at.trim() === '') problems.push({ path: `${path}.path`, reason: 'must be the file\'s path in the original package' });
+    const format = value['format'];
+    if (typeof format !== 'string' || !/^[a-z0-9]+$/.test(format)) problems.push({ path: `${path}.format`, reason: 'must be the file\'s extension in lower case, such as "fbx"' });
+    const source = value['source'];
+    if (source !== undefined && (typeof source !== 'string' || source.trim() === '')) problems.push({ path: `${path}.source`, reason: 'must be a non-empty string' });
+    return problems;
+}
+
+/** The texture asset names a model asset's `textures` map names, in order; none for any other asset */
+export function modelTextureNames(value: unknown): string[] {
+    if (!isRecord(value) || value['type'] !== 'model' || !isRecord(value['textures'])) return [];
+    return [...new Set(Object.values(value['textures']).filter((name): name is string => typeof name === 'string' && name !== ''))];
 }
 
 /** The words an asset is searched by: its name's words, title, summary, taxonomy, tags and purposes */

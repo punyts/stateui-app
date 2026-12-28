@@ -556,6 +556,62 @@ describe('assembleApp assets', () => {
         expect(uses).toEqual(expect.arrayContaining([{ kind: 'assets', name: 'universal.flowchart.step' }, { kind: 'assets', name: 'universal.texture.oak' }]));
     });
 
+    it("should expand a node that places a model asset to a model node and carry the model and its textures, with their owner, into the document's assets", () => {
+        // Arrange
+        const app = copy(STORE_APP);
+        const screen = Object.values(app.screens ?? {})[0] as { root: Node };
+        screen.root = { component: 'scene3d', children: { wagon: { component: 'synty.darkFantasy.wagon', position: [1, 0, 2], src: { type: 'x' } } } } as unknown as Node;
+        const file = { type: 'model/gltf-binary', codec: '', size: 12, segments: { s0: { at: 0, bytes: { '@bytes': 'ab12', size: 12 } } } };
+        const picture = { type: 'image/png', codec: '', size: 8, width: 2, height: 2, segments: { s0: { at: 0, bytes: 'iVBORw0KGgo' } } };
+        const assets = {
+            'synty.darkFantasy.wagon': { type: 'model', taxonomy: 'places.buildings', title: 'Wagon', file, textures: { 'Atlas_01.png': 'synty.darkFantasy.atlas01' }, bounds: [2, 1, 6], clips: ['Take 001'] },
+            'synty.darkFantasy.atlas01': { type: 'texture', taxonomy: 'textures.atlas', title: 'Atlas 01', file: picture }
+        } as unknown as PartSource['assets'];
+
+        // Act
+        const { document, errors, uses } = assembleApp(app, { ...STORE_PARTS, assets, assetOwners: { 'synty.darkFantasy.wagon': 'synty' } });
+
+        // Assert
+        expect(errors).toEqual([]);
+        const root = Object.values(document.screens ?? {})[0]?.root as unknown as { children: Record<string, unknown> };
+        expect(root.children['wagon']).toEqual({
+            component: 'model',
+            '<-src': '$.runtime.assets.synty.darkFantasy.wagon.file',
+            '<-textures': '$.runtime.assets.synty.darkFantasy.wagon.textures',
+            position: [1, 0, 2]
+        });
+        expect(document.assets).toEqual({
+            'synty.darkFantasy.wagon': { type: 'model', owner: 'synty', file, textures: { 'Atlas_01.png': '$.runtime.assets.synty.darkFantasy.atlas01.file' }, bounds: [2, 1, 6], clips: ['Take 001'] },
+            'synty.darkFantasy.atlas01': { type: 'texture', owner: 'synty', file: picture }
+        });
+        expect(uses).toEqual(expect.arrayContaining([{ kind: 'assets', name: 'synty.darkFantasy.wagon' }, { kind: 'assets', name: 'synty.darkFantasy.atlas01' }]));
+    });
+
+    it('should report a texture a model names that the source lacks, and a node that places a texture or a source asset', () => {
+        // Arrange
+        const app = copy(STORE_APP);
+        const screen = Object.values(app.screens ?? {})[0] as { root: Node };
+        screen.root = { component: 'scene3d', children: { a: { component: 'pack.wagon' }, b: { component: 'pack.atlas' }, c: { component: 'pack.crypt' } } } as unknown as Node;
+        const file = { type: 'model/gltf-binary', codec: '', size: 4, segments: { s0: { at: 0, bytes: 'Z2xURg' } } };
+        const assets = {
+            'pack.wagon': { type: 'model', taxonomy: 'places.buildings', file, textures: { 'Atlas.png': 'pack.missing' } },
+            'pack.atlas': { type: 'texture', taxonomy: 'textures.atlas', file: { ...file, type: 'image/png', width: 1, height: 1 } },
+            'pack.crypt': { type: 'source', taxonomy: 'scenes.demo', file: { ...file, type: 'application/octet-stream' }, path: 'Assets/Scenes/Crypt.unity', format: 'unity' }
+        } as unknown as PartSource['assets'];
+
+        // Act
+        const { errors } = assembleApp(app, { ...STORE_PARTS, assets });
+
+        // Assert
+        expect(errors.map((error) => [error.code, error.statePath, error.part?.name])).toEqual(
+            expect.arrayContaining([
+                ['SUI-USES-ASSET', expect.stringContaining('.children.b'), undefined],
+                ['SUI-USES-ASSET', expect.stringContaining('.children.c'), undefined],
+                ['SUI-USES-MISSING', '$.textures.Atlas.png', 'pack.wagon']
+            ])
+        );
+    });
+
     it('should leave icons out of the document of an app without any', () => {
         // Act
         const { document } = assembleApp(STORE_APP, STORE_PARTS);
