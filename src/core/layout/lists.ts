@@ -46,6 +46,11 @@ const WIDTH: FieldSpec = { type: 'size' };
 const LENGTH: FieldSpec = { type: 'size' };
 /** The height of a child of a column, row or grid: what a record view or an `adhoc` area needs, since neither has one of its own */
 const HEIGHT: FieldSpec = { type: 'size' };
+/**
+ * Below which container width a child of a row, column or grid is left out (a filter column on a phone), or with
+ * `showBelow` the width from which it is left out (the button that opens those filters on a phone)
+ */
+const HIDE: FieldSpec = { type: 'enum', values: COLLAPSE_BELOW };
 /** The stacking order of an `adhoc` child: a higher `z` is drawn over a lower one */
 const STACK: FieldSpec = { type: 'integer', min: 0, max: 999 };
 
@@ -56,15 +61,15 @@ const COLUMNS: FieldSpec = { type: 'integer', min: 1, max: 3 };
 export const LAYOUTS: Readonly<Record<LayoutType, LayoutDefinition>> = {
     column: {
         settings: { gap: GAP, align: ALIGN, overflow: OVERFLOW },
-        placement: { grow: GROW, shrink: SHRINK, order: ORDER, basis: WIDTH, minWidth: WIDTH, maxWidth: WIDTH, height: HEIGHT }
+        placement: { grow: GROW, shrink: SHRINK, order: ORDER, basis: WIDTH, minWidth: WIDTH, maxWidth: WIDTH, height: HEIGHT, hideBelow: HIDE, showBelow: HIDE }
     },
     row: {
         settings: { gap: GAP, align: ALIGN, justify: JUSTIFY, wrap: WRAP, overflow: OVERFLOW, collapseBelow: COLLAPSE },
-        placement: { grow: GROW, shrink: SHRINK, order: ORDER, basis: WIDTH, minWidth: WIDTH, maxWidth: WIDTH, height: HEIGHT }
+        placement: { grow: GROW, shrink: SHRINK, order: ORDER, basis: WIDTH, minWidth: WIDTH, maxWidth: WIDTH, height: HEIGHT, hideBelow: HIDE, showBelow: HIDE }
     },
     grid: {
         settings: { cols: COUNT, rows: COUNT, gap: GAP, collapseBelow: COLLAPSE },
-        placement: { col: COUNT, row: COUNT, span: COUNT, rowSpan: COUNT, height: HEIGHT }
+        placement: { col: COUNT, row: COUNT, span: COUNT, rowSpan: COUNT, height: HEIGHT, hideBelow: HIDE, showBelow: HIDE }
     },
     region: { settings: { gap: GAP, collapseBelow: COLLAPSE }, placement: { region: { type: 'enum', values: REGIONS }, minWidth: WIDTH, maxWidth: WIDTH } },
     adhoc: {

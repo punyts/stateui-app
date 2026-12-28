@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ComponentLibrary } from '../resolve/index.js';
 import type { AppDocument, JsonObject } from '../types.js';
 import { validateDocument } from '../validate/index.js';
-import { activeAfterSwitch, startTheme, themeOverlays, themeSource, themeTokens } from './appThemes.js';
+import { activeAfterSwitch, shadowedTokens, startTheme, themeOverlays, themeSource, themeTokens } from './appThemes.js';
 import './index.js';
 import { buildOverlayCatalog } from './overlays/catalog.js';
 
@@ -195,5 +195,35 @@ describe('the theme validator with appThemes', () => {
 
         // Assert
         expect(errors.map((error) => error.statePath)).toEqual(['$.appThemes.sand.overlays.default']);
+    });
+});
+
+describe('shadowedTokens', () => {
+    it('should name the base tokens the theme\'s own light overlay also sets, and not those its dark overlay sets', () => {
+        // Arrange
+        const source = {
+            tokens: { color: { accent: { base: '#FFD814' } } },
+            overlays: {
+                light: { kind: 'mode', tokens: { color: { accent: { base: '#C2410C' } } } },
+                dark: { kind: 'mode', tokens: { color: { surface: { base: '#111111' } } } }
+            }
+        } as unknown as Parameters<typeof shadowedTokens>[0];
+
+        // Act
+        const shadowed = shadowedTokens(source, ['color.accent.base', 'color.surface.base', 'color.accent']);
+
+        // Assert
+        expect(shadowed).toEqual([
+            { path: 'color.accent.base', overlay: 'light' },
+            { path: 'color.accent', overlay: 'light' }
+        ]);
+    });
+
+    it('should name none for a theme without overlays of its own', () => {
+        // Act
+        const shadowed = shadowedTokens({ tokens: {} }, ['color.accent.base']);
+
+        // Assert
+        expect(shadowed).toEqual([]);
     });
 });

@@ -24,6 +24,18 @@ describe('fillText', () => {
         expect(filled).toBe('1,235 of 5,000 parts, 25%');
     });
 
+    it('should write a number as money for a currency code, in the language given', () => {
+        // Act
+        const english = fillText('{price:USD}', { price: 1234.5 }, 'en');
+        const german = fillText('{price:EUR}', { price: 1234.5 }, 'de');
+        const notNumber = fillText('{price:USD}', { price: 'soon' }, 'en');
+
+        // Assert
+        expect(english).toBe('$1,234.50');
+        expect(german).toBe('1.234,50\u00a0€');
+        expect(notNumber).toBe('');
+    });
+
     it('should write numbers in the language given', () => {
         // Act
         const filled = fillText('{n}', { n: 1234.5 }, 'de');
@@ -86,12 +98,14 @@ describe('placeholderProblem', () => {
         // Act
         const badFormat = placeholderProblem('{a:money}');
         const tooMany = placeholderProblem(many);
-        const fine = placeholderProblem('{a:date} {b}');
+        const fine = placeholderProblem('{a:date} {b} {c:JPY}');
+        const lowerCode = placeholderProblem('{a:usd}');
 
         // Assert
         expect(badFormat).toContain('"money"');
         expect(tooMany).toContain('more than');
         expect(fine).toBeUndefined();
+        expect(lowerCode).toContain('currency code');
     });
 });
 

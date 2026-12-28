@@ -1,7 +1,7 @@
 /**
  * Templated texts (docs/design/stateui-page-gaps.md): a content text holds named placeholders, `{used} of {limit}` or
  * `{when:date}`, that the runtime fills from values in state. A placeholder is a name and, after a colon, a format from
- * the closed list `TEXT_FORMATS`; the text evaluates nothing and a value is written as text, never markup. A brace that
+ * the closed list `TEXT_FORMATS` or an ISO 4217 currency code in capitals (`{price:EUR}` writes a number as money); the text evaluates nothing and a value is written as text, never markup. A brace that
  * does not open a placeholder is kept as it is. DOM-free and pure: formats go through `Intl`.
  *
  * A text may instead be plural forms: an object of one text per form (`{ one: "{count} part", other: "{count} parts" }`),
@@ -22,6 +22,14 @@ export const MAX_TEXT_PLACEHOLDERS = 20;
 const PLACEHOLDER = /(?<!\{)\{([A-Za-z][A-Za-z0-9_]{0,63})(?::([A-Za-z]{1,16}))?\}(?!\})/g;
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** An ISO 4217 currency code as a placeholder format names it: three capitals */
+const CURRENCY = /^[A-Z]{3}$/;
+
+/** True when a placeholder format is allowed: one of `TEXT_FORMATS` or a currency code */
+export function isTextFormat(format: string): boolean {
+    return (TEXT_FORMATS as readonly string[]).includes(format) || CURRENCY.test(format);
+}
 
 /** The plural forms a text may hold: the categories of `Intl.PluralRules` */
 export const PLURAL_FORMS = ['zero', 'one', 'two', 'few', 'many', 'other'] as const;
@@ -102,8 +110,8 @@ export function textPlaceholders(text: TemplatedText): TextPlaceholder[] {
 export function placeholderProblem(text: TemplatedText): string | undefined {
     const placeholders = textPlaceholders(text);
     if (placeholders.length > MAX_TEXT_PLACEHOLDERS) return `it holds ${placeholders.length} placeholders, more than ${MAX_TEXT_PLACEHOLDERS}`;
-    const bad = placeholders.find((placeholder) => placeholder.format !== undefined && !(TEXT_FORMATS as readonly string[]).includes(placeholder.format));
-    return bad === undefined ? undefined : `{${bad.name}} names the format "${bad.format as string}", not one of ${TEXT_FORMATS.join(', ')}`;
+    const bad = placeholders.find((placeholder) => placeholder.format !== undefined && !isTextFormat(placeholder.format));
+    return bad === undefined ? undefined : `{${bad.name}} names the format "${bad.format as string}", not one of ${TEXT_FORMATS.join(', ')} or a currency code such as USD`;
 }
 
 /** A locale `Intl` takes; an empty or unknown one falls back to `en` */
@@ -120,6 +128,15 @@ function dateOf(value: unknown): Date | undefined {
     if (typeof value !== 'string' && typeof value !== 'number') return undefined;
     const date = new Date(typeof value === 'string' && ISO_DATE.test(value) ? `${value}T00:00:00Z` : value);
     return Number.isNaN(date.getTime()) ? undefined : date;
+}
+
+/** A number as money in a currency, in the currency's own digits; a code `Intl` does not take writes the plain number */
+function money(value: number, currency: string, language: string): string {
+    try {
+        return new Intl.NumberFormat(language, { style: 'currency', currency }).format(value);
+    } catch {
+        return new Intl.NumberFormat(language).format(value);
+    }
 }
 
 /** One value written in a format; an empty text for a missing value or one the format cannot write */
@@ -157,6 +174,7 @@ export function formatText(value: unknown, format: string | undefined, locale?: 
             }
         }
         default:
+            if (format !== undefined && CURRENCY.test(format)) return number === undefined ? '' : money(number, format, language);
             if (number !== undefined && format === undefined) return new Intl.NumberFormat(language).format(number);
             return typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean' ? String(value) : '';
     }

@@ -70,6 +70,24 @@ describe('generateLayoutSheet', () => {
         expect(generateLayoutSheet('column')).not.toContain(':is(:not([grow]), [grow="0"])');
     });
 
+    it('should take the containment off a row item sized by its content, so a panel of texts there is never 0 wide', () => {
+        // Arrange and Act
+        const sheet = generateLayoutSheet('row');
+
+        // Assert
+        expect(sheet).toContain('[layout=row] > sui-node > :is(:not([grow]), [grow="0"]):not([basis], [min-width]) {\n    --layout-contain: normal;\n}');
+    });
+
+    it('should place the lines of a wrapping row by align, packing them at the start for align start', () => {
+        // Arrange and Act
+        const sheet = generateLayoutSheet('row');
+
+        // Assert
+        expect(sheet).toContain('[layout-host][layout=row][layout-align="start"] {\n    align-items: flex-start;\n    align-content: flex-start;\n}');
+        expect(sheet).toContain('[layout-host][layout=row][layout-align="stretch"] {\n    align-items: stretch;\n}');
+        expect(generateLayoutSheet('column')).not.toContain('align-content');
+    });
+
     it('should wrap a row and cap its items at the row width below the sm breakpoint', () => {
         // Arrange and Act
         const sheet = generateLayoutSheet('row');
@@ -200,7 +218,7 @@ describe('generateLayoutSheet', () => {
         const sheet = generateLayoutSheet(type);
 
         // Assert
-        expect(sheet).not.toContain('@container');
+        expect(sheet).not.toContain('collapse-below');
     });
 
     it('should use no custom property in a query condition and only semantic tokens', () => {
@@ -210,8 +228,8 @@ describe('generateLayoutSheet', () => {
         const tokens = [...sheet.matchAll(/var\((--ui-[a-z0-9-]+)/g)].map((match) => match[1]);
 
         // Assert
-        // Twelve collapse queries (three types, four breakpoints) and the narrow row
-        expect(conditions.length).toBe(13);
+        // Twelve collapse queries (three types, four breakpoints), the narrow row, and two visibility queries per breakpoint for row, column and grid
+        expect(conditions.length).toBe(13 + 24);
         expect(conditions.some((condition) => condition.includes('var('))).toBe(false);
         expect(tokens.length).toBeGreaterThan(0);
         expect(tokens.every((token) => /^--ui-space-gap-(sm|md|lg)$/.test(token ?? ''))).toBe(true);
@@ -240,6 +258,18 @@ describe('generateLayoutSheet', () => {
         // Assert
         expect(sheet).toContain(`[layout=${type}] > sui-node > [height] {\n        block-size: attr(height type(<length-percentage>));`);
         expect(sheet.includes('flex-shrink: 0;\n    }\n}')).toBe(type === 'column');
+    });
+});
+
+describe('generateLayoutSheet for hideBelow and showBelow', () => {
+    it.each(['row', 'column', 'grid'] as const)('should leave a %s child out below its hideBelow width and from its showBelow width up', (type) => {
+        // Arrange and Act
+        const sheet = generateLayoutSheet(type);
+
+        // Assert
+        expect(sheet).toContain(`@container (width < ${BREAKPOINTS.md}px) {\n    [layout=${type}] > sui-node > [hide-below="md"] {\n        display: none;\n    }\n}`);
+        expect(sheet).toContain(`@container (width >= ${BREAKPOINTS.md}px) {\n    [layout=${type}] > sui-node > [show-below="md"] {\n        display: none;\n    }\n}`);
+        expect(generateLayoutSheet('adhoc')).not.toContain('hide-below');
     });
 });
 

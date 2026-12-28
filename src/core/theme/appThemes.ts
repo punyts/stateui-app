@@ -140,6 +140,42 @@ export function themeOverlays(source: ThemeSource): ThemeOverlays {
     return result;
 }
 
+/** A base token a theme write sets that the theme's own overlay hides */
+export interface ShadowedToken {
+    /** The token path as written, such as `color.accent.base` */
+    readonly path: string;
+    /** The theme's overlay that sets it too, such as `light` */
+    readonly overlay: string;
+}
+
+/** True when the tree sets the path or something at or below it, or a leaf above it */
+function setsPath(tree: JsonObject, segments: readonly string[]): boolean {
+    let cursor: unknown = tree;
+    for (const segment of segments) {
+        if (!isTree(cursor)) return true;
+        if (!Object.hasOwn(cursor, segment)) return false;
+        cursor = cursor[segment];
+    }
+    return true;
+}
+
+/**
+ * The base tokens among `paths` that the theme's own refinement of a shipped overlay it applies from the start (`light`,
+ * `default`, `full`) also sets. That overlay is laid over the base (`themeOverlays`), so such a token never shows until
+ * another overlay of its kind is chosen, and a write to the base looks as if it did nothing: the token belongs in that
+ * overlay. Overlays chosen later, such as `dark`, are meant to differ from the base and are not counted
+ */
+export function shadowedTokens(source: ThemeSource, paths: readonly string[]): ShadowedToken[] {
+    const shadowed: ShadowedToken[] = [];
+    for (const [kind, named] of Object.entries(SHIPPED_OVERLAYS)) {
+        const first = Object.keys(named)[0];
+        const own = first === undefined ? undefined : source.overlays?.[first];
+        if (first === undefined || own?.kind !== kind || !isTree(own.tokens)) continue;
+        for (const path of paths) if (setsPath(own.tokens, path.split('.'))) shadowed.push({ path, overlay: first });
+    }
+    return shadowed;
+}
+
 /**
  * The whole token tree of a theme with the overlays `names` picks (by kind; `system` resolved by the caller): the
  * defaults, then the theme's tokens, then the overlays of `themeOverlays`. The runtime and the tools that show a

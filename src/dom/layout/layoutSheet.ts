@@ -58,8 +58,15 @@ function gapRules(type: LayoutType): string[] {
     return GAPS.map((gap) => block(container(type, 'gap', gap), [`gap: ${gap === 'none' ? '0' : `var(--ui-space-gap-${gap})`}`]));
 }
 
+/**
+ * `align` places the items across the line. In a row that wraps it also places the lines: `start` packs them at the
+ * top instead of spreading them over a row taller than they are (a grid of folders in a window), and `stretch` keeps
+ * the default, so the one line of a row that wraps still fills its height
+ */
 function alignRules(type: LayoutType): string[] {
-    return ALIGNS.map((align) => block(container(type, 'align', align), [`align-items: ${ALIGN_ITEMS[align]}`]));
+    return ALIGNS.map((align) =>
+        block(container(type, 'align', align), [`align-items: ${ALIGN_ITEMS[align]}`, ...(type === 'row' && align !== 'stretch' ? [`align-content: ${ALIGN_ITEMS[align]}`] : [])])
+    );
 }
 
 function justifyRules(type: LayoutType): string[] {
@@ -122,7 +129,12 @@ function rowShrinkRules(): string[] {
     const row = `[layout=row]:has(> sui-node > ${growing})`;
     return [
         block(`${row} > sui-node > :is(:not([grow]), [grow="0"]):not([shrink])`, ['flex-shrink: 0']),
-        block(`[layout=row] > sui-node > ${growing}:not([min-width])`, ['min-width: 0'])
+        block(`[layout=row] > sui-node > ${growing}:not([min-width])`, ['min-width: 0']),
+        // An item that neither grows nor names a basis is as wide as its content. A container's width never comes from
+        // its content (see the base sheet), so a panel of texts there would be drawn 0 wide, its words one letter a line:
+        // it and what it holds are no containers, so a container query inside it measures a container further out. An
+        // item with a basis or a minWidth keeps its set width and stays a container
+        block(`[layout=row] > sui-node > :is(:not([grow]), [grow="0"]):not([basis], [min-width])`, ['--layout-contain: normal'])
     ];
 }
 
@@ -163,6 +175,18 @@ function gridPlacementRules(): string[] {
 function rowNarrowRules(): string {
     const rules = [block(`${container('row')}:not([layout-wrap="false"], [layout-overflow="scroll"])`, ['flex-wrap: wrap']), block(item('row'), ['max-inline-size: 100%'])];
     return `@container (width < ${BREAKPOINTS.sm}px) {\n${rules.map(indent).join('\n')}\n}`;
+}
+
+/**
+ * `hideBelow` leaves a child of a row, column or grid out while its container is narrower than the breakpoint, and
+ * `showBelow` leaves it out from the breakpoint up, so a phone can show a button where a wide screen shows a column.
+ * The query asks the container the child is laid out in
+ */
+function visibilityRules(type: LayoutType): string[] {
+    return COLLAPSE_BELOW.flatMap((name) => [
+        `@container (width < ${BREAKPOINTS[name]}px) {\n${indent(block(item(type, `hide-below="${name}"`), ['display: none']))}\n}`,
+        `@container (width >= ${BREAKPOINTS[name]}px) {\n${indent(block(item(type, `show-below="${name}"`), ['display: none']))}\n}`
+    ]);
 }
 
 /**
@@ -334,6 +358,7 @@ export function generateLayoutSheet(type: LayoutType): string {
         }
     }
     if (COLLAPSING.includes(type)) rules.push(...collapseRules(type));
+    if ('hideBelow' in LAYOUTS[type].placement) rules.push(...visibilityRules(type));
     return rules.join('\n');
 }
 

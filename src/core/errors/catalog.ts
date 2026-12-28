@@ -109,7 +109,7 @@ export const ERROR_CATALOG = {
         severity: 'warning'
     },
     'SUI-STATE-PAINT': {
-        template: 'Property "{name}" at {path} names the paint "{key}", which the paints of its drawing do not define'
+        template: 'Property "{name}" at {path} names the paint "{key}", which the paints of its drawing do not define; a fill of nothing is transparent'
     },
     'SUI-STATE-TOKEN': { template: 'Property "{name}" at {path} names the token {token}, which is not in the theme' },
     'SUI-STATE-LABEL': {

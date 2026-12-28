@@ -71,7 +71,7 @@ describe('the paint document validator', () => {
         const errors = validateDocument({ app }, LIBRARY, { hasToken }).errors.filter((error) => error.code === 'SUI-STATE-PAINT');
 
         expect(errors.map((error) => error.statePath)).toEqual(['$.app.children.a.children.b.fill']);
-        expect(errors[0]?.message).toBe('Property "fill" at $.app.children.a.children.b.fill names the paint "sea", which the paints of its drawing do not define');
+        expect(errors[0]?.message).toBe('Property "fill" at $.app.children.a.children.b.fill names the paint "sea", which the paints of its drawing do not define; a fill of nothing is transparent');
     });
 
     it('should report an unknown token as SUI-STATE-TOKEN, in a shape and in a gradient stop', () => {
