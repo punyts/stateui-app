@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **The core runtime gate rises to 291,500 bytes**, for the core controls', fields' and overlays' new looks (290,501 bytes). Test: `runtime-bundle/build.test.ts`.
 - **A refused `#name` target says why.** `SUI-ON-TARGET` adds whether no node has that key or `@id` (write it first, or in the same call), several do (give one an `@id`), or the one found has no such property. Test: `src/core/on/on.test.ts` ("should say which node a #name target found when it does not declare the property").
 - **A refused choice value that names a switch says so, and an alias says what the component calls it.** `textRole: "muted"` on a text adds `"muted" is a property of its own: set muted: true`; `_label` on a button says `this button calls it _title` instead of "nearest". Test: `src/core/shape/shape.test.ts` ("should say a choice value that names a switch of the component is a property of its own").
 - **Layout and link refusals say what to write instead.** `SUI-LAYOUT-FIELD` lists the fields the placement takes and the one a `colSpan`, `columnSpan`, `flexGrow` or `flexBasis` means; a refused `gap` says sm is the smallest and lg the largest (agents wrote xs and xl); a link to an item field that takes only a value (a toast message's `<-_text`) says so instead of naming `_text` as the nearest. Tests: `src/core/layout/layout.test.ts` ("should name the fields a placement takes and the one colSpan means, and the ends of a gap"), `src/core/shape/shape.test.ts` ("should say an item field takes a value, not a link, when a link names it").
