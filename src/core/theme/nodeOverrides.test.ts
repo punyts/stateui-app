@@ -117,4 +117,40 @@ describe('node theme overrides', () => {
         expect(root).toEqual([['SUI-THEME-TOKEN', '$.app.theme.nope.x']]);
         expect(inComposed).toEqual([['SUI-THEME-LAYER', '$.composed.card.theme.palette.blue.600']]);
     });
+    it('should warn SUI-THEME-FIXED when a node fixes a surface colour but leaves the text to the theme', () => {
+        // Arrange
+        const fixedSurface = { color: { surface: { base: '#F3F2F1' } } };
+        const fixedText = { color: { text: { base: '#242424' } } };
+
+        // Act
+        const surfaceOnly = check(fixedSurface);
+        const textOnly = check(fixedText);
+
+        // Assert
+        expect(surfaceOnly).toEqual([['SUI-THEME-FIXED', '$.app.children.a.theme.color.surface.base']]);
+        expect(textOnly).toEqual([['SUI-THEME-FIXED', '$.app.children.a.theme.color.text.base']]);
+        expect(validateDocument({ app: { component: 'button', theme: fixedSurface } } as unknown as AppDocument, library).errors[0]?.severity).toBe('warning');
+    });
+
+    it('should accept fixed surface and text colours set together, inherited, or both by reference', () => {
+        // Arrange
+        const pair = { color: { surface: { base: '#131921' }, text: { base: '#FFFFFF' } } };
+        const referenced = { color: { surface: { base: '{color.surface.sunken}' } } };
+        const inheriting = {
+            component: 'panel',
+            theme: { color: { surface: { base: '#0F6CBD' }, text: { base: '#FFFFFF' } } },
+            children: {
+                box: { component: 'button', theme: { color: { surface: { raised: '#1B1A19' }, text: { base: '#242424' } } } },
+                well: { component: 'button', theme: { color: { surface: { sunken: '#F7F7F7' } } } }
+            }
+        } as unknown as Node;
+
+        // Act
+        const errors = validateDocument({ app: inheriting } as AppDocument, library).errors;
+
+        // Assert
+        expect(check(pair)).toEqual([]);
+        expect(check(referenced)).toEqual([]);
+        expect(errors).toEqual([]);
+    });
 });

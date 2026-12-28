@@ -160,6 +160,10 @@ export const ERROR_CATALOG = {
         template: 'Contrast between {token} and {other} is {actual}:1, below {limit}:1',
         severity: 'warning'
     },
+    'SUI-THEME-FIXED': {
+        template: 'Node "{component}" at {path} sets {token} to a fixed colour while {other} follows the theme, so in the light or the dark mode one of them changes and the other does not; give {other} a fixed colour too, or reference tokens for both',
+        severity: 'warning'
+    },
     'SUI-LOCALE-CONTENT': { template: 'Overlay "{locale}" sets non-content property "{name}" at {path}' },
     'SUI-LOCALE-PATH': { template: 'Overlay "{locale}" has a path that does not exist: {path}' },
     'SUI-LAYOUT-SHAPE': { template: 'The layout or placement at {path} is not an object' },
