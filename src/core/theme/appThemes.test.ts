@@ -196,6 +196,23 @@ describe('the theme validator with appThemes', () => {
         // Assert
         expect(errors.map((error) => error.statePath)).toEqual(['$.appThemes.sand.overlays.default']);
     });
+
+    it('should report a contrast warning of the first theme once, at the overlay it comes from', () => {
+        // Arrange
+        const night = { kind: 'mode', tokens: { color: { surface: { base: '#101820' }, text: { base: '#202830' } } } };
+        const overlays = { ...DOCUMENT.appThemes!.sea!.overlays, night };
+        const appThemes = { ...DOCUMENT.appThemes, sea: { ...DOCUMENT.appThemes!.sea, overlays } };
+        const document = { ...DOCUMENT, themes: overlays, appThemes } as unknown as AppDocument;
+
+        // Act
+        const errors = validateDocument(document, library).errors.filter((error) => error.code === 'SUI-THEME-CONTRAST');
+
+        // Assert
+        const messages = errors.map((error) => error.message);
+        expect(errors.map((error) => error.statePath)).toContain('$.appThemes.sea.overlays.night.tokens.color.text.base');
+        expect(new Set(messages).size).toBe(messages.length);
+        expect(errors.filter((error) => !error.statePath?.startsWith('$.appThemes.'))).toEqual([]);
+    });
 });
 
 describe('shadowedTokens', () => {

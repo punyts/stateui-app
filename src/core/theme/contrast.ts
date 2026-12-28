@@ -123,9 +123,10 @@ function dataColorPaths(tree: TokenTree): string[] {
  * Checks `color.<tone>.base` against `color.<tone>.on`, `color.text.base` against `color.<tone>.soft`, and
  * `color.<tone>.text` against `color.<tone>.soft` and `color.surface.base` for every tone and categorical colour, and `color.text.base` against `color.surface.base`, on the effective tree. A pair below 4.5:1 is a `SUI-THEME-CONTRAST` warning with both
  * state paths. Every `color.data.*` colour is checked against `color.surface.base` at 3:1 the same way. A pair that
- * does not resolve to opaque literal colours is skipped
+ * does not resolve to opaque literal colours is skipped. `base` is the state path the token paths are reported under
+ * (`$.appThemes.{name}.overlays.dark.tokens` for an overlay)
  */
-export function checkContrast(effectiveTree: TokenTree): BuildError[] {
+export function checkContrast(effectiveTree: TokenTree, base: string = TOKENS_STATE_PATH): BuildError[] {
     const pairs: [string, string][] = TONES.map((tone) => [`color.${tone}.base`, `color.${tone}.on`]);
     for (const n of CATEGORIES) pairs.push([`color.data.categorical.${n}.base`, `color.data.categorical.${n}.on`]);
     for (const tone of TONES) pairs.push(['color.text.base', `color.${tone}.soft`]);
@@ -151,9 +152,9 @@ export function checkContrast(effectiveTree: TokenTree): BuildError[] {
         if (ratio === undefined || ratio >= limit) continue;
         warnings.push(
             buildError('SUI-THEME-CONTRAST', {
-                token: `${TOKENS_STATE_PATH}.${first}`,
-                other: `${TOKENS_STATE_PATH}.${second}`,
-                statePath: `${TOKENS_STATE_PATH}.${first}`,
+                token: `${base}.${first}`,
+                other: `${base}.${second}`,
+                statePath: `${base}.${first}`,
                 actual: Math.floor(ratio * 100) / 100,
                 limit
             })

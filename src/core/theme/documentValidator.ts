@@ -11,6 +11,7 @@ import { overlayError } from './overlays/validate.js';
 import { DEFAULT_LEAVES } from './defaults.js';
 import type { ComponentToken } from './types.js';
 import type { ComponentLibrary } from '../resolve/index.js';
+import type { AppDocument } from '../types.js';
 import { validateTokens } from './validate.js';
 
 /** The name the theme validator is registered under; a later story that extends it registers this name again */
@@ -39,10 +40,23 @@ export function themeTokenLookup(library: ComponentLibrary): (name: string) => b
     return (name) => names.has(name);
 }
 
+type AppTheme = NonNullable<AppDocument['appThemes']>[string];
+
+/**
+ * True when `value` is a copy of a part of one of the document's `appThemes` (`pick` names the part). The assembler copies
+ * the first theme's tokens to `theme.tokens` and its overlays to `themes`; `validateAppThemes` checks them there, so
+ * they are not checked a second time
+ */
+function copiesAppTheme(document: AppDocument, pick: (theme: AppTheme) => unknown, value: unknown): boolean {
+    if (value === undefined) return false;
+    const text = JSON.stringify(value);
+    return Object.values(document.appThemes ?? {}).some((theme) => typeof theme === 'object' && theme !== null && JSON.stringify(pick(theme)) === text);
+}
+
 /**
  * Checks the document's `theme`: `tokens` must be an object that passes `validateTokens` (names, paths, value types,
  * injection characters and references), and `active` a map of names. An invalid token stops the run with `SUI-THEME-*`
- * before anything renders
+ * before anything renders. Tokens copied from a theme of `appThemes` are left to `validateAppThemes`
  */
 export function validateThemeTokens(context: DocumentValidationContext): BuildError[] {
     const theme = context.document.theme;
@@ -52,7 +66,7 @@ export function validateThemeTokens(context: DocumentValidationContext): BuildEr
     if (tokens !== undefined) {
         if (typeof tokens !== 'object' || tokens === null || Array.isArray(tokens)) {
             errors.push(wrongType('tokens', '$.theme.tokens'));
-        } else {
+        } else if (!copiesAppTheme(context.document, (source) => source.tokens, tokens)) {
             errors.push(...validateTokens(theme.tokens ?? {}, { componentTokens: libraryTokens(context) }));
         }
     }
@@ -71,11 +85,14 @@ export function validateThemeTokens(context: DocumentValidationContext): BuildEr
 /**
  * Checks the document's overlays: every entry of `themes` (`buildOverlayCatalog`: kind, groups, values, clashes) and
  * every name in `theme.active`, which must be an overlay of its kind in the shipped set plus `themes`, or `system` for
- * `mode` and `motion`. An unknown kind or name is `SUI-THEME-OVERLAY`
+ * `mode` and `motion`. An unknown kind or name is `SUI-THEME-OVERLAY`. Overlays copied from a theme of `appThemes` are
+ * reported once, under `$.appThemes.{name}.overlays`
  */
 export function validateThemeOverlays(context: DocumentValidationContext): BuildError[] {
     const { document } = context;
-    const { overlays: own, errors } = buildOverlayCatalog(document.themes);
+    const catalog = buildOverlayCatalog(document.themes);
+    const own = catalog.overlays;
+    const errors = copiesAppTheme(document, (source) => source.overlays, document.themes) ? [] : catalog.errors;
     const active: unknown = document.theme?.active;
     if (typeof active !== 'object' || active === null || Array.isArray(active)) return errors;
     const chosen = (active as Record<string, unknown>)[THEME_KEY];

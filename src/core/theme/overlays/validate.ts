@@ -73,6 +73,6 @@ export function validateThemeOverlay(kind: string, tree: JsonObject, options: Va
                 : error
         );
     }
-    if (errors.length === 0 && kind === 'mode') errors.push(...checkContrast(mergeOverDefaults(tree)));
+    if (errors.length === 0 && kind === 'mode') errors.push(...checkContrast(mergeOverDefaults(tree), base));
     return errors;
 }
