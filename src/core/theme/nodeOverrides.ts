@@ -10,6 +10,7 @@ import type { Shape } from '../shape/index.js';
 import { RESERVED_KEYS } from '../types.js';
 import type { JsonObject, JsonValue, Node } from '../types.js';
 import type { DocumentValidationContext } from '../validate/types.js';
+import { contrastRatio, MIN_CONTRAST } from './contrast.js';
 import { DEFAULT_LEAVES, tokenLayer } from './defaults.js';
 import { referencesOf } from './references.js';
 import type { ComponentToken, TokenLayer, TokenType } from './types.js';
@@ -158,7 +159,21 @@ function checkTheme(
 }
 
 const TEXT_TOKEN = 'color.text.base';
-const SURFACE_TOKENS = ['color.surface.base', 'color.surface.raised', 'color.surface.sunken', 'color.surface.overlay'];
+const TEXT_TOKENS = [TEXT_TOKEN, 'color.text.muted'];
+const SURFACE_BASE = 'color.surface.base';
+const SURFACE_TOKENS = [SURFACE_BASE, 'color.surface.raised', 'color.surface.sunken', 'color.surface.overlay'];
+
+/** A node with its path, as the walk passes its ancestors */
+interface Placed {
+    node: Node;
+    path: string;
+}
+
+/** A token's value where a theme sets it, with the state path of that leaf */
+interface Setting {
+    value: string;
+    statePath: string;
+}
 
 /** The string a node's `theme` gives the token at a dotted path, or undefined */
 function themeValue(node: Node, token: string): string | undefined {
@@ -176,33 +191,66 @@ function fixed(value: string): boolean {
 }
 
 /**
- * `SUI-THEME-FIXED` for a node whose `theme` fixes a surface colour while the text colour it sits under follows the
- * theme, or fixes the text colour while the surface base follows it. The nearest theme that sets a token, the node's
- * or an ancestor's, decides; a token no theme on the way sets follows the theme. One mode may then draw the text in
- * the colour of the surface (a fixed light panel under the dark mode's light text)
+ * Checks the surface and text colours a node's `theme` fixes. `SUI-THEME-FIXED` for a fixed surface colour while the
+ * text colour it sits under follows the theme, or a fixed text colour while the surface base follows it: one mode
+ * may then draw the text in the colour of the surface (a fixed light panel under the dark mode's light text). When
+ * both are fixed, the pair is measured as a theme's is: below 4.5:1 is `SUI-THEME-CONTRAST`, naming the leaf of the
+ * node and the leaf that sets the other colour. The nearest theme that sets a token, the node's or an ancestor's,
+ * decides; a token no theme on the way sets follows the theme
  */
-function checkFixedPair(node: Node, path: string, ancestors: readonly Node[], errors: BuildError[]): void {
+function checkFixedColours(node: Node, path: string, ancestors: readonly Placed[], errors: BuildError[]): void {
     if (!isObject(node[RESERVED_KEYS.theme] as JsonValue)) return;
-    const effective = (token: string): string | undefined => {
-        for (const holder of [node, ...[...ancestors].reverse()]) {
-            const value = themeValue(holder, token);
-            if (value !== undefined) return value;
+    const leaf = (at: string, token: string): string => `${at}.${RESERVED_KEYS.theme}.${token}`;
+    const effective = (token: string): Setting | undefined => {
+        for (const holder of [{ node, path }, ...[...ancestors].reverse()]) {
+            const value = themeValue(holder.node, token);
+            if (value !== undefined) return { value, statePath: leaf(holder.path, token) };
         }
         return undefined;
     };
-    const warn = (token: string, other: string): void => {
-        const statePath = `${path}.${RESERVED_KEYS.theme}.${token}`;
-        errors.push(buildError('SUI-THEME-FIXED', { component: node.component, path, token, other, statePath }));
+    const unfixed = (token: string, other: string): void => {
+        errors.push(buildError('SUI-THEME-FIXED', { component: node.component, path, token, other, statePath: leaf(path, token) }));
+    };
+    const measure = (token: string, own: string, other: Setting): void => {
+        const ratio = contrastRatio(own, other.value);
+        if (ratio === undefined || ratio >= MIN_CONTRAST) return;
+        errors.push(
+            buildError('SUI-THEME-CONTRAST', {
+                token: leaf(path, token),
+                other: other.statePath,
+                statePath: leaf(path, token),
+                actual: Math.floor(ratio * 100) / 100,
+                limit: MIN_CONTRAST
+            })
+        );
     };
     const text = effective(TEXT_TOKEN);
-    const textFixed = text !== undefined && fixed(text);
+    const textFixed = text !== undefined && fixed(text.value);
     for (const token of SURFACE_TOKENS) {
         const own = themeValue(node, token);
-        if (own !== undefined && fixed(own) && !textFixed) warn(token, TEXT_TOKEN);
+        if (own === undefined || !fixed(own)) continue;
+        if (!textFixed) {
+            unfixed(token, TEXT_TOKEN);
+            continue;
+        }
+        for (const textToken of TEXT_TOKENS) {
+            const partner = effective(textToken);
+            if (partner !== undefined && fixed(partner.value)) measure(token, own, partner);
+        }
     }
-    const ownText = themeValue(node, TEXT_TOKEN);
-    const surface = effective(SURFACE_TOKENS[0] as string);
-    if (ownText !== undefined && fixed(ownText) && (surface === undefined || !fixed(surface))) warn(TEXT_TOKEN, SURFACE_TOKENS[0] as string);
+    const surface = effective(SURFACE_BASE);
+    const surfaceFixed = surface !== undefined && fixed(surface.value);
+    const ownSurface = themeValue(node, SURFACE_BASE);
+    for (const textToken of TEXT_TOKENS) {
+        const own = themeValue(node, textToken);
+        if (own === undefined || !fixed(own)) continue;
+        if (!surfaceFixed) {
+            if (textToken === TEXT_TOKEN) unfixed(textToken, SURFACE_BASE);
+            continue;
+        }
+        // A surface base the node fixes itself was measured against this text above
+        if (ownSurface === undefined || !fixed(ownSurface)) measure(textToken, own, surface as Setting);
+    }
 }
 
 function shapeOf(library: ComponentLibrary, component: string): Shape | undefined {
@@ -211,11 +259,11 @@ function shapeOf(library: ComponentLibrary, component: string): Shape | undefine
     return entryShape(entry);
 }
 
-function walk(root: Node, rootPath: string, library: ComponentLibrary, visitNode: (node: Node, path: string, ancestors: readonly Node[]) => void): void {
-    const ancestors: Node[] = [];
+function walk(root: Node, rootPath: string, library: ComponentLibrary, visitNode: (node: Node, path: string, ancestors: readonly Placed[]) => void): void {
+    const ancestors: Placed[] = [];
     const visit = (node: Node, path: string): void => {
         visitNode(node, path, ancestors);
-        ancestors.push(node);
+        ancestors.push({ node, path });
         for (const child of nodeChildren(node, path, shapeOf(library, node.component))) {
             visit(child.node as Node, child.path);
         }
@@ -229,16 +277,16 @@ function walk(root: Node, rootPath: string, library: ComponentLibrary, visitNode
  * semantic and component tokens only: a path in `palette`, `scale` or `font` is `SUI-THEME-LAYER` (naming the
  * component and node), a path that is not a token `SUI-THEME-TOKEN`, a value of the wrong type or with injection
  * characters `SUI-THEME-VALUE`, and a reference to an unknown token, against the layer direction or in a cycle among
- * the node's own overrides `SUI-THEME-REF`, and a fixed surface or text colour whose partner follows the theme the warning
- * `SUI-THEME-FIXED`. A value may reference tokens (`"{color.success.base}"`). The state path of
+ * the node's own overrides `SUI-THEME-REF`, a fixed surface or text colour whose partner follows the theme the warning
+ * `SUI-THEME-FIXED`, and a fixed pair below 4.5:1 the warning `SUI-THEME-CONTRAST`. A value may reference tokens (`"{color.success.base}"`). The state path of
  * each error is the path of the leaf below the node's `theme`
  */
 export function validateNodeThemes(context: DocumentValidationContext, components: readonly ComponentToken[]): BuildError[] {
     const errors: BuildError[] = [];
     const types = typeTable(components);
-    const check = (node: Node, path: string, ancestors: readonly Node[]): void => {
+    const check = (node: Node, path: string, ancestors: readonly Placed[]): void => {
         checkTheme(node, path, types, errors);
-        checkFixedPair(node, path, ancestors, errors);
+        checkFixedColours(node, path, ancestors, errors);
         // A node's presentation is the defaults of its subtree, checked against the library as a theme's are
         if (Object.hasOwn(node, RESERVED_KEYS.presentation)) {
             errors.push(...nodePresentationProblems(String(node.component), node[RESERVED_KEYS.presentation], `${path}.${RESERVED_KEYS.presentation}`, context.library));

@@ -140,8 +140,8 @@ describe('node theme overrides', () => {
             component: 'panel',
             theme: { color: { surface: { base: '#0F6CBD' }, text: { base: '#FFFFFF' } } },
             children: {
-                box: { component: 'button', theme: { color: { surface: { raised: '#1B1A19' }, text: { base: '#242424' } } } },
-                well: { component: 'button', theme: { color: { surface: { sunken: '#F7F7F7' } } } }
+                box: { component: 'button', theme: { color: { surface: { base: '#FFFFFF' }, text: { base: '#242424' } } } },
+                well: { component: 'button', theme: { color: { surface: { sunken: '#1B1A19' } } } }
             }
         } as unknown as Node;
 
@@ -152,5 +152,30 @@ describe('node theme overrides', () => {
         expect(check(pair)).toEqual([]);
         expect(check(referenced)).toEqual([]);
         expect(errors).toEqual([]);
+    });
+
+    it('should return SUI-THEME-CONTRAST for a fixed pair below 4.5:1, naming the leaf that sets each colour', () => {
+        // Arrange
+        const app = {
+            component: 'panel',
+            theme: { color: { surface: { base: '#0F6CBD' }, text: { base: '#FFFFFF', muted: '#FFFFFF' } } },
+            children: {
+                well: { component: 'button', theme: { color: { surface: { sunken: '#F7F7F7' } } } },
+                label: { component: 'button', theme: { color: { text: { base: '#1B4F8A' } } } }
+            }
+        } as unknown as Node;
+
+        // Act
+        const errors = validateDocument({ app } as AppDocument, library).errors;
+
+        // Assert
+        expect(errors.map((error) => [error.code, error.statePath, error.severity])).toEqual([
+            ['SUI-THEME-CONTRAST', '$.app.children.well.theme.color.surface.sunken', 'warning'],
+            ['SUI-THEME-CONTRAST', '$.app.children.well.theme.color.surface.sunken', 'warning'],
+            ['SUI-THEME-CONTRAST', '$.app.children.label.theme.color.text.base', 'warning']
+        ]);
+        expect(errors[0]?.message).toContain('$.app.theme.color.text.base');
+        expect(errors[1]?.message).toContain('$.app.theme.color.text.muted');
+        expect(errors[2]?.message).toContain('$.app.theme.color.surface.base');
     });
 });
