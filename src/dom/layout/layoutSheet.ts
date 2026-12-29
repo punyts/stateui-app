@@ -312,7 +312,20 @@ export function generateLayoutSheet(type: LayoutType): string {
                 indent(block(item(type), [`max-width: ${room}`])),
                 indent(block(item(type, 'max-width'), [`max-width: min(attr(max-width type(<length-percentage>)), ${room})`])),
                 indent(block(item(type, 'center'), ['max-width: 100%'])),
-                indent(block(`${item(type, 'center')}[max-width]`, ['max-width: min(attr(max-width type(<length-percentage>)), 100%)']))
+                indent(block(`${item(type, 'center')}[max-width]`, ['max-width: min(attr(max-width type(<length-percentage>)), 100%)'])),
+                // A child of its own width keeps it and moves back from the far edge instead, as a window does on a
+                // small screen: it narrows only when the area is narrower than it
+                indent(
+                    block(`${item(type, 'x')}[width]:not([right]):not([center])`, [
+                        'left: max(0px, min(attr(x type(<length-percentage>)), 100% - attr(width type(<length-percentage>))))',
+                        'max-width: 100%'
+                    ])
+                ),
+                indent(
+                    block(`${item(type, 'x')}[width][max-width]:not([right]):not([center])`, [
+                        'max-width: min(attr(max-width type(<length-percentage>)), 100%)'
+                    ])
+                )
             );
             // `z` is the stacking order: a window a person brings to the front gets the highest
             placed.push(indent(block(item(type, 'z'), ['z-index: attr(z type(<integer>))'])));

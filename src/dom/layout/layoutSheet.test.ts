@@ -246,6 +246,7 @@ describe('generateLayoutSheet', () => {
         expect(sheet).toContain('[layout=adhoc] > sui-node > [max-width] {\n        max-width: min(attr(max-width type(<length-percentage>)), calc(100%');
         expect(sheet).toContain('max-height: attr(max-height type(<length-percentage>));');
         expect(sheet).toContain('left: attr(x type(<length-percentage>));');
+        expect(sheet).toContain('[layout=adhoc] > sui-node > [x][width]:not([right]):not([center]) {\n        left: max(0px, min(attr(x type(<length-percentage>)), 100% - attr(width type(<length-percentage>))));\n        max-width: 100%;');
         expect(sheet).toContain('height: attr(height type(<length-percentage>));');
         expect(sheet).toContain('[layout=adhoc] > sui-node > [z] {\n        z-index: attr(z type(<integer>));\n    }');
         expect(sheet).toContain('[layout-host][layout=adhoc][layout-clip=""] {\n    overflow: clip;\n}');
