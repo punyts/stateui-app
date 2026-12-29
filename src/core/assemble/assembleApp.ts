@@ -119,11 +119,13 @@ class Assembler {
             this.models.add(name);
             return;
         }
+        const library = this.options.library;
         if (asset !== undefined && asset.type !== 'shape' && asset.type !== 'prop') {
+            // an asset that is not placed (an icon, an image, a texture) leaves a library component of its name alone
+            if (library !== undefined && Object.hasOwn(library, name)) return;
             this.errors.push(buildError('SUI-USES-ASSET', { target: asset.type, name, path, statePath: path }));
             return;
         }
-        const library = this.options.library;
         if (library !== undefined && !Object.hasOwn(library, name)) {
             this.missing('components', name, path, [...Object.keys(owned ?? {}), ...Object.keys(library)]);
         }

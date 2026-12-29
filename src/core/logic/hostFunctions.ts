@@ -39,6 +39,17 @@ export function matches(text: unknown, pattern: unknown): boolean {
 }
 
 /**
+ * True when `text` holds `part`, letter case aside (`contains($record.title, #search.value)`): a search box's filter
+ * without a regular expression, so any text the user types is taken as it is. An empty or missing `part` is held by
+ * every text; a `text` that is not a string, or a text over `MAX_MATCHES_INPUT` characters, holds nothing else
+ */
+export function contains(text: unknown, part: unknown): boolean {
+    if (part === undefined || part === null || part === '') return true;
+    if (typeof text !== 'string' || text.length > MAX_MATCHES_INPUT) return false;
+    return text.toLocaleLowerCase().includes(String(part).toLocaleLowerCase());
+}
+
+/**
  * How many records of a map or array hold every field of `where` with an equal value (`===`):
  * `countWhere($.data.roles, { player: $trigger.player, role: 'lead', open: true })`
  */
@@ -287,6 +298,7 @@ export function fill(text: unknown, values: unknown, locale?: unknown): string {
 
 export const HOST_FUNCTIONS: Readonly<Record<string, (...args: unknown[]) => unknown>> = {
     matches,
+    contains,
     countWhere,
     sumWhere,
     dateOf,

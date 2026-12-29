@@ -78,7 +78,7 @@ export const LOGIC_COMMAND_SHAPES: Readonly<Record<LogicCommandName, LogicComman
 
 /** The host functions of logic expressions beyond the basic ones, by name (the engine's `HOST_FUNCTIONS`) */
 const HOST_FUNCTION_NAMES = [
-    'matches', 'countWhere', 'sumWhere', 'dateOf', 'addDays', 'daysBetween', 'at', 'ancestors', 'criticalPath', 'checkDigits', 'fill',
+    'matches', 'contains', 'countWhere', 'sumWhere', 'dateOf', 'addDays', 'daysBetween', 'at', 'ancestors', 'criticalPath', 'checkDigits', 'fill',
     'loft', 'revolve', 'mirror', 'combine', 'customOf', 'scatter', 'sculpt', 'displace', 'blend', 'posedBones', 'reach', 'heading',
     'route', 'overlaps', 'hits'
 ] as const;

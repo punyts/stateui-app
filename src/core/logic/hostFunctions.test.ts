@@ -33,6 +33,20 @@ function read(path: string): JsonValue | undefined {
 }
 
 describe('host functions of logic expressions', () => {
+    it('should find a part in a text, letter case aside and with no pattern', () => {
+        // Arrange
+        const scope = { read, captures: {} };
+
+        // Act
+        const found = evaluate(`contains('Wireless Earbuds (Pro)', 'EARBUDS (p')`, scope);
+        const missing = evaluate(`contains('Wireless Earbuds', 'speaker')`, scope);
+        const empty = evaluate(`contains('Wireless Earbuds', '')`, scope);
+        const notText = evaluate(`contains(42, '4')`, scope);
+
+        // Assert
+        expect([found, missing, empty, notText]).toEqual([true, false, true, false]);
+    });
+
     it('should test a text against a pattern as a boolean in an expression', () => {
         // Arrange
         const scope = { read, captures: {} };

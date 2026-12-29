@@ -612,6 +612,20 @@ describe('assembleApp assets', () => {
         );
     });
 
+    it('should place a library component whose name an icon asset of the owner shares', () => {
+        // Arrange: the owner has an icon named as the library's button
+        const app = copy(STORE_APP);
+        const screen = Object.values(app.screens ?? {})[0] as { root: Node };
+        screen.root = { component: 'panel', children: { a: { component: 'button', _title: 'Go' } } } as unknown as Node;
+        const assets = { button: { type: 'icon', taxonomy: 'actions', viewBox: '0 0 24 24', paths: ['M4 4h16v16H4z'] } } as unknown as PartSource['assets'];
+
+        // Act
+        const { errors } = assembleApp(app, { ...STORE_PARTS, assets }, { library: { panel: {}, button: {} } as never });
+
+        // Assert
+        expect(errors.filter((error) => error.code === 'SUI-USES-ASSET')).toEqual([]);
+    });
+
     it('should leave icons out of the document of an app without any', () => {
         // Act
         const { document } = assembleApp(STORE_APP, STORE_PARTS);
