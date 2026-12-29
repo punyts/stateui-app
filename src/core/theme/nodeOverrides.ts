@@ -10,10 +10,11 @@ import type { Shape } from '../shape/index.js';
 import { RESERVED_KEYS } from '../types.js';
 import type { JsonObject, JsonValue, Node } from '../types.js';
 import type { DocumentValidationContext } from '../validate/types.js';
-import { contrastRatio, MIN_CONTRAST } from './contrast.js';
+import { themeOverlays, themeSource, appThemeNames, themeTokens } from './appThemes.js';
+import { contrastRatio, MIN_CONTRAST, resolveLiteral } from './contrast.js';
 import { DEFAULT_LEAVES, tokenLayer } from './defaults.js';
 import { referencesOf } from './references.js';
-import type { ComponentToken, TokenLayer, TokenType } from './types.js';
+import type { ComponentToken, TokenLayer, TokenTree, TokenType } from './types.js';
 import { validateTokenValue } from './value.js';
 
 const APP_PATH = '$.app';
@@ -253,6 +254,91 @@ function checkFixedColours(node: Node, path: string, ancestors: readonly Placed[
     }
 }
 
+/**
+ * The colours drawn under or over a node's text that a node setting only its text keeps from the page theme: the
+ * raised, sunken and overlay surfaces (a card, a well, a menu), the neutral soft fill (a hover, a soft avatar or chip)
+ * and the inverse text (a tooltip draws it on the text colour)
+ */
+const TEXT_PARTNERS = ['color.surface.raised', 'color.surface.sunken', 'color.surface.overlay', 'color.neutral.soft', 'color.text.inverse'];
+
+/** One mode of one theme of the document, as the whole token tree it draws with */
+interface ModeTree {
+    name: string;
+    tree: TokenTree;
+}
+
+/** Every mode of every theme the document offers: `light`, `dark`, `contrast` and the themes' own, by theme */
+function modeTrees(document: DocumentValidationContext['document']): ModeTree[] {
+    const names = appThemeNames(document);
+    const trees: ModeTree[] = [];
+    for (const theme of names.length > 0 ? names : [undefined]) {
+        const source = themeSource(document, theme);
+        for (const mode of Object.keys(themeOverlays(source)['mode'] ?? {})) {
+            trees.push({ name: theme === undefined ? mode : `${theme} ${mode}`, tree: themeTokens(source, { mode }) });
+        }
+    }
+    return trees;
+}
+
+/** Lays the colour leaves of each theme, first to last, over a copy of the tree */
+function withOverrides(tree: TokenTree, themes: readonly JsonObject[]): TokenTree {
+    const result = structuredClone(tree);
+    const lay = (target: TokenTree, source: JsonObject): void => {
+        for (const [key, value] of Object.entries(source)) {
+            if (typeof value === 'string') target[key] = value;
+            else if (isObject(value)) {
+                const existing = target[key];
+                const next: TokenTree = typeof existing === 'object' ? existing : {};
+                target[key] = next;
+                lay(next, value);
+            }
+        }
+    };
+    for (const theme of themes) if (isObject(theme['color'] as JsonValue)) lay(result, { color: theme['color'] as JsonValue });
+    return result;
+}
+
+/**
+ * `SUI-THEME-INHERITED` for a node that sets its text colour while a colour of `TEXT_PARTNERS` that no theme on its
+ * way sets meets that text below 4.5:1 in some mode, once per node naming every such colour and the lowest ratio: a bar that sets white text over its own dark surface still gets
+ * the page's light hover fill, menu surface and tooltip colour. Each mode of each theme is measured with the themes of
+ * the node and its ancestors laid over it
+ */
+function checkInheritedColours(node: Node, path: string, ancestors: readonly Placed[], modes: () => readonly ModeTree[], errors: BuildError[]): void {
+    if (themeValue(node, TEXT_TOKEN) === undefined) return;
+    const chain = [...ancestors, { node, path }];
+    const partners = TEXT_PARTNERS.filter((token) => chain.every((holder) => themeValue(holder.node, token) === undefined));
+    if (partners.length === 0) return;
+    const themes = chain.map((holder) => holder.node[RESERVED_KEYS.theme]).filter((theme): theme is JsonObject => isObject(theme as JsonValue));
+    const failing = new Set<string>();
+    let worst: { ratio: number; mode: string } | undefined;
+    for (const mode of modes()) {
+        const tree = withOverrides(mode.tree, themes);
+        const text = resolveLiteral(tree, TEXT_TOKEN);
+        if (text === undefined) continue;
+        for (const token of partners) {
+            const other = resolveLiteral(tree, token);
+            const ratio = other === undefined ? undefined : contrastRatio(text, other);
+            if (ratio === undefined || ratio >= MIN_CONTRAST) continue;
+            failing.add(token);
+            if (worst === undefined || ratio < worst.ratio) worst = { ratio, mode: mode.name };
+        }
+    }
+    if (worst === undefined) return;
+    errors.push(
+        buildError('SUI-THEME-INHERITED', {
+            component: node.component,
+            path,
+            token: TEXT_TOKEN,
+            other: partners.filter((token) => failing.has(token)).join(', '),
+            name: worst.mode,
+            actual: Math.floor(worst.ratio * 100) / 100,
+            limit: MIN_CONTRAST,
+            statePath: `${path}.${RESERVED_KEYS.theme}.${TEXT_TOKEN}`
+        })
+    );
+}
+
 function shapeOf(library: ComponentLibrary, component: string): Shape | undefined {
     if (!Object.hasOwn(library, component)) return undefined;
     const entry = library[component];
@@ -278,15 +364,19 @@ function walk(root: Node, rootPath: string, library: ComponentLibrary, visitNode
  * component and node), a path that is not a token `SUI-THEME-TOKEN`, a value of the wrong type or with injection
  * characters `SUI-THEME-VALUE`, and a reference to an unknown token, against the layer direction or in a cycle among
  * the node's own overrides `SUI-THEME-REF`, a fixed surface or text colour whose partner follows the theme the warning
- * `SUI-THEME-FIXED`, and a fixed pair below 4.5:1 the warning `SUI-THEME-CONTRAST`. A value may reference tokens (`"{color.success.base}"`). The state path of
+ * `SUI-THEME-FIXED`, a fixed pair below 4.5:1 the warning `SUI-THEME-CONTRAST`, and a text colour that a surface, fill or
+ * tooltip colour the node keeps from the theme does not read against the warning `SUI-THEME-INHERITED`. A value may reference tokens (`"{color.success.base}"`). The state path of
  * each error is the path of the leaf below the node's `theme`
  */
 export function validateNodeThemes(context: DocumentValidationContext, components: readonly ComponentToken[]): BuildError[] {
     const errors: BuildError[] = [];
     const types = typeTable(components);
+    let modes: ModeTree[] | undefined;
+    const allModes = (): readonly ModeTree[] => (modes ??= modeTrees(context.document));
     const check = (node: Node, path: string, ancestors: readonly Placed[]): void => {
         checkTheme(node, path, types, errors);
         checkFixedColours(node, path, ancestors, errors);
+        checkInheritedColours(node, path, ancestors, allModes, errors);
         // A node's presentation is the defaults of its subtree, checked against the library as a theme's are
         if (Object.hasOwn(node, RESERVED_KEYS.presentation)) {
             errors.push(...nodePresentationProblems(String(node.component), node[RESERVED_KEYS.presentation], `${path}.${RESERVED_KEYS.presentation}`, context.library));

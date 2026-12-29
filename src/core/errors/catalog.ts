@@ -164,6 +164,10 @@ export const ERROR_CATALOG = {
         template: 'Node "{component}" at {path} sets {token} to a fixed colour while {other} follows the theme, so in the light or the dark mode one of them changes and the other does not; give {other} a fixed colour too, or reference tokens for both',
         severity: 'warning'
     },
+    'SUI-THEME-INHERITED': {
+        template: 'Node "{component}" at {path} sets {token} while the theme still gives {other}; the lowest contrast with the text is {actual}:1 in the "{name}" mode, below {limit}:1, where a soft fill, a hover, a menu or a tooltip inside the node draws one on the other. Set those colours on the node too',
+        severity: 'warning'
+    },
     'SUI-LOCALE-CONTENT': { template: 'Overlay "{locale}" sets non-content property "{name}" at {path}' },
     'SUI-LOCALE-PATH': { template: 'Overlay "{locale}" has a path that does not exist: {path}' },
     'SUI-LAYOUT-SHAPE': { template: 'The layout or placement at {path} is not an object' },

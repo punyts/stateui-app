@@ -20,11 +20,17 @@ const library: ComponentLibrary = {
     }
 };
 
+const INHERITED = 'SUI-THEME-INHERITED';
+
+/** The errors of a document other than `SUI-THEME-INHERITED`, which its own tests check */
+function others(document: AppDocument) {
+    return validateDocument(document, library).errors.filter((error) => error.code !== INHERITED);
+}
+
 function check(theme: unknown, nested = true, extra: Partial<AppDocument> = {}) {
     const inner = { component: 'button', theme } as unknown as Node;
     const app = nested ? { component: 'panel', children: { a: inner } } : inner;
-    const errors = validateDocument({ app, ...extra } as AppDocument, library).errors;
-    return errors.map((error) => [error.code, error.statePath]);
+    return others({ app, ...extra } as AppDocument).map((error) => [error.code, error.statePath]);
 }
 
 describe('node theme overrides', () => {
@@ -146,7 +152,7 @@ describe('node theme overrides', () => {
         } as unknown as Node;
 
         // Act
-        const errors = validateDocument({ app: inheriting } as AppDocument, library).errors;
+        const errors = others({ app: inheriting } as AppDocument);
 
         // Assert
         expect(check(pair)).toEqual([]);
@@ -166,7 +172,7 @@ describe('node theme overrides', () => {
         } as unknown as Node;
 
         // Act
-        const errors = validateDocument({ app } as AppDocument, library).errors;
+        const errors = others({ app } as AppDocument);
 
         // Assert
         expect(errors.map((error) => [error.code, error.statePath, error.severity])).toEqual([
@@ -177,5 +183,45 @@ describe('node theme overrides', () => {
         expect(errors[0]?.message).toContain('$.app.theme.color.text.base');
         expect(errors[1]?.message).toContain('$.app.theme.color.text.muted');
         expect(errors[2]?.message).toContain('$.app.theme.color.surface.base');
+    });
+
+    it('should warn SUI-THEME-INHERITED once when a bar sets its text while menus, hovers and tooltips keep the page colours', () => {
+        // Arrange
+        const tokens = { color: { tertiary: { base: '#131921', on: '#FFFFFF' } } };
+        const bar = { color: { surface: { base: '{color.tertiary.base}' }, text: { base: '{color.tertiary.on}' } } };
+
+        // Act
+        const errors = validateDocument({ app: { component: 'button', theme: bar }, theme: { tokens } } as unknown as AppDocument, library).errors;
+
+        // Assert
+        expect(errors.map((error) => [error.code, error.statePath, error.severity])).toEqual([[INHERITED, '$.app.theme.color.text.base', 'warning']]);
+        expect(errors[0]?.message).toContain('color.surface.overlay, color.neutral.soft, color.text.inverse');
+        expect(errors[0]?.message).toContain('"light" mode');
+    });
+
+    it('should accept a bar that sets the colours drawn inside it, on the node or an ancestor', () => {
+        // Arrange
+        const tokens = { color: { tertiary: { base: '#131921', on: '#FFFFFF', soft: '#FFFFFF' } } };
+        const fills = { surface: { raised: '{color.tertiary.base}', sunken: '{color.tertiary.base}', overlay: '{color.tertiary.base}' } };
+        const bar = { color: { ...fills, neutral: { soft: '#3A4553' }, text: { inverse: '{color.tertiary.base}' } } };
+        const app = {
+            component: 'panel',
+            theme: bar,
+            children: { label: { component: 'button', theme: { color: { text: { base: '{color.tertiary.on}' } } } } }
+        } as unknown as Node;
+
+        // Act
+        const errors = validateDocument({ app, theme: { tokens } } as unknown as AppDocument, library).errors;
+
+        // Assert
+        expect(errors).toEqual([]);
+    });
+
+    it('should accept a node whose text reads on the page colours in every mode', () => {
+        // Arrange / Act
+        const errors = validateDocument({ app: { component: 'button', theme: { color: { text: { base: '{color.text.muted}' } } } } } as unknown as AppDocument, library).errors;
+
+        // Assert
+        expect(errors).toEqual([]);
     });
 });

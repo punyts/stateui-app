@@ -80,7 +80,8 @@ export function contrastRatio(foreground: string, background: string): number | 
     return (high + 0.05) / (low + 0.05);
 }
 
-function valueAt(tree: TokenTree, path: string): string | undefined {
+/** The string at a dotted path of a token tree, or undefined */
+export function valueAt(tree: TokenTree, path: string): string | undefined {
     let cursor: string | TokenTree | undefined = tree;
     for (const segment of path.split('.')) {
         if (cursor === undefined || typeof cursor === 'string') return undefined;
@@ -90,7 +91,7 @@ function valueAt(tree: TokenTree, path: string): string | undefined {
 }
 
 /** Follows single references until a literal; `undefined` when the chain breaks or loops */
-function resolveLiteral(tree: TokenTree, path: string): string | undefined {
+export function resolveLiteral(tree: TokenTree, path: string): string | undefined {
     let current = valueAt(tree, path);
     for (let step = 0; step < MAX_CHAIN && current !== undefined; step += 1) {
         const refs = referencesOf(current);
