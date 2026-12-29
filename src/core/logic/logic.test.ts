@@ -777,6 +777,29 @@ describe('createLogicEngine', () => {
         expect(memory.get('$.data')).toEqual({ go: true, profile: { name: 'Ana', city: 'Oslo' }, title: 'Ana', flag: true, count: 5, contacts: {} });
     });
 
+    it('should delete every record the filter holds for with delete-data and filter', () => {
+        // Arrange
+        const logic: LogicDocument = {
+            rules: {
+                empty: {
+                    when: { path: '$.data.go' },
+                    do: [{ command: 'delete-data', target: '$.data.files', filter: "$record.place == 'trash'", as: 'emptied', await: 'applied' }]
+                },
+                count: { when: { result: 'emptied' }, do: [{ command: 'set', target: '$.data.deleted', value: '{{ $result.count }}' }] }
+            }
+        };
+        const files = { f1: { place: 'trash' }, f2: { place: 'docs' }, f3: { place: 'trash' } };
+        const memory = memoryHost({ ...BASE, data: { files } });
+        const engine = createLogicEngine(logic, memory.host);
+
+        // Act
+        userChange(memory, engine, '$.data.go', true);
+
+        // Assert
+        expect(memory.get('$.data.files')).toEqual({ f2: { place: 'docs' } });
+        expect(memory.get('$.data.deleted')).toBe(2);
+    });
+
     it('should pull a record into a form', () => {
         const logic: LogicDocument = {
             rules: { edit: { when: { path: '$.data.editing' }, do: [{ command: 'pull-data', from: '$.data.contacts.{{ $trigger }}', target: '#addContact.body' }] } }

@@ -90,6 +90,26 @@ function outcome(context: CommandContext, command: LogicCommand, result: LogicRe
     if (result.status === 'rejected') throw new LogicError(result.reason ?? `"${command.command}" was rejected`);
 }
 
+/**
+ * `delete-data` with `filter`: deletes every record of the data map at `target` the filter holds for, or none when a
+ * guard refuses any of them
+ */
+function deleteWhere(command: LogicCommand, filter: string, context: CommandContext): void {
+    const target = path(command, 'target', context);
+    const map = context.copy.get(target) ?? {};
+    if (!isObject(map)) throw new LogicError(`${target} is not a data map`);
+    const keys = queryRecords(map, { filter }, context.scope).rows.map(([key]) => key);
+    for (const key of keys) {
+        const reason = context.guard({ path: `${target}.${key}` });
+        if (reason !== undefined) {
+            outcome(context, command, { status: 'rejected', reason, key, count: 0 });
+            return;
+        }
+    }
+    for (const key of keys) context.copy.delete(`${target}.${key}`);
+    outcome(context, command, { status: 'accepted', count: keys.length });
+}
+
 /** `sort`: a field name (`name`, `-name` for descending), or `{ by, direction }` */
 type Runner = (command: LogicCommand, context: CommandContext) => void;
 
@@ -149,6 +169,10 @@ const RUNNERS: Record<LogicCommand['command'], Runner> = {
         outcome(context, command, { status: 'accepted', key });
     },
     'delete-data': (command, context) => {
+        if (command.filter !== undefined) {
+            deleteWhere(command, command.filter, context);
+            return;
+        }
         const target = path(command, 'target', context);
         const key = target.slice(target.lastIndexOf('.') + 1);
         if (context.copy.get(target) === undefined) {

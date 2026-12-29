@@ -450,6 +450,8 @@ export interface LogicResult {
     reason?: string;
     /** The key of the saved or deleted record */
     key?: string;
+    /** How many records a `delete-data` with `filter` deleted */
+    count?: number;
     /** The value a `call` was answered with */
     value?: JsonValue;
 }

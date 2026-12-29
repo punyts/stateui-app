@@ -631,7 +631,8 @@ browser, the server) keeps its own, and a page starts again from the declared va
   A runtime in the page is given all three (`leave`, `open`, `browser`) by `RuntimeOptions.window`, which a host sets
   only for the app that is the page itself. Tests: `src/core/logic/browserEffect.test.ts`.
 - **Commands.** `set`, `merge`, `copy`, `toggle`, `increment`, `reset` (the document values with shape defaults),
-  `save-data` (a record into a data map, with a new key or `key`), `delete-data`, `pull-data` (a record into a form),
+  `save-data` (a record into a data map, with a new key or `key`), `delete-data` (a record, or with `filter` every record of a data map
+  the filter holds for, none when a guard refuses one; its result has the `count`), `pull-data` (a record into a form),
   `query` (sort, filter and window a data map into a list's records, keyed by position (the key is the position in the sorted, filtered result, so a window
   starting at 20 has the keys `20`, `21`, ...; the record's own key goes in its key field), and its `total`; into a
   `$.data` path, which keeps no integer-like keys, the records are a list in result order), `notify` (app
