@@ -349,7 +349,7 @@ describe('layout sheets in Chromium', () => {
     });
 
     describe('adhoc widths', () => {
-        it('should keep a child within the area, and a centred one within the area', () => {
+        it('should keep a child within the area beside its offsets, and a centred one within the area', () => {
             // Arrange and Act
             const { boxes, layout } = start(
                 panel({ type: 'adhoc' }, { a: box({ x: '12px', y: '0', width: '900px' }), b: box({ right: '12px', y: '40px', width: '900px' }), c: box({ center: 'x', y: '80px', width: '900px' }) }),
@@ -360,23 +360,26 @@ describe('layout sheets in Chromium', () => {
 
             // Assert
             expect(area.width).toBeLessThan(900);
-            expect(left?.left).toBeCloseTo(area.left, 0);
+            expect(left?.left).toBeCloseTo(area.left + 12, 0);
             expect(left?.right).toBeCloseTo(area.right, 0);
             expect(right?.right).toBeCloseTo(area.right - 12, 0);
             expect(right?.left).toBeCloseTo(area.left, 0);
             expect(middle?.width).toBeCloseTo(area.width, 0);
         });
 
-        it('should move a child of its own width back from the far edge instead of narrowing it', () => {
+        it('should keep the place and width of a child of a clip area that reaches past its edge', () => {
             // Arrange and Act
-            const { boxes, layout } = start(panel({ type: 'adhoc' }, { a: box({ x: '300px', y: '0', width: '200px' }), b: box({ x: '50px', y: '40px', width: '200px' }) }), 400);
+            const { boxes, layout } = start(
+                panel({ type: 'adhoc', clip: true }, { a: box({ x: '300px', y: '0', width: '200px' }), b: box({ x: '50px', y: '40px', width: '900px', maxWidth: '120px' }) }),
+                400
+            );
             const area = rect(layout());
-            const [moved, kept] = boxes().map((element) => rect(element));
+            const [past, bounded] = boxes().map((element) => rect(element));
 
             // Assert
-            expect(moved?.width).toBeCloseTo(200, 0);
-            expect(moved?.right).toBeCloseTo(area.right, 0);
-            expect(kept?.left).toBeCloseTo(area.left + 50, 0);
+            expect(past?.left).toBeCloseTo(area.left + 300, 0);
+            expect(past?.width).toBeCloseTo(200, 0);
+            expect(bounded?.width).toBeCloseTo(120, 0);
         });
 
         it('should size a child without a width by its content, at an edge or centred', () => {

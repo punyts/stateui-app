@@ -313,19 +313,8 @@ export function generateLayoutSheet(type: LayoutType): string {
                 indent(block(item(type, 'max-width'), [`max-width: min(attr(max-width type(<length-percentage>)), ${room})`])),
                 indent(block(item(type, 'center'), ['max-width: 100%'])),
                 indent(block(`${item(type, 'center')}[max-width]`, ['max-width: min(attr(max-width type(<length-percentage>)), 100%)'])),
-                // A child of its own width keeps it and moves back from the far edge instead, as a window does on a
-                // small screen: it narrows only when the area is narrower than it
-                indent(
-                    block(`${item(type, 'x')}[width]:not([right]):not([center])`, [
-                        'left: max(0px, min(attr(x type(<length-percentage>)), 100% - attr(width type(<length-percentage>))))',
-                        'max-width: 100%'
-                    ])
-                ),
-                indent(
-                    block(`${item(type, 'x')}[width][max-width]:not([right]):not([center])`, [
-                        'max-width: min(attr(max-width type(<length-percentage>)), 100%)'
-                    ])
-                )
+                // In a `clip` area a child keeps its own `maxWidth` whatever room is left (see below)
+                indent(block(`${container(type, 'clip', '')} > sui-node > [width][max-width]`, ['max-width: attr(max-width type(<length-percentage>))']))
             );
             // `z` is the stacking order: a window a person brings to the front gets the highest
             placed.push(indent(block(item(type, 'z'), ['z-index: attr(z type(<integer>))'])));
@@ -333,6 +322,8 @@ export function generateLayoutSheet(type: LayoutType): string {
                 block(container(type), ['position: relative']),
                 // `clip`: what reaches past the area (a window dragged low) is cut at its edge
                 block(container(type, 'clip', ''), ['overflow: clip']),
+                // and a child of its own width keeps it and its place: what reaches past is cut, as a window on a desktop
+                block(`${container(type, 'clip', '')} > sui-node > [width]`, ['max-width: none']),
                 // A child is never wider than the area: in a small window a wide panel narrows (the height is left free,
                 // as an area often has none of its own)
                 block(item(type), ['position: absolute', 'box-sizing: border-box', 'max-width: 100%']),
