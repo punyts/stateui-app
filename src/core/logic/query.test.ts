@@ -73,6 +73,25 @@ describe('queryRecords', () => {
 });
 
 describe('grouping', () => {
+    it('should tell groups apart by their values exactly, with a unique key for each', () => {
+        // Arrange
+        const records: JsonObject = {
+            a: { v: 1, w: 'x' },
+            b: { v: '1', w: 'x' },
+            c: { v: null, w: 'x' },
+            d: { v: '', w: 'x' },
+            e: { v: 'p · q', w: 'r' },
+            f: { v: 'p', w: 'q · r' }
+        };
+
+        // Act
+        const rows = groupRecords(Object.entries(records), ['v', 'w'], { n: { count: true } });
+
+        // Assert
+        expect(rows.map(([key]) => key)).toEqual(['1 · x', '1 · x (2)', ' · x', ' · x (2)', 'p · q · r', 'p · q · r (2)']);
+        expect(rows.map(([, row]) => (row as JsonObject)['n'])).toEqual([1, 1, 1, 1, 1, 1]);
+    });
+
     /** Orders of three customers over two months */
     const ORDERS = deepFreeze({
         o1: { customer: 'ana', month: '2026-01', amount: 30 },

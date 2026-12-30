@@ -831,11 +831,13 @@ the owner's parts. `src/core/blueprint/` holds their types and the blueprint rea
   for a filter that does not evaluate (the server queries dataset parts with it). With `group` (a field, a list of
   fields, or a map of names to fields or `{{ }}` expressions) and `aggregate` (names to `{ count }`, `{ sum }`,
   `{ min }`, `{ max }`, `{ average }` of a field) it groups after the filter, one row per group keyed by its values
-  joined with ` · ` (`all` with no group), before sort and window (`groupRecords`, `QUERY_AGGREGATES`).
+  joined with ` · ` (`all` with no group; groups differ by exact values, and a key that reads the same as another's
+  gets ` (2)`), before sort and window (`groupRecords`, `QUERY_AGGREGATES`).
 - Recurrence (`src/core/logic/recurrence.ts`): `nextOccurrence(rule, start, after)`, `occurrences(rule, start, from,
   to, limit?)`, `recurrences(records, from, to, startField?, ruleField?, endField?)` and `recurrenceText(rule)` are
   host functions over RFC 5545 RRULEs (DAILY to YEARLY, INTERVAL, COUNT, UNTIL, BYDAY with ordinals, BYMONTHDAY,
-  BYMONTH, BYSETPOS, WKST) and floating ISO dates. `recurrences` lays one record per occurrence in a range, keyed
+  BYMONTH, BYSETPOS, WKST) and floating ISO dates; a bound with an offset or `Z` compares as an instant with a start
+  that has one, and occurrences keep the start's offset across daylight saving. `recurrences` lays one record per occurrence in a range, keyed
   `<key>~<date>` with `occurrenceOf`, for a calendar's `records` on its `range` event. Sub-daily rules and BYHOUR,
   BYMINUTE, BYSECOND, BYWEEKNO and BYYEARDAY are refused (`readRecurrence` throws); at most `MAX_OCCURRENCES` (1000).
   `checkRecord(model, record, key?)` and `checkDataset(model, records)` give `SUI-MODEL-FIELD` with the record key and

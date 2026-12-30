@@ -146,7 +146,9 @@ function keyText(value: JsonValue | undefined): string {
 
 /**
  * One row per distinct combination of the group's values, in the order each first appears, holding those values under
- * their names and each aggregate under its name; the row's key is the group's values joined by ` · `. Without a group
+ * their names and each aggregate under its name. Groups are told apart by their values exactly (`1` and `"1"`, null and
+ * `""` are different groups); the row's key is the values joined by ` · `, with ` (2)`, ` (3)`… added when another
+ * group's key reads the same. Without a group
  * every record is one group, keyed `all`, so an aggregate alone gives the totals. Sum and average read numbers only;
  * min and max compare as the sort does; missing and null values are skipped; an average or min of nothing is null
  */
@@ -158,20 +160,26 @@ export function groupRecords(
 ): [string, JsonValue][] {
     const fields = readGroup(group, scope);
     const aggregates = readAggregates(aggregate, scope);
-    const groups = new Map<string, { values: JsonObject; rows: (readonly [string, JsonValue])[] }>();
+    const groups = new Map<string, { key: string; values: JsonObject; rows: (readonly [string, JsonValue])[] }>();
+    const keys = new Set<string>();
     for (const row of rows) {
         const values: JsonObject = {};
         for (const [name, read] of fields) values[name] = read(row[0], row[1]) ?? null;
-        const key = fields.length === 0 ? 'all' : fields.map(([name]) => keyText(values[name])).join(' · ');
-        let found = groups.get(key);
+        const identity = fields.length === 0 ? 'all' : JSON.stringify(values);
+        let found = groups.get(identity);
         if (found === undefined) {
-            found = { values, rows: [] };
-            groups.set(key, found);
+            const text = fields.length === 0 ? 'all' : fields.map(([name]) => keyText(values[name])).join(' · ');
+            let key = text;
+            for (let copy = 2; keys.has(key); copy += 1) key = `${text} (${copy})`;
+            keys.add(key);
+            found = { key, values, rows: [] };
+            groups.set(identity, found);
         }
         found.rows.push(row);
     }
-    if (fields.length === 0 && groups.size === 0) groups.set('all', { values: {}, rows: [] });
-    return [...groups].map(([key, found]) => {
+    if (fields.length === 0 && groups.size === 0) groups.set('all', { key: 'all', values: {}, rows: [] });
+    return [...groups.values()].map((found) => {
+        const key = found.key;
         const record: JsonObject = { ...found.values };
         for (const spec of aggregates) record[spec.name] = aggregateOf(spec, found.rows);
         return [key, record];

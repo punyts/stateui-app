@@ -102,4 +102,21 @@ describe('recurrence', () => {
         expect(next).toBe('2026-01-08');
         expect(LOGIC_FUNCTION_NAMES).toEqual(expect.arrayContaining(['nextOccurrence', 'occurrences', 'recurrences', 'recurrenceText']));
     });
+
+    it('should compare bounds written with an offset as instants against a start written with one', () => {
+        // Arrange
+        const start = '2027-01-01T09:00:00+05:00';
+
+        // Act
+        const next = nextOccurrence('FREQ=DAILY', start, '2027-01-03T05:00:00Z');
+        const untilKept = occurrences('FREQ=DAILY;UNTIL=20270103T040000Z', start, '2027-01-01', '2027-01-10');
+        const untilCut = occurrences('FREQ=DAILY;UNTIL=20270103T035900Z', start, '2027-01-01', '2027-01-10');
+        const floating = nextOccurrence('FREQ=DAILY', '2027-01-01T09:00:00', '2027-01-03T05:00:00Z');
+
+        // Assert
+        expect(next).toBe('2027-01-04T09:00:00+05:00');
+        expect(untilKept).toEqual(['2027-01-01T09:00:00+05:00', '2027-01-02T09:00:00+05:00', '2027-01-03T09:00:00+05:00']);
+        expect(untilCut).toEqual(['2027-01-01T09:00:00+05:00', '2027-01-02T09:00:00+05:00']);
+        expect(floating).toBe('2027-01-03T09:00:00');
+    });
 });

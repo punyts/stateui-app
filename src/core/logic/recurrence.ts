@@ -5,8 +5,10 @@ import type { JsonObject, JsonValue } from '../types.js';
  * Recurrence rules (RFC 5545 RRULE) as expression functions, for calendars and schedules. A rule recurs by day or
  * longer (DAILY, WEEKLY, MONTHLY, YEARLY) with INTERVAL, COUNT, UNTIL, BYDAY (with ordinals in a month or year),
  * BYMONTHDAY, BYMONTH, BYSETPOS and WKST. Occurrences keep the time of day and the offset the start was written with:
- * the rule runs on the calendar the start was written in, as `dateOf` reads it, never through a time zone. Pure, DOM-free
- * and Node-free
+ * the rule runs on the calendar the start was written in, as `dateOf` reads it, never through a time zone, so an
+ * occurrence across a daylight-saving change keeps the start's offset rather than the zone's. A bound (`after`, `from`,
+ * `to`, UNTIL) written with an offset or `Z` is compared as an instant with a start written with one; a bound or start
+ * without one is read on the start's clock. Pure, DOM-free and Node-free
  */
 
 /** The most occurrences one call returns */
@@ -21,8 +23,8 @@ const WEEKDAYS = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'] as const;
 const FREQUENCIES = ['DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY'] as const;
 type Frequency = (typeof FREQUENCIES)[number];
 
-const ISO = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})?)?$/;
-const BASIC_UNTIL = /^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})Z?)?$/;
+const ISO = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(Z|[+-]\d{2}:\d{2})?)?$/;
+const BASIC_UNTIL = /^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z)?)?$/;
 
 /** A moment as the rule reads it: the day (days since 1970-01-01) and the minutes into it, on the calendar it was written in */
 interface Moment {
@@ -30,6 +32,8 @@ interface Moment {
     readonly minutes: number;
     /** Whether a time of day was written */
     readonly timed: boolean;
+    /** The offset from UTC in minutes, when one was written (`Z` is 0) */
+    readonly offset?: number;
 }
 
 function dayOf(year: number, month: number, day: number): number | undefined {
@@ -45,7 +49,10 @@ function moment(found: RegExpExecArray | null): Moment | undefined {
     if (day === undefined) return undefined;
     const timed = found[4] !== undefined;
     const minutes = timed ? Number(found[4]) * 60 + Number(found[5]) + Number(found[6] ?? 0) / 60 : 0;
-    return { day, minutes, timed };
+    const zone = found[7];
+    if (zone === undefined) return { day, minutes, timed };
+    const offset = zone === 'Z' ? 0 : (zone.startsWith('-') ? -1 : 1) * (Number(zone.slice(1, 3)) * 60 + Number(zone.slice(4, 6)));
+    return { day, minutes, timed, offset };
 }
 
 function readMoment(value: unknown): Moment | undefined {
@@ -55,6 +62,12 @@ function readMoment(value: unknown): Moment | undefined {
 /** The instant of a moment in minutes; a date alone is its first minute, or its last as the end of a range */
 function instant(at: Moment, end = false): number {
     return at.day * MINUTES_PER_DAY + (at.timed ? at.minutes : end ? MINUTES_PER_DAY - 1e-6 : 0);
+}
+
+/** A bound's instant on the start's clock: moved by the difference of offsets when both were written with one */
+function seenFrom(at: Moment, start: Moment, end = false): number {
+    const base = instant(at, end);
+    return at.timed && at.offset !== undefined && start.offset !== undefined ? base - at.offset + start.offset : base;
 }
 
 function parts(day: number): { year: number; month: number; date: number; weekday: number } {
@@ -295,7 +308,7 @@ function periodsBefore(rule: RecurrenceRule, start: number, day: number): number
  */
 function expand(rule: RecurrenceRule, start: Moment, from: number, last: number, limit: number): number[] {
     const found: number[] = [];
-    const until = rule.until === undefined ? Infinity : instant(rule.until, true);
+    const until = rule.until === undefined ? Infinity : seenFrom(rule.until, start, true);
     let counted = 0;
     const first = rule.count === undefined ? periodsBefore(rule, start.day, from) : 0;
     for (let period = first; period < first + MAX_RECURRENCE_PERIODS; period += 1) {
@@ -345,11 +358,12 @@ export function nextOccurrence(rule: unknown, start: unknown, after: unknown): s
     const from = readMoment(start);
     const past = readMoment(after);
     if (read === undefined || from === undefined || past === undefined || typeof start !== 'string') return null;
-    const threshold = instant(past);
-    const day = expand(read, from, past.day, Infinity, 2).find((found) => found * MINUTES_PER_DAY + from.minutes > threshold);
+    const threshold = seenFrom(past, from);
+    const pastDay = Math.floor(threshold / MINUTES_PER_DAY);
+    const day = expand(read, from, pastDay, Infinity, 2).find((found) => found * MINUTES_PER_DAY + from.minutes > threshold);
     if (day !== undefined) return written(start, day);
     // Both candidates fell on the day of `after` and not after it: look on from the next day
-    const later = expand(read, from, past.day + 1, Infinity, 1)[0];
+    const later = expand(read, from, pastDay + 1, Infinity, 1)[0];
     return later === undefined ? null : written(start, later);
 }
 
@@ -364,7 +378,7 @@ export function occurrences(rule: unknown, start: unknown, from: unknown, to: un
     const high = readMoment(to);
     if (read === undefined || first === undefined || low === undefined || high === undefined || typeof start !== 'string') return null;
     const most = typeof limit === 'number' && Number.isInteger(limit) && limit >= 1 ? Math.min(limit, MAX_OCCURRENCES) : MAX_OCCURRENCES;
-    return expand(read, first, low.day, instant(high, true), most).map((day) => written(start, day));
+    return expand(read, first, Math.floor(seenFrom(low, first) / MINUTES_PER_DAY), seenFrom(high, first, true), most).map((day) => written(start, day));
 }
 
 /**
@@ -394,7 +408,7 @@ export function recurrences(records: unknown, from: unknown, to: unknown, startF
         const end = record[endName];
         const endAt = readMoment(end);
         const shift = endAt === undefined || typeof end !== 'string' ? undefined : endAt.day - first.day;
-        for (const day of expand(rule, first, low.day, instant(high, true), MAX_OCCURRENCES - total)) {
+        for (const day of expand(rule, first, Math.floor(seenFrom(low, first) / MINUTES_PER_DAY), seenFrom(high, first, true), MAX_OCCURRENCES - total)) {
             const date = written(start, day);
             out[`${key}~${date.slice(0, 10)}`] = {
                 ...record,
