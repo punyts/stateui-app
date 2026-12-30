@@ -246,7 +246,7 @@ class Reader {
     }
 
     /**
-     * The unit's `runs`: absent, `server` or `browser`. A browser unit may not be a guard, an effect other than a request effect, use `call` or name a
+     * The unit's `runs`: absent, `server` or `client`. A client unit may not be a guard, an effect other than a request effect, use `call` or name a
      * `$.server` path (`SUI-LOGIC-RUNS`, with the reason), and a request effect may not run on the server. A request
      * effect always runs in the browser, so its paths are checked for `$.server` with or without `runs`. Returns the
      * side when it is given and valid. A unit with a `node-command` must run in the browser and say so
@@ -263,18 +263,18 @@ class Reader {
             }
             // Absent is the server in a Full-mode app, where no node is shown: a node command says where it runs
             if (/"command":"node-command"/.test(JSON.stringify(value))) {
-                const reason = 'a node command acts on the nodes a browser shows, so its unit says runs: "browser"';
+                const reason = 'a node command acts on the nodes a browser shows, so its unit says runs: "client"';
                 this.errors.push(buildError('SUI-LOGIC-RUNS', { path, reason, statePath: path }));
             }
             if (VIEW_PATH.test(JSON.stringify(value))) {
-                const reason = '$.runtime.view is the window a browser shows the app in, so its unit says runs: "browser"';
+                const reason = '$.runtime.view is the window a browser shows the app in, so its unit says runs: "client"';
                 this.errors.push(buildError('SUI-LOGIC-RUNS', { path, reason, statePath: path }));
             }
             return undefined;
         }
         const side = value['runs'];
         if (typeof side !== 'string' || !(LOGIC_SIDES as readonly string[]).includes(side)) {
-            this.shape(`${path}.runs`, '"runs" must be "server" or "browser"');
+            this.shape(`${path}.runs`, '"runs" must be "server" or "client"');
             return undefined;
         }
         const refuse = (at: string, reason: string): void => {
@@ -317,7 +317,7 @@ class Reader {
         }
         const server = serverPathAt(value, path);
         if (server !== undefined) refuse(server, 'it names a $.server path, and $.server never reaches a browser');
-        return 'browser';
+        return 'client';
     }
 
     delay(value: JsonValue | undefined, path: string, max = MAX_DELAY): number | undefined {
@@ -1153,7 +1153,7 @@ function schemaProperties(schema: unknown): { names: string[]; required: string[
  * compiled: `SUI-LOGIC-GAP` (a combination no row covers), `SUI-LOGIC-UNREACHABLE` and `SUI-LOGIC-SIZE` (warnings),
  * and `SUI-LOGIC-CYCLE` for tables and computes that feed each other; `SUI-LOGIC-FUNCTION` (a warning) for a compute
  * unit, effect or expression call whose function `options.functions` does not have; `SUI-LOGIC-FUNCTION-FIT` for a
- * compute whose inputs or outputs do not fit its function's schemas; `SUI-LOGIC-RUNS` for a unit with `runs: "browser"` that
+ * compute whose inputs or outputs do not fit its function's schemas; `SUI-LOGIC-RUNS` for a unit with `runs: "client"` that
  * is a guard, an effect, uses `call` or names a `$.server` path. The result keeps only the units without errors, so an
  * engine never runs a broken one
  */

@@ -41,7 +41,7 @@ const flush = async (): Promise<void> => {
 };
 
 const KEPT: LogicDocument = Object.freeze({
-    effects: { keptFrame: { request: '$.data.kept.request', browser: 'kept', status: '$.data.kept.status', value: '$.data.kept.value', runs: 'browser' } }
+    effects: { keptFrame: { request: '$.data.kept.request', browser: 'kept', status: '$.data.kept.status', value: '$.data.kept.value', runs: 'client' } }
 }) as LogicDocument;
 
 describe('browser effects', () => {
@@ -81,7 +81,7 @@ describe('browser effects', () => {
             }
         });
         const live = {
-            effects: { liveDraw: { request: '$.data.live.request', browser: 'live', status: '$.data.live.status', value: '$.data.live.value', runs: 'browser' } }
+            effects: { liveDraw: { request: '$.data.live.request', browser: 'live', status: '$.data.live.status', value: '$.data.live.value', runs: 'client' } }
         } as LogicDocument;
         const engine = createLogicEngine(live, memory.host);
         engine.start();

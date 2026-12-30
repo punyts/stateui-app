@@ -353,15 +353,15 @@ describe('What the inspector writes and what a node may name', () => {
         // and guards a child, a guard over a part the save does not read, and two others
         const document = structuredClone(DOCUMENT) as Record<string, unknown>;
         const rules = {
-            addBookPressed: { when: { path: '#addBook.pressed', if: '!empty(#title.value)' }, runs: 'browser', do: [{ command: 'save-data', into: '$.data.books', value: { title: '#title.value', pages: '#pages.value' }, as: 'addBookSaved', await: 'applied' }] },
-            addBookRequired: { when: { path: '#addBook.pressed' }, runs: 'browser', do: [{ command: 'set', target: '#title.error', value: "{{ empty(#title.value) ? 'required' : '' }}" }] },
-            addBookSaved: { when: { result: 'addBookSaved', is: 'accepted' }, runs: 'browser', do: [{ command: 'set', target: '#title.value', value: '' }, { command: 'set', target: '#pages.value', value: '' }, { command: 'navigate', target: 'about' }] },
-            shownPressed: { when: { path: '#shown.pressed', if: '!empty(#entry.children.title.value)' }, runs: 'browser', do: [{ command: 'save-data', into: '$.data.books', value: { form: '#entry' }, as: 'shownSaved' }] },
-            shownSaved: { when: { result: 'shownSaved', is: 'accepted' }, runs: 'browser', do: [{ command: 'reset', target: '#entry' }] },
-            shownRequired: { when: { path: '#shown.pressed' }, runs: 'browser', do: [{ command: 'set', target: '#entry.children.title.error', value: "{{ empty(#entry.children.title.value) ? 'required' : '' }}" }] },
-            plainPressed: { when: { path: '#plain.pressed', if: '!empty(#other.value)' }, runs: 'browser', do: [{ command: 'save-data', into: '$.data.books', value: { title: '#title.value' }, as: 'plainSaved' }] },
-            plainSaved: { when: { result: 'plainSaved', is: 'accepted' }, runs: 'browser', do: [{ command: 'set', target: '#title.value', value: '' }] },
-            plainRequired: { when: { path: '#plain.pressed' }, runs: 'browser', do: [{ command: 'set', target: '#other.error', value: "{{ empty(#other.value) ? 'required' : '' }}" }] },
+            addBookPressed: { when: { path: '#addBook.pressed', if: '!empty(#title.value)' }, runs: 'client', do: [{ command: 'save-data', into: '$.data.books', value: { title: '#title.value', pages: '#pages.value' }, as: 'addBookSaved', await: 'applied' }] },
+            addBookRequired: { when: { path: '#addBook.pressed' }, runs: 'client', do: [{ command: 'set', target: '#title.error', value: "{{ empty(#title.value) ? 'required' : '' }}" }] },
+            addBookSaved: { when: { result: 'addBookSaved', is: 'accepted' }, runs: 'client', do: [{ command: 'set', target: '#title.value', value: '' }, { command: 'set', target: '#pages.value', value: '' }, { command: 'navigate', target: 'about' }] },
+            shownPressed: { when: { path: '#shown.pressed', if: '!empty(#entry.children.title.value)' }, runs: 'client', do: [{ command: 'save-data', into: '$.data.books', value: { form: '#entry' }, as: 'shownSaved' }] },
+            shownSaved: { when: { result: 'shownSaved', is: 'accepted' }, runs: 'client', do: [{ command: 'reset', target: '#entry' }] },
+            shownRequired: { when: { path: '#shown.pressed' }, runs: 'client', do: [{ command: 'set', target: '#entry.children.title.error', value: "{{ empty(#entry.children.title.value) ? 'required' : '' }}" }] },
+            plainPressed: { when: { path: '#plain.pressed', if: '!empty(#other.value)' }, runs: 'client', do: [{ command: 'save-data', into: '$.data.books', value: { title: '#title.value' }, as: 'plainSaved' }] },
+            plainSaved: { when: { result: 'plainSaved', is: 'accepted' }, runs: 'client', do: [{ command: 'set', target: '#title.value', value: '' }] },
+            plainRequired: { when: { path: '#plain.pressed' }, runs: 'client', do: [{ command: 'set', target: '#other.error', value: "{{ empty(#other.value) ? 'required' : '' }}" }] },
             plainTouched: { when: { path: '#plain.hidden' }, do: [{ command: 'set', target: '$.data.draft.pages', value: 1 }] }
         };
         document['logic'] = { rules };
@@ -387,8 +387,8 @@ describe('What the inspector writes and what a node may name', () => {
         const document = structuredClone(DOCUMENT) as Record<string, unknown>;
         document['logic'] = {
             rules: {
-                addBookPressed: { when: { path: '#addBook.pressed' }, runs: 'browser', do: [{ command: 'save-data', into: '$.data.books', value: { title: '#title.value' } }] },
-                shownPressed: { when: { path: '#shown.pressed' }, runs: 'browser', do: [{ command: 'save-data', into: '$.data.books', value: { title: '{{ #title.value }}' } }] }
+                addBookPressed: { when: { path: '#addBook.pressed' }, runs: 'client', do: [{ command: 'save-data', into: '$.data.books', value: { title: '#title.value' } }] },
+                shownPressed: { when: { path: '#shown.pressed' }, runs: 'client', do: [{ command: 'save-data', into: '$.data.books', value: { title: '{{ #title.value }}' } }] }
             }
         };
 

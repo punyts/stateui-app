@@ -305,7 +305,7 @@ export const ERROR_CATALOG = {
     'SUI-LOGIC-FUNCTION-FIT': { template: 'Logic at {path} does not fit the function {name}: {reason}' },
     'SUI-LOGIC-CYCLE': { template: 'Logic at {path} feeds itself ({name}), so it would never settle' },
     'SUI-LOGIC-NODE-COMMAND': { template: 'Logic at {path} runs "{command}" on {target}, which {reason}' },
-    'SUI-LOGIC-RUNS': { template: 'Logic at {path} must run on the server, not in the browser: {reason}' },
+    'SUI-LOGIC-RUNS': { template: 'Logic at {path} must run on the server, not on the client: {reason}' },
     'SUI-LOGIC-TIME': { template: 'Time at {path} is not valid: {reason}' },
     'SUI-LOGIC-CRON': { template: 'Schedule at {path} is not a cron expression: {reason}' },
     'SUI-LOGIC-NOTICE': { template: 'Notice at {path} is not valid: {reason}' },

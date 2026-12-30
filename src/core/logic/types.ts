@@ -104,10 +104,10 @@ export interface LogicTransition {
  * Where a unit runs in a Full-mode app: `server` (the default) on the app server's authority, `browser` in the
  * person's page on their own changes. Outside Full mode every unit runs in the browser and `runs` is ignored
  */
-export type LogicSide = 'server' | 'browser';
+export type LogicSide = 'server' | 'client';
 
 /** The sides a unit may name in `runs` */
-export const LOGIC_SIDES: readonly LogicSide[] = ['server', 'browser'];
+export const LOGIC_SIDES: readonly LogicSide[] = ['server', 'client'];
 
 export interface LogicMachine {
     /** The state path that holds the machine's current state */

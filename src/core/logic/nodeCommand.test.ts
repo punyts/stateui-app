@@ -10,7 +10,7 @@ const OPTIONS = {
     resolve: (reference: string) => (reference === '#viewport' ? VIEWPORT : undefined)
 };
 
-function fitRule(step: Record<string, JsonValue>, runs: string | null = 'browser') {
+function fitRule(step: Record<string, JsonValue>, runs: string | null = 'client') {
     return { rules: { fit: { ...(runs === null ? {} : { runs }), when: { path: '$.data.loaded' }, do: [{ command: 'node-command', ...step }] } } };
 }
 

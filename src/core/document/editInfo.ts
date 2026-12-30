@@ -986,16 +986,16 @@ function saveOf(rule: JsonRecord, rules: JsonRecord, screens: readonly string[])
     if (parts === null || !parts.every(owned)) return null;
     const marks = JSON.stringify(requiredMarks(parts));
     const found = Object.entries(rules).filter(([, other]) => {
-        if (!isRecord(other) || !keysAre(other, 'when', 'runs', 'do') || other['runs'] !== 'browser') return false;
+        if (!isRecord(other) || !keysAre(other, 'when', 'runs', 'do') || other['runs'] !== 'client') return false;
         const on = other['when'];
         return isRecord(on) && keysAre(on, 'path') && on['path'] === when['path'] && JSON.stringify(other['do']) === marks;
     });
     return found.length === 1 ? { ...read, required: `rules.${(found[0] as [string, unknown])[0]}` } : null;
 }
 
-/** A rule of only `when`, `runs: "browser"` and `do`: Save a record runs its rules in the browser */
+/** A rule of only `when`, `runs: "client"` and `do`: Save a record runs its rules in the browser */
 function inBrowser(rule: JsonRecord): boolean {
-    return keysAre(rule, 'when', 'runs', 'do') && rule['runs'] === 'browser';
+    return keysAre(rule, 'when', 'runs', 'do') && rule['runs'] === 'client';
 }
 
 function saveRead(rule: JsonRecord, rules: JsonRecord, screens: readonly string[]): Omit<ScopeSave, 'required'> | null {

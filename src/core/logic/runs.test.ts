@@ -8,9 +8,9 @@ describe('readLogic: runs', () => {
     it('should keep runs on every kind of unit that may run in the browser', () => {
         // Arrange
         const logic = {
-            machines: { phase: { runs: 'browser', state: '$.data.phase', initial: 'idle', transitions: [{ when: { path: '$.data.go' }, to: 'idle' }] } },
-            rules: { count: { runs: 'browser', when: { path: '$.data.items' }, do: SET_COUNT } },
-            tables: { fee: { runs: 'browser', inputs: { total: '$.data.total' }, outputs: { fee: '$.data.fee' }, rows: [{ fee: 5 }] } },
+            machines: { phase: { runs: 'client', state: '$.data.phase', initial: 'idle', transitions: [{ when: { path: '$.data.go' }, to: 'idle' }] } },
+            rules: { count: { runs: 'client', when: { path: '$.data.items' }, do: SET_COUNT } },
+            tables: { fee: { runs: 'client', inputs: { total: '$.data.total' }, outputs: { fee: '$.data.fee' }, rows: [{ fee: 5 }] } },
             computes: { tax: { runs: 'server', inputs: { total: '$.data.total' }, run: '$.functions.host.tax', outputs: { tax: '$.data.tax' } } }
         };
 
@@ -19,9 +19,9 @@ describe('readLogic: runs', () => {
 
         // Assert
         expect(result.errors).toEqual([]);
-        expect(result.logic.machines?.['phase']?.runs).toBe('browser');
-        expect(result.logic.rules?.['count']?.runs).toBe('browser');
-        expect(result.logic.tables?.['fee']?.runs).toBe('browser');
+        expect(result.logic.machines?.['phase']?.runs).toBe('client');
+        expect(result.logic.rules?.['count']?.runs).toBe('client');
+        expect(result.logic.tables?.['fee']?.runs).toBe('client');
         expect(result.logic.computes?.['tax']?.runs).toBe('server');
     });
 
@@ -45,7 +45,7 @@ describe('readLogic: runs', () => {
 
     it('should refuse a guard in the browser, since a guard protects the data', () => {
         // Act
-        const result = readLogic({ rules: { noDrafts: { runs: 'browser', when: { path: '$.data.items.{id}' }, do: [{ command: 'reject', reason: 'No' }] } } });
+        const result = readLogic({ rules: { noDrafts: { runs: 'client', when: { path: '$.data.items.{id}' }, do: [{ command: 'reject', reason: 'No' }] } } });
 
         // Assert
         expect(result.errors.map((error) => [error.code, error.statePath])).toEqual([['SUI-LOGIC-RUNS', '$.logic.rules.noDrafts']]);
@@ -55,7 +55,7 @@ describe('readLogic: runs', () => {
 
     it('should refuse an effect in the browser, since its secrets are on the server', () => {
         // Act
-        const result = readLogic({ effects: { fetch: { runs: 'browser', request: '$.data.request', run: '$.functions.host.ordersFetch', status: '$.data.status' } } });
+        const result = readLogic({ effects: { fetch: { runs: 'client', request: '$.data.request', run: '$.functions.host.ordersFetch', status: '$.data.status' } } });
 
         // Assert
         expect(result.errors.map((error) => [error.code, error.statePath])).toEqual([['SUI-LOGIC-RUNS', '$.logic.effects.fetch']]);
@@ -66,7 +66,7 @@ describe('readLogic: runs', () => {
     it('should refuse a browser machine with a call command, since the server answers it', () => {
         // Arrange
         const machine = {
-            runs: 'browser',
+            runs: 'client',
             state: '$.data.phase',
             initial: 'idle',
             transitions: [{ when: { path: '$.data.go' }, to: 'idle', do: [{ command: 'call', target: 'charge', as: 'paid' }] }]
@@ -85,8 +85,8 @@ describe('readLogic: runs', () => {
         // Arrange
         const logic = {
             rules: {
-                reads: { runs: 'browser', when: { path: '$.data.items' }, do: [{ command: 'set', target: '$.data.total', value: '{{ size($.server.secrets) }}' }] },
-                writes: { runs: 'browser', when: { path: '$.data.items' }, do: [{ command: 'set', target: '$.server.audit', value: 'hidden-value' }] },
+                reads: { runs: 'client', when: { path: '$.data.items' }, do: [{ command: 'set', target: '$.data.total', value: '{{ size($.server.secrets) }}' }] },
+                writes: { runs: 'client', when: { path: '$.data.items' }, do: [{ command: 'set', target: '$.server.audit', value: 'hidden-value' }] },
                 server: { runs: 'server', when: { path: '$.server.audit' }, do: SET_COUNT }
             }
         };
@@ -111,7 +111,7 @@ describe('logicFor', () => {
         const work = { asked: '' };
 
         // Act
-        const sides = [logicFor({ work }, 'server'), logicFor({ work }, 'browser')];
+        const sides = [logicFor({ work }, 'server'), logicFor({ work }, 'client')];
 
         // Assert
         expect(sides).toEqual([{ work }, { work }]);
@@ -122,18 +122,18 @@ describe('logicFor', () => {
         const effects: LogicDocument['effects'] = { copy: { request: '$.data.copy', browser: 'clipboard', status: '$.data.copied' } };
 
         // Act
-        const sides = [logicFor({ effects }, 'server'), logicFor({ effects }, 'browser')];
+        const sides = [logicFor({ effects }, 'server'), logicFor({ effects }, 'client')];
 
         // Assert
         expect(sides).toEqual([{}, { effects }]);
     });
 
     const logic: LogicDocument = {
-        machines: { phase: { runs: 'browser', state: '$.data.phase', initial: 'idle', transitions: [] } },
+        machines: { phase: { runs: 'client', state: '$.data.phase', initial: 'idle', transitions: [] } },
         rules: {
             plain: { when: { path: '$.data.a' }, do: [] },
             server: { runs: 'server', when: { path: '$.data.b' }, do: [] },
-            local: { runs: 'browser', when: { path: '$.data.c' }, do: [] }
+            local: { runs: 'client', when: { path: '$.data.c' }, do: [] }
         },
         effects: { fetch: { request: '$.data.request', run: '$.functions.host.fetch', status: '$.data.status' } }
     };
@@ -150,7 +150,7 @@ describe('logicFor', () => {
 
     it('should give the browser only the units with runs browser', () => {
         // Act
-        const browser = logicFor(logic, 'browser');
+        const browser = logicFor(logic, 'client');
 
         // Assert
         expect(Object.keys(browser)).toEqual(['machines', 'rules']);
@@ -159,7 +159,7 @@ describe('logicFor', () => {
 
     it('should give an empty document for a side with no units', () => {
         // Act
-        const browser = logicFor({ rules: { plain: { when: { path: '$.data.a' }, do: [] } } }, 'browser');
+        const browser = logicFor({ rules: { plain: { when: { path: '$.data.a' }, do: [] } } }, 'client');
 
         // Assert
         expect(browser).toEqual({});
@@ -167,7 +167,7 @@ describe('logicFor', () => {
 
     it('should let a browser rule watch and read $.runtime.view, the window the mount follows', () => {
         // Arrange
-        const logic = { rules: { phone: { runs: 'browser', when: { path: '$.runtime.view.below.md', if: '$.runtime.view.below.md' }, do: [{ command: 'set', target: '$.work.narrow', value: true }] } }, work: { narrow: false } };
+        const logic = { rules: { phone: { runs: 'client', when: { path: '$.runtime.view.below.md', if: '$.runtime.view.below.md' }, do: [{ command: 'set', target: '$.work.narrow', value: true }] } }, work: { narrow: false } };
 
         // Act
         const result = readLogic(logic);
@@ -193,7 +193,7 @@ describe('logicFor', () => {
 
     it('should refuse a write to $.runtime.view with SUI-LOGIC-PATH', () => {
         // Act
-        const result = readLogic({ rules: { narrow: { runs: 'browser', when: { path: '$.data.items' }, do: [{ command: 'set', target: '$.runtime.view.below.md', value: true }] } } });
+        const result = readLogic({ rules: { narrow: { runs: 'client', when: { path: '$.data.items' }, do: [{ command: 'set', target: '$.runtime.view.below.md', value: true }] } } });
 
         // Assert
         expect(result.errors.map((error) => error.code)).toEqual(['SUI-LOGIC-PATH']);

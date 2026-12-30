@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- **The logic lane `browser` is now `client`.** A unit says `runs: "client"` to run where a person or device uses the app, a browser being one case; `LogicSide` is `'server' | 'client'`, a function lists `client` in its `runs`, `logicFor(logic, 'client')` takes those units, and `SUI-LOGIC-RUNS` says "not on the client". The `browser` effect kind keeps its name. Breaking. Covered by `src/core/logic/runs.test.ts` and `src/core/logic/side.test.ts`.
 - **Logic can act by window width: `$.runtime.view.below`.** The mount writes `$.runtime.view.below.<sm | md | lg | xl>`,
   true while the window is narrower than that breakpoint (the scale of `hideBelow` and `showBelow`), and follows it
   with media queries, so nothing reads layout. Browser logic watches and reads it: a rule opens a phone-only sheet only

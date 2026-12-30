@@ -190,7 +190,7 @@ describe('Save a record: the rules the editor writes', () => {
                 addBookSaved: { when: { result: 'addBookSaved', is: 'accepted' }, do: CLEAR },
                 addBookRequired: {
                     when: { path: '#addBook.pressed' },
-                    runs: 'browser',
+                    runs: 'client',
                     do: [{ command: 'set', target: '#title.error', value: "{{ empty(#title.value) ? 'required' : '' }}" }]
                 }
             }

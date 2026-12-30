@@ -679,10 +679,10 @@ function applySave(info: NodeRead, scope: Scope, held: EventsHeld, made: SaveFor
     const save = { command: 'save-data', into: dataset.path, value, ...(after.length > 0 && { as: lastKey(result), await: 'applied' }) };
     const when = { path: `#${button}.pressed`, ...(guarded.length > 0 && { if: saveGuard(guarded) }) };
     // In the browser: the fields it reads may show values only the page holds, and the server checks the record it saves
-    const units: UnitWrite[] = [{ unit: press, value: { when, runs: 'browser', do: [save] } }];
-    if (after.length > 0) units.push({ unit: result, value: { when: { result: lastKey(result), is: 'accepted' }, runs: 'browser', do: after } });
+    const units: UnitWrite[] = [{ unit: press, value: { when, runs: 'client', do: [save] } }];
+    if (after.length > 0) units.push({ unit: result, value: { when: { result: lastKey(result), is: 'accepted' }, runs: 'client', do: after } });
     else if (made.units && made.units.result) units.push({ unit: made.units.result, remove: true });
-    if (guarded.length > 0) units.push({ unit: required, value: { when: { path: `#${button}.pressed` }, runs: 'browser', do: requiredMarks(guarded) } });
+    if (guarded.length > 0) units.push({ unit: required, value: { when: { path: `#${button}.pressed` }, runs: 'client', do: requiredMarks(guarded) } });
     else if (made.units && made.units.required) units.push({ unit: made.units.required, remove: true });
     return { what: 'actSave', operations: needed.map((path, k) => ({ op: 'set', path: `${path}.@id`, value: names[k] })), back: [], units, held: { ...held, saving: null } };
 }

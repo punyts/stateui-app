@@ -282,7 +282,7 @@ function declaredProperties(library: ComponentLibrary): (component: string) => R
  * Outside Full mode the document's `logic` runs in the browser (`startBrowserLogic`), every unit whatever its `runs`:
  * machines and rules look up the store's own writes, and their failures and `notify` events reach the root node's `on`
  * as `logic.failed` and `notify.<name>`. In Full mode the app server runs the server units and the browser runs only
- * the units with `runs: "browser"` (`logicFor`), none when there are none.
+ * the units with `runs: "client"` (`logicFor`), none when there are none.
  *
  * The first mount on a page turns on the report categories `localStorage['punyts.report']` lists and logs them to the
  * console (`startBrowserReporting`).
@@ -431,7 +431,7 @@ export function mountApp(
     const rootTag = ensureAppRoot(collected.tokens);
     let functions: FunctionTable | undefined;
     try {
-        functions = new FunctionTable(options.functions ?? [], 'browser');
+        functions = new FunctionTable(options.functions ?? [], 'client');
     } catch (error) {
         report.error('mountApp could not install the functions', { reason: String(error) });
     }
@@ -554,7 +554,7 @@ export function mountApp(
             return;
         }
         try {
-            // A Full-mode app runs its server units on the authority and its browser units (`runs: "browser"`) here
+            // A Full-mode app runs its server units on the authority and its browser units (`runs: "client"`) here
             stopLogic = startBrowserLogic({
                 store: store as never,
                 document,
@@ -571,7 +571,7 @@ export function mountApp(
                 command: (path, name, value) => {
                     if (!disposed) dispatcher.command(path, name, value);
                 },
-                ...(mode === 'full' ? { side: 'browser' as const } : {})
+                ...(mode === 'full' ? { side: 'client' as const } : {})
             });
         } catch (error) {
             report.error('mountApp could not start the logic', { reason: String(error) });

@@ -233,7 +233,7 @@ export function logicInfo(document: JsonRecord, body: JsonRecord, shapes: Shapes
         if (!isRecord(records)) continue;
         for (const [name, value] of Object.entries(records)) {
             if (units.some((unit) => unit.group === group && unit.name === name)) continue;
-            units.push({ kind: group.replace(/s$/, ''), group, name, reads: [], writes: [], runs: isRecord(value) && value['runs'] === 'browser' ? 'browser' : 'server', value, own: true } as LogicUnit);
+            units.push({ kind: group.replace(/s$/, ''), group, name, reads: [], writes: [], runs: isRecord(value) && value['runs'] === 'client' ? 'client' : 'server', value, own: true } as LogicUnit);
         }
     }
     const screens = isRecord(document['screens']) ? Object.keys(document['screens']) : [];

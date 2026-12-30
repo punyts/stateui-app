@@ -22,7 +22,7 @@ describe('readLogic: notice and badge', () => {
                 count: { when: { path: '$.data.unread' }, do: [{ command: 'badge', value: { count: '$trigger' } }] },
                 noTitle: { when: { path: '$.data.a' }, do: [{ command: 'notice', value: { to: 'p1' } }] },
                 address: { when: { path: '$.data.b' }, do: [{ command: 'notice', value: { to: 'p1', title: 'x', email: 'a@b.c' } }] },
-                inBrowser: { when: { path: '$.data.c' }, do: [{ command: 'badge', value: { count: 1 } }], runs: 'browser' }
+                inBrowser: { when: { path: '$.data.c' }, do: [{ command: 'badge', value: { count: 1 } }], runs: 'client' }
             }
         };
 

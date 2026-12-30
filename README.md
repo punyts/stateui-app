@@ -667,7 +667,7 @@ browser, the server) keeps its own, and a page starts again from the declared va
   Full mode only, `SUI-DOC-SERVER` elsewhere; the answer comes back as the result `as`, with `$result.value` or
   `$result.reason`; a rule's answer reaches the rules whose `when.result` names it), `navigate` (moves `$.route` to the screen `target`, with `value` as the params; see the route
   below), `node-command` (runs the command `name` that the component of the node `target` declares, with `value`, through
-  the dispatcher after the transition commits; its unit says `runs: 'browser'`, and `SUI-LOGIC-NODE-COMMAND` names a
+  the dispatcher after the transition commits; its unit says `runs: 'client'`, and `SUI-LOGIC-NODE-COMMAND` names a
   command the component lacks; an `onLoad` rule may run one at start, since it changes no state) and `reject`. A rule whose only command is `reject` is a **guard**:
   it refuses the change. Trigger and command paths may be under `$.app`, `$.data`, `$.server`, `$.screens` and `$.route`.
   `LOGIC_COMMAND_SHAPES` says what each command needs and every key it takes; `readLogic` refuses a command that lacks
@@ -704,7 +704,7 @@ browser, the server) keeps its own, and a page starts again from the declared va
 - **Where it runs.** `mountApp` runs it in the browser for Standalone and Persisted apps, every unit, for the
   store's own (untagged) writes only, so writes that arrive through sync are not run again; logic writes carry the
   origin `logic` and are synced. A refused change is undone. Full apps run it on the app server's authority
-  (`@punyts/stateui-mcp`), except the units with `runs: "browser"`, which `mountApp` runs in the page on the person's
+  (`@punyts/stateui-mcp`), except the units with `runs: "client"`, which `mountApp` runs in the page on the person's
   own changes; their writes reach the server as the person's do, so its units and guards run on them. Every unit takes
   `runs` (`"server"`, the default, or `"browser"`); `logicFor(logic, side)` gives the units of one side. A browser unit
   may not be a guard (it protects the data, and a browser can be bypassed), an effect that runs a function (its secrets are on the server; a request effect runs only in the browser),

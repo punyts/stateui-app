@@ -194,7 +194,7 @@ export function hostCatalog(functions: Readonly<Record<string, HostFunction>>): 
         id: each.id,
         path: `${HOST_PREFIX}${name}`,
         kind: each.kind,
-        runs: each.runs ?? ['server', 'browser'],
+        runs: each.runs ?? ['server', 'client'],
         summary: each.summary,
         inputs: each.inputs ?? {},
         outputs: each.outputs ?? {},

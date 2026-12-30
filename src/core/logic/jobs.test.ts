@@ -85,7 +85,7 @@ describe('readLogic: at, every and long after', () => {
                 remind: { when: { at: '$.data.reminders.{id}.due' }, do: [{ command: 'set', target: '$.data.reminders.{id}.sent', value: true }] },
                 badTime: { when: { at: 'next tuesday' }, do: [{ command: 'set', target: '$.data.x', value: 1 }] },
                 badCron: { when: { every: 'hourly' }, do: [{ command: 'set', target: '$.data.x', value: 1 }] },
-                inBrowser: { when: { every: '0 * * * *' }, do: [{ command: 'set', target: '$.data.x', value: 1 }], runs: 'browser' }
+                inBrowser: { when: { every: '0 * * * *' }, do: [{ command: 'set', target: '$.data.x', value: 1 }], runs: 'client' }
             },
             machines: {
                 trial: { state: '$.data.trial', initial: 'running', transitions: [{ from: 'running', when: { after: 14 * 86_400_000 }, to: 'ended' }] }

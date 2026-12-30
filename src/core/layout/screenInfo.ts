@@ -76,7 +76,7 @@ export interface Navigate {
 }
 
 /** Where a unit of the app's logic runs: on the app's server (its authority), or in the browser of each person */
-export type Runs = 'server' | 'browser';
+export type Runs = 'server' | 'client';
 
 /** One unit of the app's logic: its kind, group, name, place in the run order, the paths it reads and writes, and where it runs */
 export interface UnitInfo {
@@ -199,7 +199,7 @@ export function unitsOf(document: JsonRecord): UnitInfo[] {
             ...(place.position !== undefined && { position: place.position }),
             reads: place.reads,
             writes: place.writes,
-            runs: isRecord(unit) && unit['runs'] === 'browser' ? 'browser' : 'server',
+            runs: isRecord(unit) && unit['runs'] === 'client' ? 'client' : 'server',
             ...(colon > 0 && { module: place.name.slice(0, colon) })
         };
     });

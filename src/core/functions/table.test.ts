@@ -5,7 +5,7 @@ import type { LoadedFunction } from './table.js';
 import type { FunctionCatalog, FunctionCode, FunctionKind } from './types.js';
 
 function loaded(path: string, kind: FunctionKind = 'expression', code: FunctionCode = (() => 1) as FunctionCode): LoadedFunction {
-    return { id: crypto.randomUUID(), path, kind, runs: ['server', 'browser'], summary: path, inputs: {}, outputs: {}, code };
+    return { id: crypto.randomUUID(), path, kind, runs: ['server', 'client'], summary: path, inputs: {}, outputs: {}, code };
 }
 
 /** A catalog whose loader answers with a promise the test settles */
@@ -57,11 +57,11 @@ describe('FunctionTable', () => {
     it('should give the pointer at a path and the entries of the side it runs on', () => {
         // Arrange
         const http = loaded('$.functions.host.http', 'effect');
-        const shout = { ...loaded('$.functions.text.shout'), runs: ['browser'] as const };
+        const shout = { ...loaded('$.functions.text.shout'), runs: ['client'] as const };
 
         // Act
         const server = new FunctionTable([catalogOf('host', [http]), catalogOf('text', [shout])], 'server');
-        const browser = new FunctionTable([catalogOf('host', [http]), catalogOf('text', [shout])], 'browser');
+        const browser = new FunctionTable([catalogOf('host', [http]), catalogOf('text', [shout])], 'client');
 
         // Assert
         expect(server.pointer('$.functions.host.http')).toEqual({ fn: http.id });
@@ -119,7 +119,7 @@ describe('FunctionTable', () => {
         const used = loaded('$.functions.lazy.used');
         const unused = loaded('$.functions.lazy.unused');
         const lazy = lazyCatalog('lazy', [used, unused]);
-        const table = new FunctionTable([lazy.catalog], 'browser');
+        const table = new FunctionTable([lazy.catalog], 'client');
 
         // Act
         const first = table.prepare(['$.functions.lazy.used']);
@@ -140,7 +140,7 @@ describe('FunctionTable', () => {
         const warning = vi.spyOn(report, 'warning').mockImplementation(() => undefined);
         const broken = loaded('$.functions.lazy.broken');
         const lazy = lazyCatalog('lazy', [broken]);
-        const table = new FunctionTable([lazy.catalog], 'browser');
+        const table = new FunctionTable([lazy.catalog], 'client');
 
         // Act
         const loading = table.prepare(['$.functions.lazy.broken']);
@@ -168,10 +168,10 @@ describe('hostCatalog', () => {
         // Assert
         expect(catalog.name).toBe('host');
         expect(catalog.entries).toEqual([
-            { id, path: '$.functions.host.shout', kind: 'expression', runs: ['server', 'browser'], summary: 'Shouts', inputs: {}, outputs: {} },
+            { id, path: '$.functions.host.shout', kind: 'expression', runs: ['server', 'client'], summary: 'Shouts', inputs: {}, outputs: {} },
             { id: fetchId, path: '$.functions.host.fetch', kind: 'effect', runs: ['server'], summary: 'Fetches', inputs: {}, outputs: {} }
         ]);
-        expect(new FunctionTable([catalog], 'browser').entries().map((entry) => entry.path)).toEqual(['$.functions.host.shout']);
+        expect(new FunctionTable([catalog], 'client').entries().map((entry) => entry.path)).toEqual(['$.functions.host.shout']);
     });
 });
 
@@ -179,7 +179,7 @@ describe('FunctionTable without a side', () => {
     it('should hold the entries of both sides, as the validator sees them', () => {
         // Arrange
         const server = { ...loaded('$.functions.host.http', 'effect'), runs: ['server'] as const };
-        const browser = { ...loaded('$.functions.host.shout'), runs: ['browser'] as const };
+        const browser = { ...loaded('$.functions.host.shout'), runs: ['client'] as const };
 
         // Act
         const table = new FunctionTable([catalogOf('host', [server, browser])]);

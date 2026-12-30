@@ -198,7 +198,7 @@ describe('readLogic: request effects', () => {
 
         // Assert
         expect(result.errors).toEqual([]);
-        expect(logicFor(SCREENS, 'browser').effects).toHaveProperty('loadScreens');
+        expect(logicFor(SCREENS, 'client').effects).toHaveProperty('loadScreens');
         expect(logicFor(SCREENS, 'server').effects ?? {}).not.toHaveProperty('loadScreens');
     });
 
@@ -354,7 +354,7 @@ describe('review fixes: request effects', () => {
                 status: { request: '$.data.r', route: '/x', status: '$.server.s' },
                 error: { request: '$.data.r', route: '/x', status: '$.data.s', error: '$.server.e' },
                 records: { request: '$.data.r', route: '/x', status: '$.data.s', records: { into: '$.server.orders', key: 'id' } },
-                browser: { request: '$.data.r', route: '/x', status: '$.data.s', value: '$.server.v', runs: 'browser' }
+                browser: { request: '$.data.r', route: '/x', status: '$.data.s', value: '$.server.v', runs: 'client' }
             }
         } as unknown as JsonValue;
 

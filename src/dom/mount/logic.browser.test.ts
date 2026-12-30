@@ -19,7 +19,7 @@ function shapeOf(properties: Record<string, unknown>, events: string[] = []): Sh
 
 /** A host function with its code, under a fresh GUID, run on both sides */
 function loaded(path: string, kind: FunctionKind, code: FunctionCode): LoadedFunction {
-    return { id: crypto.randomUUID(), path, kind, runs: ['server', 'browser'], summary: path, inputs: {}, outputs: {}, code };
+    return { id: crypto.randomUUID(), path, kind, runs: ['server', 'client'], summary: path, inputs: {}, outputs: {}, code };
 }
 
 const library: ComponentLibrary = {
@@ -93,7 +93,7 @@ describe('browser logic', () => {
             addEventListener: (_type: 'change', listener: () => void) => listeners.set(query, listener),
             removeEventListener: () => listeners.delete(query)
         });
-        const logic = { rules: { phone: { runs: 'browser', when: { path: '$.runtime.view.below.md' }, do: [{ command: 'set', target: '#count.text', value: "{{ $.runtime.view.below.md ? 'phone' : 'wide' }}" }] } } };
+        const logic = { rules: { phone: { runs: 'client', when: { path: '$.runtime.view.below.md' }, do: [{ command: 'set', target: '#count.text', value: "{{ $.runtime.view.below.md ? 'phone' : 'wide' }}" }] } } };
         host = document_().body.appendChild(document_().createElement('div'));
         app = mountApp(host, documentWith(logic), library, { matchMedia }, { mode: 'standalone' });
         expect(app.errors.filter((error) => error.severity !== 'warning')).toEqual([]);
@@ -279,7 +279,7 @@ describe('browser logic', () => {
         // Arrange
         const logic = {
             rules: {
-                local: { runs: 'browser', when: { path: '$.data.items' }, do: [{ command: 'set', target: '$.data.stats.count', value: '{{ size($.data.items) }}' }] },
+                local: { runs: 'client', when: { path: '$.data.items' }, do: [{ command: 'set', target: '$.data.stats.count', value: '{{ size($.data.items) }}' }] },
                 remote: { runs: 'server', when: { path: '$.data.items' }, do: [{ command: 'set', target: '$.data.qty', value: 9 }] },
                 plain: { when: { path: '$.data.items' }, do: [{ command: 'set', target: '#count.text', value: 'server' }] }
             }
@@ -300,8 +300,8 @@ describe('browser logic', () => {
         // Arrange
         const logic = {
             rules: {
-                local: { runs: 'browser', when: { path: '$.data.qty', is: 3 }, do: [{ command: 'set', target: '$.data.stats.count', value: 7 }] },
-                loaded: { runs: 'browser', when: { path: '$.data.items' }, do: [{ command: 'set', target: '#count.text', value: 'loaded' }] }
+                local: { runs: 'client', when: { path: '$.data.qty', is: 3 }, do: [{ command: 'set', target: '$.data.stats.count', value: 7 }] },
+                loaded: { runs: 'client', when: { path: '$.data.items' }, do: [{ command: 'set', target: '#count.text', value: 'loaded' }] }
             }
         };
         const mounted = mount(documentWith(logic), 'full');
@@ -321,7 +321,7 @@ describe('browser logic', () => {
 
     it('should skip a synced change at a path a node marks transient in Full mode, and run one made here', async () => {
         // Arrange: the label's text marked @transient, as a button's pressed is, and a browser rule on it
-        const logic = { rules: { pressed: { runs: 'browser', when: { path: '$.app.children.count.text' }, do: [{ command: 'set', target: '$.data.qty', value: '{{ $.data.qty + 1 }}' }] } } };
+        const logic = { rules: { pressed: { runs: 'client', when: { path: '$.app.children.count.text' }, do: [{ command: 'set', target: '$.data.qty', value: '{{ $.data.qty + 1 }}' }] } } };
         const document = documentWith(logic) as unknown as { app: { children: { count: Record<string, unknown> } } };
         document.app.children.count['@transient'] = ['text'];
         const mounted = mount(document as unknown as AppDocument, 'full');
@@ -342,7 +342,7 @@ describe('browser logic', () => {
         // Arrange
         const logic = {
             rules: {
-                local: { runs: 'browser', when: { path: '$.data.items' }, do: [{ command: 'set', target: '$.data.stats.count', value: '{{ size($.data.items) }}' }] },
+                local: { runs: 'client', when: { path: '$.data.items' }, do: [{ command: 'set', target: '$.data.stats.count', value: '{{ size($.data.items) }}' }] },
                 remote: { runs: 'server', when: { path: '$.data.items' }, do: [{ command: 'set', target: '$.data.qty', value: 9 }] }
             }
         };
