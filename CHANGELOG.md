@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- **`DatasetPart.audit`.** `true` keeps a change log of the dataset on the server (statenet's `DataChangeLog`). Test:
+  statenet-server `src/server/dataChanges.test.ts`.
 - **`notice` and `badge` logic commands.** Two server-lane commands (docs/design/stateui-hard-ip-gaps.md, G5): `notice`
   gives the host a `LogicNotice` (parties, title, body, the screen and `$.app` state it opens) through
   `LogicHost.notice`, and `badge` a `LogicBadge` (count, optional party) through `LogicHost.badge`, after the transition

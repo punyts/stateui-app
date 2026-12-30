@@ -520,6 +520,11 @@ export interface PartVersion {
 /** The owner's records, keyed by record key, optionally following a model */
 export interface DatasetPart {
     model?: string;
+    /**
+     * Keeps a change log of the records: who added, changed or deleted which record and field, and when, never values
+     * (docs/design/stateui-hard-ip-gaps.md, G8)
+     */
+    audit?: boolean;
     records: Record<string, JsonObject>;
 }
 
