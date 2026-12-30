@@ -12,3 +12,5 @@ export { composeRecords, composedSourceProblems } from './composition.js';
 export type { ComposeResult, ComposedSourceLookup } from './composition.js';
 export { bundleParts, bundlePartProblems, isTakeable, mayTake, readBundle } from './bundle.js';
 export type { BundledKind, ReadBundleResult } from './bundle.js';
+export { answerSchema, readPrompt } from './prompt.js';
+export type { ReadPromptResult } from './prompt.js';

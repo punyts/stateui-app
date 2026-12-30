@@ -32,7 +32,8 @@ const KIND_WORDS: Readonly<Record<PartKind, string>> = {
     components: 'component',
     patterns: 'pattern',
     assets: 'asset',
-    bundles: 'bundle'
+    bundles: 'bundle',
+    prompts: 'prompt'
 };
 
 /** The unit kinds of a logic document, in the order the assembled `logic` lists them */

@@ -16,6 +16,7 @@ export const ERROR_PREFIXES = [
     'SUI-REFERENCE',
     'SUI-LENS',
     'SUI-BUNDLE',
+    'SUI-PROMPT',
     'SUI-VERSION',
     'SUI-PATTERN',
     'SUI-MODULE',
@@ -260,6 +261,8 @@ export const ERROR_CATALOG = {
         severity: 'warning'
     },
     'SUI-LENS-REFERENCE': { template: 'Lens at {path} names {target}, which the owner has no {other} of', severity: 'warning' },
+    'SUI-PROMPT-SHAPE': { template: 'Prompt at {path} is not valid: {reason}' },
+    'SUI-PROMPT-REFERENCE': { template: 'Prompt at {path} names {target}, which the owner has no model of', severity: 'warning' },
     'SUI-BUNDLE-SHAPE': { template: 'Bundle at {path} is not valid: {reason}' },
     'SUI-BUNDLE-PART': { template: 'Bundle at {path} names {target}, which the owner has no part of in {other}' },
     'SUI-BUNDLE-TERMS': { template: 'The pack {name} is offered for {other}; only a free pack can be taken until payments are built' },

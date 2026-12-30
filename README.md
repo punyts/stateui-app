@@ -725,6 +725,13 @@ the owner's parts. `src/core/blueprint/` holds their types and the blueprint rea
   units), `ModelPart` (`fields`), `DatasetPart` (`model?`, `records`), `ComposedPart` (a tree, `exposes` and the search
   keys) and `PatternPart` (read and checked under Patterns). `PART_KINDS` lists the owner roots and `PartRef` names a part by kind and name;
   the immutable `id` belongs to the storing adapter.
+- **Prompts.** A `PromptPart` (kind `prompts`) is what the server's `$.functions.host.ask` effect sends a model:
+  `instructions` (at most 20,000 characters), `answer` (the name of a model part, the shape of the answer) and
+  `model` (`PROMPT_MODELS`: `fast`, `balanced`, `strong`; the server picks the provider's model).
+  `readPrompt(json)` checks one (`SUI-PROMPT-SHAPE`). `answerSchema(model, references)` is the JSON schema of a
+  record of the answer model for structured output: string, url and reference fields are strings, date and dateTime
+  strings with a format, array a list of strings, code one of its set's codes, quantity `{ value, unit }`; object,
+  any, sensitive and composed fields cannot be answered.
 - **Declarations.** Screen params, module params and model fields are `{ type, default?, required?, validators? }`, with
   `type` one of `FIELD_TYPES` (`string`, `number`, `integer`, `boolean`, `array`, `object`, `any`, `url`) and the
   library's closed validator names.
