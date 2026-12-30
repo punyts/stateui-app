@@ -1,6 +1,14 @@
 # Changelog
 
 ## Unreleased
+- **`notice` and `badge` logic commands.** Two server-lane commands (docs/design/stateui-hard-ip-gaps.md, G5): `notice`
+  gives the host a `LogicNotice` (parties, title, body, the screen and `$.app` state it opens) through
+  `LogicHost.notice`, and `badge` a `LogicBadge` (count, optional party) through `LogicHost.badge`, after the transition
+  commits. An address in `to` fails the command; a host without them fails it. New code SUI-LOGIC-NOTICE for a value
+  without its keys; the browser lane refuses both. Test: `src/core/logic/notice.test.ts`.
+- **`push` browser effect.** Registers the service worker at `worker`, asks permission and subscribes to Web Push with
+  the server's VAPID `key`, answering the subscription; `off: true` ends it. Not covered by a unit test (it needs a
+  browser's push service).
 - **Stamped model fields.** A model field takes `stamp: 'actor'` (a `reference` or `string` field: the party of the
   person who adds the record) or `stamp: 'now'` (`dateTime` or `string`: the time it was added). `FIELD_STAMPS` and
   `stampedFields(model)` are exported; a stamped field is never sensitive, has no default and is not required of a

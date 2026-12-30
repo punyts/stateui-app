@@ -1,6 +1,6 @@
 import type { RouteScreens } from '../route/index.js';
 import type { FunctionEntry } from '../functions/types.js';
-import type { JsonValue } from '../types.js';
+import type { JsonObject, JsonValue } from '../types.js';
 
 export { LOGIC_ORIGIN } from '../types.js';
 
@@ -207,9 +207,13 @@ export type RequestMethod = (typeof REQUEST_METHODS)[number];
  * goes back an entry, and one with `reload: true` loads the page again. Each answers the address (`PageAddress`) as it is then. Back and Forward raise `address.moved`;
  * `live` asks the page's host about the live app the page runs beside the app (an editor's): the host answers it
  * (`LiveAdapter`), and an app with no such host fails it; `icons` adds the request's `icons` (path data, `d`, by
- * icon name) to the icons the app draws with (`$.runtime.icons`), all but the document's own, and answers `true`
+ * icon name) to the icons the app draws with (`$.runtime.icons`), all but the document's own, and answers `true`;
+ * `push` subscribes this browser to Web Push: it registers the service worker at the request's `worker` (a path of
+ * the origin), asks the person's permission and subscribes with the server's VAPID public `key`, answering the
+ * subscription (`{ endpoint, keys: { p256dh, auth } }`) for the app to send to its server; with `off: true` it ends the
+ * subscription and answers its `endpoint` (`null` when there was none). A refused permission fails it
  */
-export const BROWSER_EFFECTS = ['clipboard', 'kept', 'address', 'live', 'icons'] as const;
+export const BROWSER_EFFECTS = ['clipboard', 'kept', 'address', 'live', 'icons', 'push'] as const;
 
 /**
  * The page host's answer to a `live` browser effect: what the request asks of the live app the page runs (the host's
@@ -478,6 +482,27 @@ export interface LogicResult {
     value?: JsonValue;
 }
 
+/** The most parties one `notice` addresses */
+export const NOTICE_MAX_TO = 200;
+
+/**
+ * What a `notice` command gives its host, its value resolved: the parties of the workspace's members it is for (never
+ * free addresses), a title, an optional body, and what the notice opens: a screen of the app and state written on open
+ */
+export interface LogicNotice {
+    to: string[];
+    title: string;
+    body?: string;
+    screen?: string;
+    state?: JsonObject;
+}
+
+/** What a `badge` command gives its host: the count, and the party it is for (absent: the person the logic runs for) */
+export interface LogicBadge {
+    count: number;
+    to?: string;
+}
+
 /**
  * What the engine needs from where it runs: a browser store or an app server's authority. Paths are absolute state
  * paths (`$.data.contacts`); node references are resolved by `resolve`
@@ -502,6 +527,13 @@ export interface LogicHost {
     records?(path: string): string | undefined;
     /** Raises `notify.<name>` in the open views */
     notify?(name: string, payload: JsonValue): void;
+    /**
+     * Stores a notice for each member of the workspace named by party (`notice`, docs/design/stateui-hard-ip-gaps.md, G5),
+     * after the transition commits; a host that sends none (a browser) gives none, and the command fails there
+     */
+    notice?(notice: LogicNotice): void;
+    /** Sets the app's own count for a person, shown on the app in the shell (`badge`); without it the command fails */
+    badge?(badge: LogicBadge): void;
     /** A failed transition or a refused change */
     failed?(failure: LogicFailure): void;
     /** A new record key; it must not be integer-like */

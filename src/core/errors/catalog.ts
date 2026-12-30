@@ -306,6 +306,7 @@ export const ERROR_CATALOG = {
     'SUI-LOGIC-RUNS': { template: 'Logic at {path} must run on the server, not in the browser: {reason}' },
     'SUI-LOGIC-TIME': { template: 'Time at {path} is not valid: {reason}' },
     'SUI-LOGIC-CRON': { template: 'Schedule at {path} is not a cron expression: {reason}' },
+    'SUI-LOGIC-NOTICE': { template: 'Notice at {path} is not valid: {reason}' },
     'SUI-LOGIC-TEXT-PATH': {
         template: 'Value {target} at {path} is a text template, so it gives the path as text; use a record source (the key record with the path) to read the value there',
         severity: 'warning'

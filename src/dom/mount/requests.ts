@@ -233,6 +233,7 @@ export function pageBrowser(host: Element, live?: LiveAdapter, scope?: string): 
             moveAddress(view, asked);
             return { value: pageAddress(view) as unknown as JsonValue };
         }
+        if (kind === 'push') return { value: await pushSubscription(view, asked) };
         if (kind !== 'kept') throw new Error(`the window does not answer "${kind}"`);
         const key = asked['key'];
         if (typeof key !== 'string' || key === '' || key.length > MAX_KEPT_KEY) throw new Error('no "key", or too long');
@@ -248,4 +249,33 @@ export function pageBrowser(host: Element, live?: LiveAdapter, scope?: string): 
             return { value: null };
         }
     };
+}
+
+/** The `push` browser effect: subscribes the window's browser to Web Push, or with `off` ends its subscription */
+async function pushSubscription(view: Window, asked: Record<string, JsonValue>): Promise<JsonValue> {
+    const worker = asked['worker'];
+    if (typeof worker !== 'string' || pagePathProblem(worker) !== undefined) throw new Error('worker is not a path of the origin');
+    const url = new URL(worker, view.location.href);
+    if (url.origin !== view.location.origin) throw new Error('worker leaves the origin');
+    const workers = view.navigator.serviceWorker as ServiceWorkerContainer | undefined;
+    if (workers === undefined || (view as unknown as { PushManager?: unknown }).PushManager === undefined) throw new Error('this browser has no Web Push');
+    if (asked['off'] === true) {
+        const registration = await workers.getRegistration(url.href);
+        const current = await registration?.pushManager.getSubscription();
+        if (current === undefined || current === null) return null;
+        await current.unsubscribe();
+        return current.endpoint;
+    }
+    const key = asked['key'];
+    if (typeof key !== 'string' || !/^[A-Za-z0-9_-]{40,200}$/.test(key)) throw new Error('key is not a VAPID public key');
+    const notices = (view as unknown as { Notification?: { requestPermission(): Promise<string> } }).Notification;
+    if (notices === undefined) throw new Error('this browser has no notifications');
+    const permission = await notices.requestPermission();
+    if (permission !== 'granted') throw new Error('the person did not allow notifications');
+    const registration = await workers.register(url.href);
+    await workers.ready;
+    const padded = key.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (key.length % 4)) % 4);
+    const bytes = Uint8Array.from(view.atob(padded), (char) => char.charCodeAt(0));
+    const subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes });
+    return subscription.toJSON() as unknown as JsonValue;
 }

@@ -185,7 +185,7 @@ function removedWithParent(path: string, change: LogicChange, read: (path: strin
 
 /** The keys of a command whose path it writes; `notify`, `call` and `navigate` name no state path in `target` */
 const WRITE_KEYS = ['target', 'into'] as const;
-const NOT_WRITES = new Set(['notify', 'call', 'reject', 'navigate']);
+const NOT_WRITES = new Set(['notify', 'call', 'reject', 'navigate', 'notice', 'badge']);
 
 /** The commands of a unit's transitions; a table has none */
 function unitCommands(unit: { transitions: readonly LogicTransition[] }): LogicCommand[] {

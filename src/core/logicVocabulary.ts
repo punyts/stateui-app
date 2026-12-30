@@ -22,7 +22,9 @@ export const LOGIC_COMMANDS = [
     'call',
     'reject',
     'navigate',
-    'node-command'
+    'node-command',
+    'notice',
+    'badge'
 ] as const;
 
 export type LogicCommandName = (typeof LOGIC_COMMANDS)[number];
@@ -75,7 +77,9 @@ export const LOGIC_COMMAND_SHAPES: Readonly<Record<LogicCommandName, LogicComman
     call: { needs: ['target', 'as'], takes: ['target', 'value', 'as'] },
     reject: { needs: [], takes: ['reason'] },
     navigate: { needs: ['target'], takes: ['target', 'value', 'tab'] },
-    'node-command': { needs: ['target', 'name'], takes: ['target', 'name', 'value'] }
+    'node-command': { needs: ['target', 'name'], takes: ['target', 'name', 'value'] },
+    notice: { needs: ['value'], takes: ['value'] },
+    badge: { needs: ['value'], takes: ['value'] }
 };
 
 /** The host functions of logic expressions beyond the basic ones, by name (the engine's `HOST_FUNCTIONS`) */

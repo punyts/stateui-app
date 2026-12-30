@@ -1,5 +1,6 @@
 import { buildError } from '../errors/index.js';
 import type { BuildError } from '../errors/index.js';
+import { noticeShapeProblem } from './notice.js';
 import { isObject } from '../resolve/merge.js';
 import type { JsonObject, JsonValue } from '../types.js';
 import { captureNames, compilePattern, fillCaptures, isStatePath, mayTouch } from '@punyts/state';
@@ -290,6 +291,14 @@ class Reader {
                 if (isObject(command) && command['command'] === 'call') refuse(`${path}.transitions.${index}.do.${at}`, '"call" is answered by the server');
             });
         });
+        // A notice and a badge reach other people and the shell, so the server sends them
+        const lists: [string, JsonValue | undefined][] = group === 'rules' ? [[`${path}.do`, list]] : transitions.map((transition, index) => [`${path}.transitions.${index}.do`, isObject(transition) ? transition['do'] : undefined]);
+        for (const [at, commands] of lists) {
+            if (!Array.isArray(commands)) continue;
+            commands.forEach((command, index) => {
+                if (isObject(command) && (command['command'] === 'notice' || command['command'] === 'badge')) refuse(`${at}.${index}`, `"${command['command']}" is sent by the server`);
+            });
+        }
         const server = serverPathAt(value, path);
         if (server !== undefined) refuse(server, 'it names a $.server path, and $.server never reaches a browser');
         return 'browser';
@@ -474,6 +483,10 @@ class Reader {
             }
         }
         if (command === 'node-command') this.nodeCommand(value, path);
+        if (command === 'notice' || command === 'badge') {
+            const reason = noticeShapeProblem(command, value['value']);
+            if (reason !== undefined) this.errors.push(buildError('SUI-LOGIC-NOTICE', { path: `${path}.value`, reason, statePath: `${path}.value` }));
+        }
         for (const key of ['as', 'reason', 'key', 'filter', 'name'] as const) {
             if (Object.hasOwn(value, key) && (typeof value[key] !== 'string' || value[key] === '')) this.shape(`${path}.${key}`, `"${key}" must be a non-empty string`);
         }

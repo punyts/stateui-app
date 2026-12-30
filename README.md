@@ -535,6 +535,14 @@ browser, the server) keeps its own, and a page starts again from the declared va
   `MAX_JOB_DELAY` (366 days). A host with `LogicHost.jobs` receives each timer as a `LogicJob` and fires it with
   `engine.fire(id, run)`; `$trigger.run` is the run's key, the same on a retry, and `$trigger.due` its time. A host
   without jobs holds `at` and `every` within a day. The browser lane refuses `at`, `every` and an `after` past a day.
+- **Notices and badges (server lane).** `notice` stores a notice for members of the workspace, named by party, never
+  by address: `{ "command": "notice", "value": { "to": "$trigger.to", "title": "From {{ $trigger.from }}", "body"?, "screen"?, "state"? } }`.
+  `to` is a party or a list of at most `NOTICE_MAX_TO` (200); `screen` and `state` (paths under `$.app`) are what opening
+  it opens. `badge` sets the app's own count for a person, shown on the app in the shell: `{ "command": "badge", "value":
+  { "count": "$.work.unread", "to"? } }` (`to` absent: the person the logic runs for). The host sends them after the
+  transition commits (`LogicHost.notice`, `LogicHost.badge`, given a `LogicNotice` or `LogicBadge`); a host without them
+  fails the command. A value that lacks `to` or `title` (`count` for a badge) or holds another key is SUI-LOGIC-NOTICE;
+  the browser lane refuses both (SUI-LOGIC-RUNS).
 - **A trigger on a node's state.** `path` may be a node reference, `#name.property`: the state of the one node
   whose id (its `@id`, otherwise its key) is `name`, so a rule or a machine transition follows the node when it
   moves in the tree. `{ "when": { "path": "#addBook.pressed" }, "do": [ … ] }` runs on every press of that button, in

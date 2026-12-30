@@ -2,6 +2,7 @@ import { isObject } from '../resolve/merge.js';
 import { ROUTE_PATH, isPageTarget, isRouteRefusal, pageHref, pagePathProblem, routeTo } from '../route/index.js';
 import type { RouteState } from '../route/index.js';
 import type { JsonObject, JsonValue } from '../types.js';
+import { readBadge, readNotice } from './notice.js';
 import { queryRecords } from './query.js';
 import { LogicError, resolvePath, resolveValue } from './values.js';
 import type { Scope } from './values.js';
@@ -234,6 +235,20 @@ const RUNNERS: Record<LogicCommand['command'], Runner> = {
     call: (command, context) => {
         if (command.as === undefined) throw new LogicError('"call" needs "as"');
         context.calls.push({ name: required(command, 'target'), payload: value(command, context), as: command.as });
+    },
+    notice: (command, context) => {
+        const send = context.host.notice;
+        if (send === undefined) throw new LogicError('a notice is stored by the server, so its unit runs on the server');
+        const notice = readNotice(value(command, context));
+        if (typeof notice === 'string') throw new LogicError(notice);
+        context.after.push(() => send(notice));
+    },
+    badge: (command, context) => {
+        const set = context.host.badge;
+        if (set === undefined) throw new LogicError('a badge is kept by the server, so its unit runs on the server');
+        const badge = readBadge(value(command, context));
+        if (typeof badge === 'string') throw new LogicError(badge);
+        context.after.push(() => set(badge));
     },
     reject: () => {
         throw new LogicError('"reject" runs only in a guard rule');
