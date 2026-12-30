@@ -850,6 +850,27 @@ describe('createLogicEngine', () => {
         expect(memory.get('$.data.found')).toEqual({ records: [{ name: 'Abo', id: 'a' }, { name: 'Bo', id: 'b' }], total: 2 });
     });
 
+    it('should write grouped rows with their aggregates, keyed by the group, into $.data', () => {
+        // Arrange
+        const logic: LogicDocument = {
+            rules: {
+                sum: {
+                    when: { path: '$.data.go' },
+                    do: [{ command: 'query', from: '$.data.orders', group: 'customer', aggregate: { total: { sum: 'amount' } }, sort: '-total', into: '$.data.totals' }]
+                }
+            }
+        };
+        const orders = { a: { customer: 'bo', amount: 5 }, b: { customer: 'ana', amount: 7 }, c: { customer: 'bo', amount: 4 } };
+        const memory = memoryHost({ ...BASE, data: { orders, totals: {} } });
+        const engine = createLogicEngine(logic, memory.host);
+
+        // Act
+        userChange(memory, engine, '$.data.go', true);
+
+        // Assert
+        expect(memory.get('$.data.totals')).toEqual({ records: [{ customer: 'bo', total: 9, id: 'bo' }, { customer: 'ana', total: 7, id: 'ana' }], total: 2 });
+    });
+
     it('should write the records into the property the host names, such as the items of a list', () => {
         const logic: LogicDocument = {
             rules: { window: { when: { path: '$.app.children.contacts.window' }, do: [{ command: 'query', from: '$.data.contacts', window: '$trigger', into: '#contacts' }] } }

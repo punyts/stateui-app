@@ -1,4 +1,5 @@
 import { MESH_FUNCTIONS } from './meshes.js';
+import { RECURRENCE_FUNCTIONS } from './recurrence.js';
 import { isObject } from '../resolve/merge.js';
 import { compileSafePattern } from '../shape/safePattern.js';
 import { fillText, isPluralForms } from '../text/fill.js';
@@ -309,5 +310,6 @@ export const HOST_FUNCTIONS: Readonly<Record<string, (...args: unknown[]) => unk
     criticalPath,
     checkDigits,
     fill,
-    ...MESH_FUNCTIONS
+    ...MESH_FUNCTIONS,
+    ...RECURRENCE_FUNCTIONS
 };

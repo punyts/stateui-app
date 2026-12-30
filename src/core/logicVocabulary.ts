@@ -42,7 +42,9 @@ export const LOGIC_COMMAND_KEYS = [
     'reason',
     'await',
     'name',
-    'tab'
+    'tab',
+    'group',
+    'aggregate'
 ] as const;
 
 /** A key of a logic command other than `command` */
@@ -68,7 +70,7 @@ export const LOGIC_COMMAND_SHAPES: Readonly<Record<LogicCommandName, LogicComman
     'save-data': { needs: ['into', 'value'], takes: ['into', 'value', 'key', 'as', 'await'] },
     'delete-data': { needs: ['target'], takes: ['target', 'filter', 'as', 'await'] },
     'pull-data': { needs: ['from', 'target'], takes: ['from', 'target'] },
-    query: { needs: ['from', 'into'], takes: ['from', 'into', 'filter', 'sort', 'window'] },
+    query: { needs: ['from', 'into'], takes: ['from', 'into', 'filter', 'sort', 'window', 'group', 'aggregate'] },
     notify: { needs: ['target'], takes: ['target', 'value'] },
     call: { needs: ['target', 'as'], takes: ['target', 'value', 'as'] },
     reject: { needs: [], takes: ['reason'] },
@@ -80,7 +82,7 @@ export const LOGIC_COMMAND_SHAPES: Readonly<Record<LogicCommandName, LogicComman
 const HOST_FUNCTION_NAMES = [
     'matches', 'contains', 'countWhere', 'sumWhere', 'dateOf', 'addDays', 'daysBetween', 'at', 'ancestors', 'criticalPath', 'checkDigits', 'fill',
     'loft', 'revolve', 'mirror', 'combine', 'customOf', 'scatter', 'sculpt', 'displace', 'blend', 'posedBones', 'reach', 'heading',
-    'route', 'overlaps', 'hits'
+    'route', 'overlaps', 'hits', 'nextOccurrence', 'occurrences', 'recurrences', 'recurrenceText'
 ] as const;
 
 /** The names a logic expression may call a function by: the fixed library and the engine's `lookup` */

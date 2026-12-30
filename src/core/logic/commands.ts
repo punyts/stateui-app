@@ -210,6 +210,8 @@ const RUNNERS: Record<LogicCommand['command'], Runner> = {
             map,
             {
                 ...(command.filter !== undefined && { filter: command.filter }),
+                ...(command.group !== undefined && { group: command.group }),
+                ...(command.aggregate !== undefined && { aggregate: command.aggregate }),
                 ...(command.sort !== undefined && { sort: resolveValue(command.sort, context.scope, context.host) }),
                 ...(command.window !== undefined && { window: resolveValue(command.window, context.scope, context.host) })
             },

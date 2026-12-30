@@ -8,6 +8,7 @@ import { MAX_TABLE_CELLS, compileTable } from './table.js';
 import { routeProblem } from '../route/edge.js';
 import { LOGIC_COMMAND_KEYS, LOGIC_COMMAND_SHAPES, LOGIC_COMMANDS, LOGIC_SIDES, MAX_DELAY, MAX_EFFECT_CACHE, REQUEST_METHODS, BROWSER_EFFECTS } from './types.js';
 import { isFunctionPath } from '../functions/table.js';
+import { QUERY_AGGREGATES, queryReader } from './query.js';
 import type { FunctionLookup, LogicSide, LogicCommand, LogicCompute, LogicDocument, LogicEffect, LogicMachine, LogicRule, LogicTable, LogicTableInput, LogicTableRow, LogicTransition, LogicTrigger } from './types.js';
 import { LOGIC_FUNCTION_NAMES, LogicError, SCOPE_NAMES, calledNames, compileExpression, templateExpressions, withCaptures, withReferences } from './values.js';
 
@@ -426,11 +427,47 @@ class Reader {
             if (Object.hasOwn(value, key) && (typeof value[key] !== 'string' || value[key] === '')) this.shape(`${path}.${key}`, `"${key}" must be a non-empty string`);
         }
         if (typeof value['filter'] === 'string') this.expression(value['filter'], `${path}.filter`);
+        if (command === 'query') this.queryGroups(value, path);
         for (const key of ['value', 'key', 'reason', 'sort', 'window'] as const) {
             if (Object.hasOwn(value, key)) this.templates(value[key], `${path}.${key}`);
         }
         if (Object.hasOwn(value, 'value')) this.textPath(value['value'], `${path}.value`);
         return this.errors.length === before ? (value as unknown as LogicCommand) : undefined;
+    }
+
+    /** A `query`'s `group` and `aggregate`: fields or expressions in `{{ }}` over `$record` and `$key` */
+    queryGroups(value: JsonObject, path: string): void {
+        const reader = (text: JsonValue | undefined, at: string): void => {
+            const read = queryReader(text);
+            if (read === undefined) this.shape(at, 'must be a field name or an expression in {{ }}');
+            else if ('expression' in read) this.expression(read.expression, at);
+        };
+        const group = value['group'];
+        if (typeof group === 'string') reader(group, `${path}.group`);
+        else if (Array.isArray(group)) {
+            if (group.length === 0) this.shape(`${path}.group`, 'a group list names at least one field');
+            group.forEach((field, index) => {
+                const read = queryReader(field);
+                if (read === undefined || !('field' in read)) this.shape(`${path}.group.${index}`, 'must be a field name; name an expression in a map');
+            });
+        } else if (isObject(group)) {
+            if (Object.keys(group).length === 0) this.shape(`${path}.group`, 'a group map names at least one field');
+            for (const [name, text] of Object.entries(group)) reader(text, `${path}.group.${name}`);
+        } else if (group !== undefined) this.shape(`${path}.group`, '"group" is a field name, a list of field names, or a map of names to fields or expressions');
+        const aggregate = value['aggregate'];
+        if (aggregate === undefined) return;
+        if (!isObject(aggregate)) {
+            this.shape(`${path}.aggregate`, '"aggregate" is a map of names to { sum | count | min | max | average }');
+            return;
+        }
+        for (const [name, spec] of Object.entries(aggregate)) {
+            const at = `${path}.aggregate.${name}`;
+            const keys = isObject(spec) ? Object.keys(spec) : [];
+            const kind = keys[0];
+            if (!isObject(spec) || keys.length !== 1 || kind === undefined || !(QUERY_AGGREGATES as readonly string[]).includes(kind)) {
+                this.shape(at, `must be one of { ${QUERY_AGGREGATES.join(' | ')}: field or expression }`);
+            } else if (!(kind === 'count' && spec[kind] === true)) reader(spec[kind], `${at}.${kind}`);
+        }
     }
 
     /** A `node-command`: its target names one node, and with `commands` the node's component declares the command */

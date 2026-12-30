@@ -56,6 +56,10 @@ export interface LogicCommand {
     sort?: JsonValue;
     filter?: string;
     window?: JsonValue;
+    /** `query`: a field name, a list of them, or a map of names to fields or expressions in `{{ }}`; one row per group */
+    group?: JsonValue;
+    /** `query`: a map of names to `{ sum | count | min | max | average: field or expression }`, per group */
+    aggregate?: JsonValue;
     reason?: string;
     /** The component command `node-command` runs on its target node: one its component declares in `commands` */
     name?: string;
