@@ -331,7 +331,7 @@ class Reader {
             if (pattern.steps.some((step) => step.kind === 'any')) return time('a field path cannot have "*"; use "{name}" for one timer per record');
             return { at: pattern.source, captures: captureNames(pattern) };
         }
-        if (!DATE_TIME.test(value) || !Number.isFinite(Date.parse(value))) return time(`"${value}" is not an ISO 8601 date-time with its offset (2027-01-04T09:00:00Z)`);
+        if (!DATE_TIME.test(value) || !Number.isFinite(Date.parse(value))) return time('it is not an ISO 8601 date-time with its offset (2027-01-04T09:00:00Z)');
         return { at: value, captures: [] };
     }
 

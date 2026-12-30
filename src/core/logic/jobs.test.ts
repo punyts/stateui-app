@@ -69,6 +69,9 @@ describe('cron', () => {
         expect(parseCron('0 9 * *')).toContain('five fields');
         expect(parseCron('61 * * * *')).toContain('outside');
         expect(nextCronText('0 0 30 2 *', T0)).toBeUndefined();
+        // a day field starting with * is not restricted: odd days that are Mondays, not odd days or Mondays
+        expect(new Date(nextCronText('0 0 */2 * 1', T0) as number).toISOString()).toBe('2027-01-11T00:00:00.000Z');
+        expect(parseCron('61 * * * *')).not.toContain('61');
     });
 });
 
@@ -166,6 +169,8 @@ describe('createLogicEngine: durable jobs', () => {
         expect(added).toBe(Date.parse('2027-01-08T10:00:00Z'));
         expect(memory.stored.has('rule:remind#0@["r1"]')).toBe(false);
         expect(engine.fire('rule:remind#0@["r1"]', 'late')).toBe('skipped');
+        expect(engine.fire('rule:remind#0@["r2"]', 'moved', Date.parse('2027-01-05T10:00:00Z'))).toBe('skipped');
+        expect(engine.fire('rule:remind#0@["r2"]', 'due', Date.parse('2027-01-08T10:00:00Z'))).toBe('fired');
     });
 
     it('should keep the due time of a stored after when the logic starts again, as after a restart', () => {
@@ -182,6 +187,28 @@ describe('createLogicEngine: durable jobs', () => {
         expect(second.stored.get('machine:trial#0')?.due).toBe(T0 + 2 * 86_400_000);
     });
 
+    it('should answer fired when the job ran and only a unit later in its chain failed', () => {
+        // Arrange
+        const logic = {
+            rules: {
+                digest: { when: { every: '0 9 * * *' }, do: [{ command: 'increment', target: '$.data.digests' }] },
+                after: { when: { path: '$.data.digests' }, do: [{ command: 'increment', target: '$.data.label' }] }
+            }
+        } as unknown as LogicDocument;
+        const failures: string[] = [];
+        const memory = jobsHost({ data: { digests: 0, label: 'text' } });
+        const engine = createLogicEngine(logic, { ...memory.host, failed: (failure) => failures.push(failure.name) });
+        engine.start();
+
+        // Act
+        const outcome = engine.fire('rule:digest#0', 'digest-1');
+
+        // Assert
+        expect(failures).toEqual(['after']);
+        expect(outcome).toBe('fired');
+        expect(memory.get('$.data.digests')).toBe(1);
+    });
+
     it('should hold at and every on schedule within a day on a host without durable jobs', () => {
         // Arrange
         const timers: { ms: number; run: () => void }[] = [];
@@ -191,10 +218,13 @@ describe('createLogicEngine: durable jobs', () => {
 
         // Act
         engine.start();
-        timers.find((timer) => timer.ms === 3_600_000)?.run();
+        timers[0]?.run();
+        memory.clock.now = T0 + 86_400_000;
+        timers[1]?.run();
 
-        // Assert: the digest at 09:00 is an hour away; the reminder on the 5th and the next digest are more than a day away
-        expect(timers.map((timer) => timer.ms)).toEqual([3_600_000]);
+        // Assert: the digest at 09:00 is an hour away; the reminder on the 5th and the next digest wait a day and come
+        // back, and a day later the reminder is two hours away
+        expect(timers.map((timer) => timer.ms)).toEqual([3_600_000, 86_400_000, 86_400_000, 7_200_000]);
         expect(memory.get('$.data.digests')).toBe(1);
     });
 });

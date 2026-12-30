@@ -152,9 +152,10 @@ export interface LogicEngine {
     /**
      * Fires a durable job the host keeps (`LogicHost.jobs`) now that it is due: its transition runs when it is still
      * armed (the machine in `from`, `if` true). `run` is the run's idempotency key, the same on each retry of one run,
-     * which the commands read as `$trigger.run`
+     * which the commands read as `$trigger.run`. `due` is when the run was due (`$trigger.due`): a record field's `at`
+     * whose time moved since is skipped
      */
-    fire(id: string, run: string): LogicFireOutcome;
+    fire(id: string, run: string, due?: number): LogicFireOutcome;
     /** Cancels every timer and running effect, and ignores call and effect answers that arrive later */
     stop(): void;
 }
@@ -464,7 +465,7 @@ export function createLogicEngine(logic: LogicDocument, host: LogicHost): LogicE
         host.failed?.(failure);
     };
     let stopped = false;
-    /** Counts the failures reported, so `fire` can tell whether the run it started failed */
+    /** Counts the failures reported, so `fire` can tell whether the unit it fired failed */
     let failures = 0;
 
     const runs: LogicTraceRun[] = [];
@@ -1151,7 +1152,16 @@ export function createLogicEngine(logic: LogicDocument, host: LogicHost): LogicE
         jobTimers.get(job.id)?.();
         jobTimers.delete(job.id);
         const wait = Math.max(0, job.due - clock());
-        if (!host.schedule || wait > MAX_DELAY) return;
+        if (!host.schedule) return;
+        // a job further out than a timer may wait comes back after MAX_DELAY, while the logic still has it
+        if (wait > MAX_DELAY) {
+            const cancel = host.schedule(MAX_DELAY, () => {
+                jobTimers.delete(job.id);
+                if (jobSpecs.get(job.id) === job.spec) place(job);
+            });
+            jobTimers.set(job.id, cancel);
+            return;
+        }
         const cancel = host.schedule(wait, () => {
             jobTimers.delete(job.id);
             fireJob(job.id, `${job.id}:${job.due}`, job.due);
@@ -1333,7 +1343,8 @@ export function createLogicEngine(logic: LogicDocument, host: LogicHost): LogicE
             if (!Array.isArray(captured) || captured.length !== names.length) return 'unknown';
             captures = Object.fromEntries(names.map((name, at) => [name, String(captured[at])]));
             // the record went away, or its time moved since this run was due: nothing to do
-            if (at === undefined || timeOf(host.get(fillCaptures(at, captures))) === undefined) return 'skipped';
+            const time = at === undefined ? undefined : timeOf(host.get(fillCaptures(at, captures)));
+            if (time === undefined || (due !== undefined && time !== due)) return 'skipped';
         }
         const trigger: JsonValue = { run: runKey, ...(due === undefined ? {} : { due: new Date(due).toISOString() }) };
         const scope: Scope = { read: (path) => host.get(path), trigger, captures, functions, call, resolve };
@@ -1353,10 +1364,20 @@ export function createLogicEngine(logic: LogicDocument, host: LogicHost): LogicE
             armed.delete(unit.id);
             jobSpecs.delete(id);
         }
-        const before = failures;
         const kind = transition.when.after !== undefined ? `after ${transition.when.after}ms in ${state ?? '?'}` : transition.when.every !== undefined ? `every ${transition.when.every}` : `at ${due === undefined ? '' : new Date(due).toISOString()}`;
-        run(unit, { transition, index, ...(state === undefined ? {} : { state }), captures, trigger }, 'timer', [kind]);
-        return failures > before ? 'failed' : 'fired';
+        // the run failed when the fired unit's own commands or commit did, not a unit later in its chain
+        let own = false;
+        traced('timer', [kind], () => {
+            const results: Results = [];
+            const before = failures;
+            const changes = fire(unit, { transition, index, ...(state === undefined ? {} : { state }), captures, trigger }, results);
+            own = failures > before;
+            chain(changes, new Set([unit.id]), results);
+            drain(results);
+        });
+        arm();
+        settle();
+        return own ? 'failed' : 'fired';
     };
 
     /** Re-arms the `after` timers of every machine whose state moved since they were armed */
@@ -1527,7 +1548,7 @@ export function createLogicEngine(logic: LogicDocument, host: LogicHost): LogicE
         },
         guard,
         refusal,
-        fire: (id, runKey) => fireJob(id, runKey),
+        fire: (id, runKey, due) => fireJob(id, runKey, due),
         trace: () => JSON.parse(JSON.stringify(runs)) as LogicTraceRun[],
         clearTrace() {
             runs.length = 0;

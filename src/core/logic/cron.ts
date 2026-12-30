@@ -2,7 +2,7 @@
  * Cron expressions for the `every` trigger: five fields, minute (0–59), hour (0–23), day of the month (1–31), month
  * (1–12) and day of the week (0–6, Sunday 0; 7 is Sunday too), in UTC. A field is `*`, a number, a range `a-b`, a step
  * `*\/n` or `a-b/n`, or a comma list of those. When both day fields are restricted, a day matching either one runs, as
- * in classic cron
+ * in Vixie cron; a day field that starts with `*` (`*\/2` too) is not restricted, and both must match
  */
 export interface Cron {
     readonly minutes: ReadonlySet<number>;
@@ -10,7 +10,7 @@ export interface Cron {
     readonly days: ReadonlySet<number>;
     readonly months: ReadonlySet<number>;
     readonly weekdays: ReadonlySet<number>;
-    /** Whether the day of the month and the day of the week are each restricted (not `*`) */
+    /** Whether the day of the month and the day of the week are each restricted (not starting with `*`) */
     readonly daysRestricted: boolean;
     readonly weekdaysRestricted: boolean;
 }
@@ -30,7 +30,7 @@ function field(text: string, min: number, max: number, name: string): Set<number
     const values = new Set<number>();
     for (const part of text.split(',')) {
         const match = /^(\*|(\d{1,2})(?:-(\d{1,2}))?)(?:\/(\d{1,2}))?$/.exec(part);
-        if (!match) return `the ${name} field "${text}" is not *, a number, a range or a step`;
+        if (!match) return `the ${name} field is not *, a number, a range or a step`;
         const step = match[4] === undefined ? 1 : Number(match[4]);
         let from = min;
         let to = max;
@@ -38,7 +38,7 @@ function field(text: string, min: number, max: number, name: string): Set<number
             from = Number(match[2]);
             to = match[3] === undefined ? (match[4] === undefined ? from : max) : Number(match[3]);
         }
-        if (from < min || to > max || from > to || step < 1) return `the ${name} field "${text}" is outside ${min}–${max}`;
+        if (from < min || to > max || from > to || step < 1) return `the ${name} field is outside ${min}–${max}`;
         for (let value = from; value <= to; value += step) values.add(value);
     }
     return values;
@@ -63,8 +63,9 @@ export function parseCron(text: string): Cron | string {
         days: sets[2] as Set<number>,
         months: sets[3] as Set<number>,
         weekdays,
-        daysRestricted: parts[2] !== '*',
-        weekdaysRestricted: parts[4] !== '*'
+        // as Vixie cron: a day field that starts with * (*, */2) is unrestricted, and the other alone decides
+        daysRestricted: !(parts[2] as string).startsWith('*'),
+        weekdaysRestricted: !(parts[4] as string).startsWith('*')
     };
 }
 
