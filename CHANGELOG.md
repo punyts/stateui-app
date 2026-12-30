@@ -1,6 +1,20 @@
 # Changelog
 
 ## Unreleased
+- **Lookup tables are built up front.** A table's cells are worked out when it is built (`buildTable`), once per
+  version and shared by a hash: an index map per key input, rows painted last to first, numbers in a `Float64Array` and
+  other values in a pool, `{{ }}` outputs over key inputs folded into the cells. A lookup is an address into stored
+  values (docs/design/stateui-lookup-tables.md). New on a table: `generate` (an expression per output or
+  `{ run, pure: true }`, with `data` paths that rebuild it), `match` (`unique`, `{ collect: sum | min | max | count }`),
+  `examples`; on an input: `lookup: { table, output }` (fused into one lookup), `at`, `interpolate: "linear"`, and
+  date and time breaks. Above `MAX_TABLE_VALUES` cells are worked out on first use. New codes `SUI-LOGIC-OVERLAP` and
+  `SUI-LOGIC-EXAMPLE`; the table trace event carries `cell`. A bulk start of 5,000 records went from 321 to about
+  29,500 records/s. Breaking: `lookup(name, { input: value })` takes named inputs, not positional arguments;
+  `compileTable` is `buildTable` and `MAX_TABLE_CELLS` is `MAX_TABLE_VALUES`. Tests: `src/core/logic/table.test.ts`,
+  `src/core/logic/table.bench.test.ts`, `src/core/logic/logic.test.ts` ("createLogicEngine: lookup tables").
+- **Fix: logic runs over many records read in linear time.** `WorkingCopy.get` scanned every write of the run for
+  each read, so a start over thousands of records was quadratic; it now keeps the written paths and their parents in
+  sets. Test: `src/core/logic/table.bench.test.ts`.
 - **`DatasetPart.audit`.** `true` keeps a change log of the dataset on the server (statenet's `DataChangeLog`). Test:
   statenet-server `src/server/dataChanges.test.ts`.
 - **`notice` and `badge` logic commands.** Two server-lane commands (docs/design/stateui-hard-ip-gaps.md, G5): `notice`

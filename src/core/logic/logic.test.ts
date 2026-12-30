@@ -1407,7 +1407,7 @@ describe('createLogicEngine: lookup tables', () => {
         // Arrange
         const logic: LogicDocument = {
             tables: SHIPPING.tables as NonNullable<LogicDocument['tables']>,
-            rules: { quote: { when: { path: '$.data.ask' }, do: [{ command: 'set', target: '$.data.quote', value: "{{ lookup('shipping', $trigger, 30) }}" }] } }
+            rules: { quote: { when: { path: '$.data.ask' }, do: [{ command: 'set', target: '$.data.quote', value: "{{ lookup('shipping', { country: $trigger, total: 30 }) }}" }] } }
         };
         const memory = memoryHost({ data: { order: {} } });
         const engine = createLogicEngine(logic, memory.host);
@@ -1486,9 +1486,9 @@ describe('createLogicEngine: lookup tables', () => {
         expect(result.logic).toEqual({});
     });
 
-    it('should warn about a row that never wins and a table too large to compile', () => {
+    it('should warn about a row that never wins and a table too large to build up front', () => {
         // Arrange
-        const breaks = Array.from({ length: 70 }, (_, index) => index);
+        const breaks = Array.from({ length: 1100 }, (_, index) => index);
         const logic = {
             tables: {
                 late: {
@@ -1535,6 +1535,118 @@ describe('createLogicEngine: lookup tables', () => {
         ]);
         expect(result.errors[0]?.message).toContain('tables.a → tables.b → tables.a');
         expect(Object.keys(result.logic.tables ?? {})).toEqual(['c']);
+    });
+
+    it('should write the outputs of a generated table and build it again when its declared data changes', () => {
+        // Arrange
+        const logic: LogicDocument = {
+            tables: {
+                price: {
+                    inputs: { size: { path: '$.data.size', values: ['s', 'm'] }, weight: { path: '$.data.weight', breaks: [10, 20] } },
+                    outputs: { price: '$.data.price' },
+                    generate: { price: "{{ ($size == 's' ? 1 : 2) * $weight * $.data.rate }}" },
+                    data: ['$.data.rate']
+                }
+            }
+        };
+        const memory = memoryHost({ data: { size: 'm', weight: 15, rate: 3 } });
+        const engine = createLogicEngine(logic, memory.host);
+        engine.start();
+        expect(memory.get('$.data.price')).toBe(60);
+
+        // Act
+        userChange(memory, engine, '$.data.rate', 1);
+
+        // Assert
+        expect(memory.get('$.data.price')).toBe(20);
+        expect(memory.failures).toEqual([]);
+    });
+
+    it('should look a key input up in another table, run again when that table\'s inputs change and trace the cell', () => {
+        // Arrange
+        const logic: LogicDocument = {
+            tables: {
+                zones: {
+                    inputs: { country: { path: '$.data.country', values: ['NL', 'BE', 'DE'] } },
+                    outputs: { zone: '$.data.zone' },
+                    rows: [{ country: ['NL', 'BE'], zone: 'near' }, { zone: 'far' }]
+                },
+                fees: {
+                    inputs: { zone: { lookup: { table: 'zones', output: 'zone' }, values: ['near', 'far'] }, weight: { path: '$.data.weight', breaks: [10] } },
+                    outputs: { fee: '$.data.fee' },
+                    rows: [{ zone: 'near', weight: '<10', fee: 3 }, { zone: 'near', fee: 6 }, { fee: 9 }]
+                }
+            }
+        };
+        const memory = memoryHost({ data: { country: 'NL', weight: 5 } });
+        const engine = createLogicEngine(logic, memory.host);
+        engine.start();
+        expect(memory.get('$.data.fee')).toBe(3);
+
+        // Act
+        userChange(memory, engine, '$.data.country', 'DE');
+
+        // Assert
+        expect(memory.get('$.data.fee')).toBe(9);
+        expect(engine.trace().at(-1)?.events).toEqual(expect.arrayContaining([expect.objectContaining({ kind: 'table', name: 'fees', outcome: 'fired', row: 2, cell: { country: '"DE"', weight: 'below 10' } })]));
+    });
+
+    it('should refuse overlapping rows of a unique table, an impure generator and an example the table does not give', () => {
+        // Arrange
+        const logic = {
+            tables: {
+                unique: {
+                    inputs: { c: { path: '$.data.c', values: ['r', 'g'] } },
+                    outputs: { out: '$.data.out' },
+                    match: 'unique',
+                    rows: [{ c: 'r', out: 1 }, { out: 2 }]
+                },
+                impure: {
+                    inputs: { c: { path: '$.data.c', values: ['r', 'g'] } },
+                    outputs: { at: '$.data.at' },
+                    generate: { at: '{{ now() }}' }
+                },
+                checked: {
+                    inputs: { c: { path: '$.data.c', values: ['r', 'g'] } },
+                    outputs: { out: '$.data.checked' },
+                    rows: [{ c: 'r', out: 1 }, { out: 2 }],
+                    examples: [{ inputs: { c: 'r' }, outputs: { out: 1 } }, { inputs: { c: 'g' }, outputs: { out: 3 } }]
+                }
+            }
+        };
+
+        // Act
+        const result = readLogic(logic);
+
+        // Assert
+        expect(result.errors.map((error) => [error.code, error.statePath])).toEqual(
+            expect.arrayContaining([
+                ['SUI-LOGIC-OVERLAP', '$.logic.tables.unique.rows'],
+                ['SUI-LOGIC-SHAPE', '$.logic.tables.impure.generate.at'],
+                ['SUI-LOGIC-EXAMPLE', '$.logic.tables.checked.examples.1.outputs.out']
+            ])
+        );
+        expect(result.errors.filter((error) => error.code === 'SUI-LOGIC-EXAMPLE')).toHaveLength(1);
+    });
+
+    it('should refuse a lookup input whose table is missing', () => {
+        // Arrange
+        const logic = {
+            tables: {
+                fees: {
+                    inputs: { zone: { lookup: { table: 'zones', output: 'zone' }, values: ['near', 'far'] } },
+                    outputs: { fee: '$.data.fee' },
+                    rows: [{ fee: 1 }]
+                }
+            }
+        };
+
+        // Act
+        const result = readLogic(logic);
+
+        // Assert
+        expect(result.errors.map((error) => [error.code, error.statePath])).toEqual([['SUI-LOGIC-SHAPE', '$.logic.tables.fees.inputs.zone.lookup']]);
+        expect(result.logic.tables).toEqual({});
     });
 });
 

@@ -5,14 +5,15 @@ import { isObject } from '../resolve/merge.js';
 import type { JsonObject, JsonValue } from '../types.js';
 import { captureNames, compilePattern, fillCaptures, isStatePath, mayTouch } from '@punyts/state';
 import { expressionPaths, writeSteps } from './writtenPaths.js';
-import { MAX_TABLE_CELLS, compileTable } from './table.js';
+import { IMPURE_FUNCTIONS, MAX_TABLE_VALUES, breakKindOf, breakNumber, buildTable, inputObject, lookupTable, valuePlan } from './table.js';
+import type { BuiltTable } from './table.js';
 import { routeProblem } from '../route/edge.js';
 import { parseCron } from './cron.js';
 import { LOGIC_COMMAND_KEYS, LOGIC_COMMAND_SHAPES, LOGIC_COMMANDS, LOGIC_SIDES, MAX_DELAY, MAX_JOB_DELAY, MAX_EFFECT_CACHE, REQUEST_METHODS, BROWSER_EFFECTS } from './types.js';
 import { isFunctionPath } from '../functions/table.js';
 import { QUERY_AGGREGATES, queryReader } from './query.js';
 import type { FunctionLookup, LogicSide, LogicCommand, LogicCompute, LogicDocument, LogicEffect, LogicMachine, LogicRule, LogicTable, LogicTableInput, LogicTableRow, LogicTransition, LogicTrigger } from './types.js';
-import { LOGIC_FUNCTION_NAMES, LogicError, SCOPE_NAMES, calledNames, compileExpression, templateExpressions, withCaptures, withReferences } from './values.js';
+import { LOGIC_FUNCTION_NAMES, LogicError, SCOPE_NAMES, calledNames, compileExpression, resolveValue, templateExpressions, withCaptures, withReferences } from './values.js';
 
 /** What a unit's `run` must be */
 const RUN_SHAPE = '"run" must be a function path: "$.functions.<group>.<name>", or "$.components.<component>.functions.<name>" for a component function';
@@ -51,8 +52,9 @@ const COMMAND_NAME = /^[A-Za-z][A-Za-z0-9]{0,63}$/;
 /** What `node-command` may name: a node reference without steps, or a node path of the app or a screen */
 const NODE_TARGET = /^(#[^\s.{}*#$]+|\$\.(app|screens\.[^\s.{}*]+)(\.[^\s.{}*]+)*)$/;
 const RULE_KEYS = ['when', 'do', 'runs', 'onLoad'];
-const TABLE_KEYS = ['inputs', 'outputs', 'rows', 'runs'];
-const INPUT_KEYS = ['path', 'value', 'values', 'breaks'];
+const TABLE_KEYS = ['inputs', 'outputs', 'rows', 'generate', 'data', 'match', 'examples', 'runs'];
+const INPUT_KEYS = ['path', 'value', 'lookup', 'values', 'breaks', 'at', 'interpolate'];
+const COLLECTS = ['sum', 'min', 'max', 'count'];
 const COMPUTE_KEYS = ['inputs', 'run', 'outputs', 'runs'];
 const EFFECT_KEYS = ['request', 'run', 'method', 'route', 'browser', 'status', 'error', 'records', 'window', 'value', 'stream', 'cache', 'revision', 'runs'];
 const UNIT_KEYS = ['machines', 'rules', 'tables', 'computes', 'effects'] as const;
@@ -644,6 +646,13 @@ class Reader {
         return true;
     }
 
+    /** True for a non-empty list of breaks (or points: `equal` lets two follow at one value) of one kind, in order */
+    private ascending(list: JsonValue | undefined, kind: ReturnType<typeof breakKindOf>, equal: boolean): boolean {
+        if (!Array.isArray(list) || list.length === 0 || kind === undefined) return false;
+        const numbers = list.map((item) => (breakKindOf(item) === kind ? breakNumber(kind, item) : undefined));
+        return numbers.every((item, index) => item !== undefined && (index === 0 || (equal ? item >= (numbers[index - 1] as number) : item > (numbers[index - 1] as number))));
+    }
+
     /** One input of a table; returns its captures (undefined for an input that names no path) */
     private tableInput(name: string, raw: JsonValue | undefined, at: string): { captures?: string[]; key: boolean; keys: boolean } {
         const input = typeof raw === 'string' ? { path: raw } : raw;
@@ -653,7 +662,16 @@ class Reader {
         }
         this.unknownKeys(input, INPUT_KEYS, at);
         const hasPath = Object.hasOwn(input, 'path');
-        if (hasPath === Object.hasOwn(input, 'value')) this.shape(at, `input "${name}" needs exactly one of "path" and "value"`);
+        const sources = ['path', 'value', 'lookup'].filter((source) => Object.hasOwn(input, source)).length;
+        if (sources !== 1) this.shape(at, `input "${name}" needs exactly one of "path", "value" and "lookup"`);
+        if (Object.hasOwn(input, 'lookup')) {
+            const lookup = input['lookup'];
+            if (!isObject(lookup) || typeof lookup['table'] !== 'string' || typeof lookup['output'] !== 'string' || Object.keys(lookup).length !== 2) {
+                this.shape(`${at}.lookup`, '"lookup" is { "table": "<table name>", "output": "<its output>" }');
+            } else if (!Object.hasOwn(input, 'values') && !Object.hasOwn(input, 'breaks')) {
+                this.shape(at, `input "${name}" reads a table, so it is a key input: give it "values" or "breaks"`);
+            }
+        }
         let captures: string[] | undefined;
         if (hasPath) {
             const text = input['path'];
@@ -681,14 +699,23 @@ class Reader {
                 this.shape(`${at}.values`, '"values" lists a value twice');
             }
         }
+        let kind: ReturnType<typeof breakKindOf>;
         if (hasBreaks) {
             const breaks = input['breaks'];
-            const ascending =
-                Array.isArray(breaks) &&
-                breaks.length > 0 &&
-                breaks.every((item, index) => typeof item === 'number' && Number.isFinite(item) && (index === 0 || item > (breaks[index - 1] as number)));
-            if (!ascending) this.shape(`${at}.breaks`, '"breaks" must be a non-empty list of ascending numbers');
+            kind = Array.isArray(breaks) ? breakKindOf(breaks[0]) : undefined;
+            if (!this.ascending(breaks, kind, false)) {
+                this.shape(`${at}.breaks`, '"breaks" must be a non-empty list of ascending numbers, ISO dates ("2026-01-01") or times of day ("09:30"), all of one kind');
+                kind = undefined;
+            }
         }
+        if (Object.hasOwn(input, 'at')) {
+            const points = input['at'];
+            if (!hasBreaks) this.shape(`${at}.at`, '"at" gives the point of each bucket of "breaks"');
+            else if (kind !== undefined && (!this.ascending(points, kind, true) || (points as JsonValue[]).length !== (input['breaks'] as JsonValue[]).length + 1)) {
+                this.shape(`${at}.at`, `"at" must list one point per bucket (${(input['breaks'] as JsonValue[]).length + 1}), in order, of the same kind as the breaks`);
+            }
+        }
+        if (Object.hasOwn(input, 'interpolate') && (input['interpolate'] !== 'linear' || !hasBreaks)) this.shape(`${at}.interpolate`, '"interpolate" is "linear", on an input with "breaks"');
         return { ...(captures === undefined ? {} : { captures }), key: hasValues || hasBreaks, keys };
     }
 
@@ -847,7 +874,7 @@ class Reader {
 
     table(value: JsonValue, path: string): LogicTable | undefined {
         if (!isObject(value)) {
-            this.shape(path, 'a table must be an object { "inputs", "outputs", "rows" }');
+            this.shape(path, 'a table must be an object { "inputs", "outputs", "rows" or "generate" }');
             return undefined;
         }
         const before = this.errors.length;
@@ -858,7 +885,31 @@ class Reader {
         const read = this.declaredInputsOutputs(inputs, outputs, path, false);
         const captured = read.captured;
         let fromData = read.fromData;
-        if (isObject(rows)) {
+        const keyNames = isObject(inputs) ? new Set(Object.entries(inputs).flatMap(([name, input]) => (isObject(input) && (Object.hasOwn(input, 'values') || Object.hasOwn(input, 'breaks')) ? [name] : []))) : new Set<string>();
+        const match = value['match'];
+        if (match !== undefined && match !== 'first' && match !== 'unique' && !(isObject(match) && Object.keys(match).length === 1 && COLLECTS.includes(match['collect'] as string))) {
+            this.shape(`${path}.match`, '"match" is "first", "unique" or { "collect": "sum" | "min" | "max" | "count" }');
+        }
+        const data = value['data'];
+        if (data !== undefined) {
+            if (!Array.isArray(data) || data.length === 0) this.shape(`${path}.data`, '"data" must be a non-empty list of the state paths the generator reads');
+            else {
+                data.forEach((item, index) => {
+                    if (typeof item === 'string' && item.includes('{')) this.shape(`${path}.data.${index}`, 'a data path has no captures or templates');
+                    else this.tablePath(item, `${path}.data.${index}`, []);
+                });
+                fromData = true;
+            }
+            if (!Object.hasOwn(value, 'generate')) this.shape(`${path}.data`, '"data" lists what a generator reads; a table with rows takes { "from" } instead');
+        }
+        const generate = value['generate'];
+        if (Object.hasOwn(value, 'generate') === Object.hasOwn(value, 'rows')) {
+            this.shape(path, 'a table has "rows" or "generate", one of them');
+        } else if (Object.hasOwn(value, 'generate')) {
+            if (match !== undefined && match !== 'first') this.shape(`${path}.match`, 'a generated table has one value per cell, so it takes no "match"');
+            this.generator(generate, isObject(outputs) ? Object.keys(outputs) : [], keyNames, Array.isArray(data) ? (data.filter((item) => typeof item === 'string') as string[]) : [], `${path}.generate`);
+            if (isObject(generate) && Object.hasOwn(generate, 'run')) fromData = true;
+        } else if (isObject(rows)) {
             this.unknownKeys(rows, ['from'], `${path}.rows`);
             if (this.tablePath(rows['from'], `${path}.rows.from`, [])) fromData = true;
         } else if (!Array.isArray(rows) || rows.length === 0) {
@@ -886,31 +937,135 @@ class Reader {
                         if (!Object.hasOwn(table.inputs, name) && !Object.hasOwn(table.outputs, name)) this.shape(`${path}.rows.${index}.${name}`, `"${name}" is neither a key input nor an output of the table`);
                     }
                 });
-            } else {
-                for (const problem of compileTable(table, rows as LogicTableRow[]).problems) {
-                    const at = `${path}.${problem.at}`;
-                    if (problem.code === 'shape') this.shape(at, problem.message);
-                    else if (problem.code === 'gap') this.errors.push(buildError('SUI-LOGIC-GAP', { path: at, name: problem.message, statePath: at }));
-                    else if (problem.code === 'unreachable') this.warnings.push(buildError('SUI-LOGIC-UNREACHABLE', { path: at, statePath: at }));
-                    else this.warnings.push(buildError('SUI-LOGIC-SIZE', { path: at, actual: problem.message, limit: String(MAX_TABLE_CELLS), statePath: at }));
-                }
             }
         }
+        if (this.errors.length === before && !fromData) {
+            const definition = value as unknown as LogicTable;
+            const { table: built, problems } = buildTable(definition, definition.rows as LogicTableRow[] | undefined);
+            for (const problem of problems) {
+                const at = `${path}.${problem.at}`;
+                if (problem.code === 'shape') this.shape(at, problem.message);
+                else if (problem.code === 'gap') this.errors.push(buildError('SUI-LOGIC-GAP', { path: at, name: problem.message, statePath: at }));
+                else if (problem.code === 'overlap') this.errors.push(buildError('SUI-LOGIC-OVERLAP', { path: at, name: problem.message, statePath: at }));
+                else if (problem.code === 'unreachable') this.warnings.push(buildError('SUI-LOGIC-UNREACHABLE', { path: at, statePath: at }));
+                else this.warnings.push(buildError('SUI-LOGIC-SIZE', { path: at, actual: problem.message, limit: String(MAX_TABLE_VALUES), statePath: at }));
+            }
+            if (built && this.errors.length === before) this.examples(value['examples'], built, `${path}.examples`);
+        } else if (value['examples'] !== undefined) this.examples(value['examples'], undefined, `${path}.examples`);
         return this.errors.length === before ? (value as unknown as LogicTable) : undefined;
+    }
+
+    /** A table's `generate`: a pure value per output over the key inputs and `data`, or `{ run, pure: true }` */
+    private generator(generate: JsonValue | undefined, outputs: readonly string[], keys: ReadonlySet<string>, data: readonly string[], at: string): void {
+        if (!isObject(generate)) {
+            this.shape(at, '"generate" is a value per output (a literal or {{ }} template over the key inputs), or { "run": "<compute function path>", "pure": true }');
+            return;
+        }
+        if (Object.hasOwn(generate, 'run')) {
+            this.unknownKeys(generate, ['run', 'pure'], at);
+            const run = generate['run'];
+            if (typeof run !== 'string' || !isFunctionPath(run)) this.shape(`${at}.run`, RUN_SHAPE);
+            else if (this.options.functions && !this.options.functions.has(run, 'compute')) this.warnings.push(buildError('SUI-LOGIC-FUNCTION', { path: `${at}.run`, name: run, statePath: `${at}.run` }));
+            if (generate['pure'] !== true) this.shape(`${at}.pure`, 'a generating function must be pure ("pure": true): its outputs depend only on the key inputs it is given');
+            return;
+        }
+        for (const name of outputs) {
+            if (!Object.hasOwn(generate, name)) this.shape(at, `"generate" gives no value for the output "${name}"`);
+        }
+        for (const [name, item] of Object.entries(generate)) {
+            const where = `${at}.${name}`;
+            if (!outputs.includes(name)) {
+                this.shape(where, `"${name}" is not an output of the table`);
+                continue;
+            }
+            const before = this.errors.length;
+            this.captures = [];
+            this.templates(item, where);
+            if (this.errors.length !== before) continue;
+            const plan = valuePlan(item, keys, data);
+            if (plan.kind === 'template') this.shape(where, `a generator is pure: it reads only the key inputs, the paths in "data" and functions other than ${IMPURE_FUNCTIONS.join(', ')}; ${plan.reason}`);
+        }
+    }
+
+    /** A table's examples: each looked up in the built table, when it could be built here */
+    private examples(examples: JsonValue | undefined, built: BuiltTable | undefined, at: string): void {
+        if (examples === undefined) return;
+        if (!Array.isArray(examples) || examples.length === 0) {
+            this.shape(at, '"examples" must be a non-empty list of { "inputs", "outputs" }');
+            return;
+        }
+        examples.forEach((example, index) => {
+            const where = `${at}.${index}`;
+            if (!isObject(example) || !isObject(example['inputs']) || !isObject(example['outputs']) || Object.keys(example).length !== 2) {
+                this.shape(where, 'an example is { "inputs": { name: value }, "outputs": { name: value } }');
+                return;
+            }
+            if (!built) return;
+            const inputs = example['inputs'] as JsonObject;
+            const expected = example['outputs'] as JsonObject;
+            const found = lookupTable(built, inputs);
+            let outputs: Record<string, JsonValue> = {};
+            if ('address' in found && found.covered) {
+                try {
+                    outputs = Object.fromEntries(
+                        found.entries.flatMap((entry, output) => (entry === undefined ? [] : [[built.outputs[output] as string, 'value' in entry ? entry.value : resolveValue(entry.template, { read: () => undefined, captures: {}, inputs }, { get: () => undefined, commit: () => undefined })]]))
+                    );
+                } catch {
+                    outputs = {};
+                }
+            }
+            for (const [name, value] of Object.entries(expected)) {
+                if (JSON.stringify(outputs[name] ?? null) !== JSON.stringify(value)) {
+                    this.errors.push(buildError('SUI-LOGIC-EXAMPLE', { path: `${where}.outputs.${name}`, name, statePath: `${where}.outputs.${name}` }));
+                }
+            }
+        });
     }
 }
 
 /** The state paths a table or compute unit reads: its input paths, the paths its value expressions read, and the data a table's rows and values come from */
-export function tableReads(table: LogicTable | LogicCompute): string[] {
+export function tableReads(table: LogicTable | LogicCompute, tables: Readonly<Record<string, LogicTable>> = {}): string[] {
     const paths: string[] = [];
     for (const raw of Object.values(table.inputs)) {
         const input: LogicTableInput = typeof raw === 'string' ? { path: raw } : raw;
+        // a key input that reads another table reads what that table reads
+        const inner = input.lookup === undefined ? undefined : tables[input.lookup.table];
+        if (inner) paths.push(...tableReads(inner));
         if (input.path !== undefined) paths.push(input.path);
         if (input.value !== undefined) paths.push(...expressionPaths(input.value));
         if (isObject(input.values as JsonValue) && typeof (input.values as { keys: string }).keys === 'string') paths.push((input.values as { keys: string }).keys);
     }
-    if ('rows' in table && !Array.isArray(table.rows)) paths.push(table.rows.from);
+    if ('rows' in table && table.rows !== undefined && !Array.isArray(table.rows)) paths.push(table.rows.from);
+    if ('data' in table && table.data !== undefined) paths.push(...table.data);
     return paths;
+}
+
+/**
+ * Checks the key inputs that read another table (`lookup`): the table and its output exist, it reads no table itself,
+ * and its input names are not this table's. A table that fails is dropped
+ */
+function lookupInputs(logic: LogicDocument, root: string, reader: Reader): void {
+    for (const [name, table] of Object.entries(logic.tables ?? {})) {
+        for (const [inputName, raw] of Object.entries(table.inputs)) {
+            const lookup = inputObject(raw).lookup;
+            if (lookup === undefined) continue;
+            const at = `${root}.tables.${name}.inputs.${inputName}.lookup`;
+            const inner = logic.tables?.[lookup.table];
+            let problem: string | undefined;
+            if (!inner || lookup.table === name) problem = `"${lookup.table}" is not another table of this logic`;
+            else if (!Object.hasOwn(inner.outputs, lookup.output)) problem = `table "${lookup.table}" has no output "${lookup.output}"`;
+            else if (Object.values(inner.inputs).some((item) => inputObject(item).lookup !== undefined)) problem = `table "${lookup.table}" reads another table itself; a lookup input reads a table that reads paths`;
+            else {
+                const shared = Object.keys(inner.inputs).find((item) => Object.hasOwn(table.inputs, item));
+                if (shared !== undefined) problem = `table "${lookup.table}" has an input "${shared}" too; rename one`;
+            }
+            if (problem !== undefined) {
+                reader.shape(at, problem);
+                delete logic.tables?.[name];
+                break;
+            }
+        }
+    }
 }
 
 /** A unit that declares what it reads and writes (a table, a compute), for the cycle check */
@@ -1030,8 +1185,9 @@ export function readLogic(value: unknown, options: ReadLogicOptions = {}): ReadL
             ((logic[key] ??= {}) as Record<string, typeof kept>)[name] = kept;
         }
     }
+    lookupInputs(logic, root, reader);
     const declared: DeclaredUnit[] = (['tables', 'computes'] as const).flatMap((kind) =>
-        Object.entries(logic[kind] ?? {}).map(([name, unit]) => ({ key: `${kind}.${name}`, reads: tableReads(unit), writes: Object.values(unit.outputs) }))
+        Object.entries(logic[kind] ?? {}).map(([name, unit]) => ({ key: `${kind}.${name}`, reads: tableReads(unit, logic.tables), writes: Object.values(unit.outputs) }))
     );
     // a unit in a cycle never runs
     for (const key of declaredCycles(declared, root, reader.errors)) {

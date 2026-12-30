@@ -9,8 +9,8 @@ import { PathIndex } from './pathIndex.js';
 import { captureNames, compilePattern, fillCaptures, matchPattern, mayTouch, pathSteps } from '@punyts/state';
 import { expressionPaths, writeSteps } from './writtenPaths.js';
 import type { PathPattern, PatternMatch } from '@punyts/state';
-import { columnIndex, compileTable, inputObject, lookupRow, tableColumns } from './table.js';
-import type { CompiledTable } from './table.js';
+import { buildTable, describeAddress, fuseTables, inputObject, lookupTable } from './table.js';
+import type { BuiltTable, TableHit } from './table.js';
 import { LogicError, condition, evaluate, resolvePath, resolveValue } from './values.js';
 import type { Scope } from './values.js';
 import { WorkingCopy, covers, placed, within } from './working.js';
@@ -69,10 +69,14 @@ interface DeclaredPlan {
     captures: string[];
     /** The number of its unit's trigger patterns that are inputs; the rest are the data its rows and values come from */
     inputTriggers: number;
-    /** The last version of its rows that compiled; absent until rows from data compile */
-    compiled?: CompiledTable;
-    /** True when the data its rows or values come from changed since it was compiled */
+    /** The last build of the table that had no gap or shape problem; absent until one does */
+    compiled?: BuiltTable;
+    /** True when the data its rows, values or generator read changed since it was built */
     stale: boolean;
+    /** A key input that takes another table's output: the input, that table and its output */
+    via?: { input: string; table: string; output: string };
+    /** The fused build and the two builds it was made of; `table` is undefined when they do not fuse */
+    fusion?: { outer: BuiltTable; inner: BuiltTable; table?: BuiltTable };
 }
 
 /**
@@ -246,15 +250,33 @@ function chainOrder<T extends { id: string; machine?: LogicMachine; declared?: D
  * The plan of a table or compute unit, and the patterns it runs on: one per input path or path an input's value
  * expression reads, then the data a table's rows and values come from
  */
-function declaredPlan(unit: { table: LogicTable } | { compute: LogicCompute }, resolve?: (reference: string) => string | undefined): { plan: DeclaredPlan; patterns: (PathPattern | undefined)[] } {
+function declaredPlan(
+    unit: { table: LogicTable } | { compute: LogicCompute },
+    resolve?: (reference: string) => string | undefined,
+    tables: Readonly<Record<string, LogicTable>> = {}
+): { plan: DeclaredPlan; patterns: (PathPattern | undefined)[] } {
     const table = 'table' in unit ? unit.table : undefined;
     const declared = 'table' in unit ? unit.table : unit.compute;
     const statePath = (path: string): string | undefined => (path.startsWith('#') ? resolve?.(path) : path);
     const inputs: TableInputPlan[] = [];
     const patterns: (PathPattern | undefined)[] = [];
     const captures: string[] = [];
+    let via: DeclaredPlan['via'];
+    // a key input that takes another table's output runs when that table's inputs change
+    const triggers: [string, LogicTableInput][] = [];
     for (const [name, raw] of Object.entries(declared.inputs)) {
         const input = inputObject(raw);
+        const inner = input.lookup === undefined ? undefined : tables[input.lookup.table];
+        if (input.lookup !== undefined) via = { input: name, table: input.lookup.table, output: input.lookup.output };
+        if (inner) triggers.push(...Object.entries(inner.inputs).map(([innerName, innerRaw]): [string, LogicTableInput] => [innerName, inputObject(innerRaw)]));
+        triggers.push([name, input]);
+    }
+    for (const [name, input] of triggers) {
+        if (input.lookup !== undefined) {
+            inputs.push({ name, input });
+            continue;
+        }
+        if (!Object.hasOwn(declared.inputs, name) && inputs.some((item) => item.name === name)) continue;
         const path = input.path === undefined ? undefined : statePath(input.path);
         const pattern = path === undefined ? undefined : compilePattern(path);
         inputs.push({ name, input, ...(pattern === undefined ? {} : { pattern }) });
@@ -266,15 +288,18 @@ function declaredPlan(unit: { table: LogicTable } | { compute: LogicCompute }, r
     }
     const inputTriggers = patterns.length;
     const sources = [
-        ...(table === undefined || Array.isArray(table.rows) ? [] : [table.rows.from]),
+        ...(table === undefined || table.rows === undefined || Array.isArray(table.rows) ? [] : [table.rows.from]),
+        ...(table?.data ?? []),
         ...inputs.flatMap(({ input }) => (isObject(input.values as JsonValue) ? [(input.values as { keys: string }).keys] : []))
     ];
     for (const source of sources) {
         const path = statePath(source);
         patterns.push(path === undefined ? undefined : compilePattern(path));
     }
-    const fromData = sources.length > 0;
-    const compiled = table === undefined || fromData ? undefined : compileTable(table, table.rows as LogicTableRow[]).compiled;
+    // a table generated by a compute function is built once the host's functions are at hand
+    const fromData = sources.length > 0 || (table !== undefined && isObject(table.generate as JsonValue) && Object.hasOwn(table.generate as object, 'run'));
+    const built = table === undefined || fromData ? undefined : buildTable(table, table.rows as LogicTableRow[] | undefined);
+    const compiled = built?.table !== undefined && !built.problems.some((problem) => problem.code === 'gap' || problem.code === 'overlap') ? built.table : undefined;
     const plan: DeclaredPlan = {
         ...('table' in unit ? { table: unit.table } : { compute: unit.compute }),
         outputs: declared.outputs,
@@ -282,7 +307,8 @@ function declaredPlan(unit: { table: LogicTable } | { compute: LogicCompute }, r
         captures,
         inputTriggers,
         ...(compiled === undefined ? {} : { compiled }),
-        stale: fromData
+        stale: fromData,
+        ...(via === undefined ? {} : { via })
     };
     return { plan, patterns };
 }
@@ -326,7 +352,7 @@ function buildUnits(logic: LogicDocument, resolve?: (reference: string) => strin
         units.push({ id: `rule:${name}`, kind: 'rule', name, transitions, patterns: [compiled], references: references(transitions), ...(rule.onLoad === true && { onLoad: true }) });
     }
     for (const [name, table] of Object.entries(logic.tables ?? {})) {
-        const { plan, patterns } = declaredPlan({ table }, resolve);
+        const { plan, patterns } = declaredPlan({ table }, resolve, logic.tables);
         units.push({ id: `table:${name}`, kind: 'table', name, declared: plan, transitions: patterns.map((item) => ({ when: item === undefined ? {} : { path: item.source } })), patterns, references: new Map() });
     }
     for (const [name, compute] of Object.entries(logic.computes ?? {})) {
@@ -672,8 +698,8 @@ export function createLogicEngine(logic: LogicDocument, host: LogicHost): LogicE
             const map = read((values as { keys: string }).keys);
             return isObject(map) ? Object.keys(map) : [];
         };
-        let rows: LogicTableRow[];
-        if (Array.isArray(table.rows)) rows = table.rows;
+        let rows: LogicTableRow[] | undefined;
+        if (table.rows === undefined || Array.isArray(table.rows)) rows = table.rows;
         else {
             const map = read(table.rows.from);
             const records = isObject(map) ? Object.entries(map) : [];
@@ -687,10 +713,11 @@ export function createLogicEngine(logic: LogicDocument, host: LogicHost): LogicE
                     return row;
                 });
         }
-        const { compiled, problems } = compileTable(table, rows, tableColumns(table.inputs, keys));
-        const problem = problems.find((item) => item.code === 'shape' || item.code === 'gap');
+        const { table: compiled, problems } = buildTable(table, rows, { keyValues: keys, read, compute: (path) => host.functions?.compute(path) });
+        const problem = problems.find((item) => item.code === 'shape' || item.code === 'gap' || item.code === 'overlap');
         if (!compiled || problem) {
-            const reason = problem?.code === 'gap' ? `no row for ${problem.message}` : `${problem?.at ?? 'rows'}: ${problem?.message ?? 'the rows do not compile'}`;
+            const reason =
+                problem?.code === 'gap' ? `no row for ${problem.message}` : problem?.code === 'overlap' ? `rows overlap at ${problem.message}` : `${problem?.at ?? 'rows'}: ${problem?.message ?? 'the rows do not compile'}`;
             unitFailed(unit, { reason: plan.compiled ? `${reason}; the last good rows stay in use` : reason });
             return;
         }
@@ -705,20 +732,52 @@ export function createLogicEngine(logic: LogicDocument, host: LogicHost): LogicE
         return path === undefined ? undefined : host.get(path);
     };
 
-    /**
-     * The winning row of a table for its input values, or why there is none: an input with no value (`missing`, which
-     * skips the table), a value it does not list (`outside`, a failure) or no row above `MAX_TABLE_CELLS`
-     */
-    const tableLookup = (compiled: CompiledTable, values: Readonly<Record<string, JsonValue | undefined>>): number | { skip?: string; fail?: string } => {
-        const indexes: number[] = [];
-        for (const column of compiled.columns) {
-            const index = columnIndex(column, values[column.name]);
-            if (index === 'missing') return { skip: `input "${column.name}" has no value` };
-            if (index === 'outside') return { fail: `input "${column.name}" holds a ${kindOf(values[column.name])} that is not one of its values` };
-            indexes.push(index);
+    /** The build of a table to look up: fused with the table its `lookup` input reads, when they fuse */
+    const builtOf = (unit: Unit, plan: DeclaredPlan): { table?: BuiltTable; inner?: { plan: DeclaredPlan; unit: Unit } } => {
+        if (plan.stale) recompile(unit, plan);
+        if (!plan.compiled || !plan.via) return plan.compiled ? { table: plan.compiled } : {};
+        const via = plan.via;
+        const innerUnit = units.find((item) => item.declared?.table && item.name === via.table);
+        const innerPlan = innerUnit?.declared;
+        if (!innerUnit || !innerPlan) return {};
+        if (innerPlan.stale) recompile(innerUnit, innerPlan);
+        if (!innerPlan.compiled) return {};
+        if (plan.fusion?.outer !== plan.compiled || plan.fusion.inner !== innerPlan.compiled) {
+            const fused = fuseTables(plan.compiled, via.input, innerPlan.compiled, via.output, via.table);
+            plan.fusion = { outer: plan.compiled, inner: innerPlan.compiled, ...(fused === undefined ? {} : { table: fused }) };
         }
-        const row = lookupRow(compiled, indexes);
-        return row < 0 ? { skip: 'no row matched' } : row;
+        return { table: plan.fusion.table ?? plan.compiled, ...(plan.fusion.table ? {} : { inner: { plan: innerPlan, unit: innerUnit } }) };
+    };
+
+    /**
+     * The cell of a table for its input values, or why there is none: an input with no value (`missing`, which skips
+     * the table), a value it does not list (`outside`, a failure) or a gap. A table whose key input reads another
+     * table, not fused with it, looks that table up first
+     */
+    const tableLookup = (built: { table?: BuiltTable; inner?: { plan: DeclaredPlan } }, values: Record<string, JsonValue | undefined>, via?: DeclaredPlan['via']): TableHit | { skip?: string; fail?: string } => {
+        if (!built.table) return { skip: 'the table is not built' };
+        if (via && built.inner && values[via.input] === undefined) {
+            const inner = built.inner.plan.compiled as BuiltTable;
+            const found = lookupTable(inner, values);
+            if (!('address' in found) || !found.covered) return { skip: `table "${via.table}" gives no ${via.output}` };
+            const entry = found.entries[inner.outputs.indexOf(via.output)];
+            if (entry === undefined || !('value' in entry)) return { skip: `table "${via.table}" gives no ${via.output}` };
+            values[via.input] = entry.value;
+        }
+        const found = lookupTable(built.table, values);
+        if ('missing' in found) return { skip: `input "${found.missing}" has no value` };
+        if ('outside' in found) return { fail: `input "${found.outside}" holds a ${kindOf(values[found.outside])} that is not one of its values` };
+        return found.covered ? found : { skip: 'no row matched' };
+    };
+
+    /** The output values of a hit: stored values as they are, templates evaluated with the inputs */
+    const hitValues = (table: BuiltTable, hit: TableHit, scope: Scope): Record<string, JsonValue> => {
+        const results: Record<string, JsonValue> = {};
+        hit.entries.forEach((entry, output) => {
+            if (entry === undefined) return;
+            results[table.outputs[output] as string] = 'value' in entry ? entry.value : resolveValue(entry.template, scope, host);
+        });
+        return results;
     };
 
     /** The capture sets of every record a table runs for: the records its first capturing input path has */
@@ -767,9 +826,8 @@ export function createLogicEngine(logic: LogicDocument, host: LogicHost): LogicE
                 }
             }
         });
-        if (plan.stale) recompile(unit, plan);
-        const compiled = plan.compiled;
-        if (plan.table && !compiled) return { ran: false, changes: [] };
+        const built = plan.table ? builtOf(unit, plan) : {};
+        if (plan.table && !built.table) return { ran: false, changes: [] };
         const runFor = every ? allRecords(plan) : [...records.values()];
         if (runFor.length === 0) return { ran: false, changes: [] };
 
@@ -785,21 +843,20 @@ export function createLogicEngine(logic: LogicDocument, host: LogicHost): LogicE
                     if (value !== undefined) values[input.name] = value;
                 }
                 const at = plan.captures.length === 0 ? {} : { path: plan.captures.map((name) => `${name}=${captures[name] ?? ''}`).join(', ') };
-                let found = -1;
+                let found: { row?: number; cell?: Record<string, string> } = {};
                 let results: Readonly<Record<string, JsonValue>>;
                 if (plan.compute) {
                     results = runCompute(plan.compute, values);
                 } else {
-                    const looked = tableLookup(compiled as CompiledTable, values);
-                    if (typeof looked !== 'number') {
+                    const looked = tableLookup(built, values, plan.via);
+                    if (!('address' in looked)) {
                         if (looked.fail !== undefined) unitFailed(unit, { reason: looked.fail });
                         else note({ kind: unit.kind, name: unit.name, outcome: 'condition', ...at, reason: looked.skip as string });
                         continue;
                     }
-                    found = looked;
-                    const withInputs: Scope = { ...scope, inputs: values };
-                    const outputs = ((compiled as CompiledTable).rows[found] as CompiledTable['rows'][number]).outputs;
-                    results = Object.fromEntries(Object.entries(outputs).map(([name, output]) => [name, resolveValue(output, withInputs, host)]));
+                    const table = built.table as BuiltTable;
+                    if (current && current.events.length < MAX_TRACE_EVENTS) found = { ...(looked.row >= 0 ? { row: looked.row } : {}), cell: describeAddress(table, looked.address.indexes) };
+                    results = hitValues(table, looked, { ...scope, inputs: values as Record<string, JsonValue> });
                 }
                 const writes: string[] = [];
                 for (const [name, value] of Object.entries(results)) {
@@ -809,7 +866,7 @@ export function createLogicEngine(logic: LogicDocument, host: LogicHost): LogicE
                     copy.set(target, value);
                     writes.push(target);
                 }
-                note({ kind: unit.kind, name: unit.name, outcome: writes.length > 0 ? 'fired' : 'unchanged', ...at, ...(found < 0 ? {} : { row: found }), writes: writes.slice(0, MAX_TRACE_WRITES) });
+                note({ kind: unit.kind, name: unit.name, outcome: writes.length > 0 ? 'fired' : 'unchanged', ...at, ...found, writes: writes.slice(0, MAX_TRACE_WRITES) });
             } catch (error) {
                 unitFailed(unit, { reason: (error as Error).message });
             }
@@ -830,24 +887,25 @@ export function createLogicEngine(logic: LogicDocument, host: LogicHost): LogicE
         return { ran: true, changes: copy.writes.map((write: LogicWrite, index) => (before[index] === undefined ? write : { ...write, previous: before[index] })) };
     };
 
-    /** `lookup(name, ...inputs)`: the outputs of a table's winning row for the given input values, in input order; null when no row wins */
-    const lookup = (name: unknown, ...args: unknown[]): JsonValue => {
+    /**
+     * `lookup(name, { input: value, … })`: the outputs of a table's cell for the given input values, by name; null for a
+     * gap, an input with no value, or a value the table does not list. A fused input takes its value, or the inputs of
+     * the table it reads
+     */
+    const lookup = (name: unknown, inputs?: unknown): JsonValue => {
         const unit = units.find((item) => item.declared?.table && item.name === name);
         if (!unit?.declared) throw new LogicError(`lookup: "${String(name)}" is not a table`);
+        if (inputs !== undefined && !isObject(inputs as JsonValue)) throw new LogicError(`lookup: the inputs of "${String(name)}" must be an object of input names to values`);
         const plan = unit.declared;
-        if (plan.stale) recompile(unit, plan);
-        if (!plan.compiled) return null;
-        const values: Record<string, JsonValue> = {};
-        plan.inputs.forEach((input, index) => {
-            if (args[index] !== undefined) values[input.name] = args[index] as JsonValue;
-        });
-        const found = tableLookup(plan.compiled, values);
-        if (isReported(REPORT.table)) report(REPORT.table, 'Table looked up', { table: unit.name, row: typeof found === 'number' ? found : 'none' });
-        if (typeof found !== 'number') return null;
-        const scope: Scope = { read: (path) => host.get(path), captures: {}, inputs: values, functions, call, resolve };
-        const outputs: Record<string, JsonValue> = {};
-        for (const [output, value] of Object.entries((plan.compiled.rows[found] as CompiledTable['rows'][number]).outputs)) outputs[output] = resolveValue(value, scope, host);
-        return outputs;
+        const values: Record<string, JsonValue | undefined> = { ...((inputs ?? {}) as Record<string, JsonValue>) };
+        let built = builtOf(unit, plan);
+        // a fused table is addressed by the inner table's inputs: with the fused input's own value, look the outer table up alone
+        if (plan.via && values[plan.via.input] !== undefined && built.table?.fused) built = { table: plan.compiled as BuiltTable };
+        const found = tableLookup(built, values, plan.via);
+        if (isReported(REPORT.table)) report(REPORT.table, 'Table looked up', { table: unit.name, row: 'address' in found ? found.row : 'none' });
+        if (!('address' in found)) return null;
+        const scope: Scope = { read: (path) => host.get(path), captures: {}, inputs: values as Record<string, JsonValue>, functions, call, resolve };
+        return hitValues(built.table as BuiltTable, found, scope);
     };
     /** Runs a compute unit's function; throws for a function this side does not run or a result that is not an object */
     const runCompute = (compute: LogicCompute, values: Readonly<Record<string, JsonValue>>): Readonly<Record<string, JsonValue>> => {

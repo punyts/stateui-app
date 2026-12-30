@@ -567,15 +567,28 @@ browser, the server) keeps its own, and a page starts again from the declared va
   are those of the document without the references resolved.
 - **Machines.** The current state is the value at `state` (`initial` is written when it has none). The first
   transition of the current state whose trigger matches fires; `from` absent matches any state, `to` absent keeps it.
-- **Tables.** `tables.<name>` is a lookup table that only writes values: `inputs` (a path, or `{ path | value, values |
-  breaks }`; `values` is a list with `"*"` for any other value, or `{ keys: <data map> }`; `breaks` are ascending numbers
-  that split a number into buckets), `outputs` (names to the paths they write) and `rows` (conditions for inputs and
-  values for outputs; the first matching row wins). A change to an input runs the table, per record when its paths
-  capture `{id}`, and only outputs that change are written. A missing input skips the table; a value outside its domain
-  fails. Every combination needs a row (`SUI-LOGIC-GAP`; a last row with no conditions is the default), a row that never
-  wins is a warning (`SUI-LOGIC-UNREACHABLE`), and tables and computes that feed each other are `SUI-LOGIC-CYCLE`.
+- **Tables.** `tables.<name>` is a lookup table that only writes values: `inputs` (a path, or `{ path | value | lookup,
+  values | breaks }`; `values` is a list with `"*"` for any other value, or `{ keys: <data map> }`; `breaks` are
+  ascending numbers, ISO dates or times that split an input into buckets; `lookup: { table, output }` reads another
+  table's output), `outputs` (names to the paths they write) and `rows` (conditions for inputs and values for outputs).
+  `match` is `"first"` (the default: the first matching row wins), `"unique"` (overlapping rows are `SUI-LOGIC-OVERLAP`)
+  or `{ collect: sum | min | max | count }`. A change to an input runs the table, per record when its paths capture
+  `{id}`, and only outputs that change are written. A missing input skips the table; a value outside its domain fails.
+  Every combination needs a row (`SUI-LOGIC-GAP`; a last row with no conditions is the default), a row that never wins
+  is a warning (`SUI-LOGIC-UNREACHABLE`), and tables and computes that feed each other are `SUI-LOGIC-CYCLE`.
   `rows: { "from": "$.data.rates" }` reads the rows from a data map that users edit, ordered by their `order`.
-  `lookup('name', inputs...)` in an expression gives the outputs of the winning row.
+- **Tables are built up front.** `buildTable` works out every cell when the table is built, once per version and shared
+  by a hash of the table: one index map per key input, rows painted last to first so the first match wins, numbers in a
+  `Float64Array` and other values as indexes into a pool. A lookup is an address into those values. A `{{ }}` output
+  that reads only the key inputs is folded into each cell; one that reads other state stays a template evaluated on
+  lookup. `generate` fills the cells instead of rows: `{ <output>: "{{ … }}" }` or `{ run, pure: true }` (a compute
+  function), evaluated at each value and at each bucket's lower break or its `at` point; a generator reads only the key
+  inputs and the paths in `data` (whose change builds the table again). `interpolate: "linear"` on an input with breaks
+  gives values between the points. A table of more than `MAX_TABLE_VALUES` (1,048,576 cells × outputs) is worked out
+  cell by cell on first use, a warning (`SUI-LOGIC-SIZE`). A table whose key input is another table's output is fused
+  into one lookup. `examples: [{ inputs, outputs }]` are checked by `readLogic` (`SUI-LOGIC-EXAMPLE`). The trace of a
+  table run carries its `cell` (each input's value or bucket) and winning `row`. `lookup('name', { input: value, … })`
+  in an expression gives the outputs of that cell.
   ```json
   "shipping": { "inputs": { "country": { "path": "$.data.order.country", "values": ["NL", "*"] }, "total": { "path": "$.data.order.total", "breaks": [50] } },
     "outputs": { "fee": "$.data.order.shipping" },

@@ -144,22 +144,58 @@ export interface LogicTableInput {
     value?: string;
     /** The values it takes, `"*"` for any other; or `{ keys }`, the keys of a data map */
     values?: JsonValue[] | { keys: string };
-    /** Ascending numbers that split it into buckets: `[50, 100]` is below 50, 50 up to 100, and 100 and above */
-    breaks?: number[];
+    /**
+     * Ascending breaks that split it into buckets: `[50, 100]` is below 50, 50 up to 100, and 100 and above. Numbers, ISO
+     * dates (`"2026-01-01"`) or times of day (`"09:30"`), all of one kind
+     */
+    breaks?: (number | string)[];
+    /**
+     * The point each bucket of a breaks input is worked out at (one per bucket, of the breaks' kind); absent: a bucket's
+     * lower break, the first bucket at the first break
+     */
+    at?: (number | string)[];
+    /** `linear`: number outputs interpolate between the points of this breaks input */
+    interpolate?: 'linear';
+    /** Instead of a path or value: another table's output, which this key input takes as its value (the tables fuse) */
+    lookup?: { table: string; output: string };
 }
 
 /** A row of a lookup table: key input names to conditions, and output names to values */
 export type LogicTableRow = Record<string, JsonValue>;
 
+/** How a table picks among the rows that match: the first, the only one (overlaps refused), or all of them collected */
+export type LogicTableMatch = 'first' | 'unique' | { collect: 'sum' | 'min' | 'max' | 'count' };
+
+/**
+ * What generates a table's cells instead of rows: a literal or `{{ }}` template per output over the key inputs and the
+ * table's `data`, or a pure compute function (`pure: true` states it) given the key inputs by name
+ */
+export type LogicTableGenerate = Record<string, JsonValue> | { run: string; pure: true };
+
+/** An example of a table: key and plain input values, and the outputs a lookup of them gives; validation checks it */
+export interface LogicTableExample {
+    inputs: Record<string, JsonValue>;
+    outputs: Record<string, JsonValue>;
+}
+
 /**
  * A lookup table: inputs (a path alone is a plain input), outputs (names to the state paths they write) and rows, or
- * `{ from }`, a data map whose records are the rows. A change to an input path runs it; the first row whose conditions
- * hold for every key input wins, and its outputs are written. Its rows are compiled into a lookup by key input
+ * `{ from }`, a data map whose records are the rows, or `generate`. A change to an input path runs it. It is built
+ * into stored values, one per cell and output, worked out up front; a lookup addresses a cell and reads them
  */
 export interface LogicTable {
     inputs: Record<string, LogicTableInput | string>;
     outputs: Record<string, string>;
-    rows: LogicTableRow[] | { from: string };
+    /** The rows; absent when the table is generated */
+    rows?: LogicTableRow[] | { from: string };
+    /** Generates every cell instead of rows */
+    generate?: LogicTableGenerate;
+    /** The state paths a generator reads; a change there builds the table again */
+    data?: string[];
+    /** How rows that match one cell combine; absent is `first` */
+    match?: LogicTableMatch;
+    /** Lookups validation checks */
+    examples?: LogicTableExample[];
     /** Where it runs in a Full-mode app; absent is `server` */
     runs?: LogicSide;
 }
@@ -657,6 +693,8 @@ export interface LogicTraceEvent {
     to?: string;
     /** The index of the table row that ran */
     row?: number;
+    /** The cell a table looked up, by key input: `{ "zone": "\"z1\"", "weight": "15 up to 20" }` */
+    cell?: Record<string, string>;
     /** The paths a fired unit wrote */
     writes?: string[];
     reason?: string;

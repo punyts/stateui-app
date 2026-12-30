@@ -47,11 +47,15 @@ export function covers(outer: string, inner: string): boolean {
  */
 export class WorkingCopy {
     readonly writes: LogicWrite[] = [];
+    /** The paths written, and every parent of one, so a read no write touches skips the writes */
+    private readonly written = new Set<string>();
+    private readonly parents = new Set<string>();
 
     constructor(private readonly read: (path: string) => JsonValue | undefined) {}
 
     get(path: string): JsonValue | undefined {
         let value = this.read(path);
+        if (!this.touches(path)) return value;
         for (const write of this.writes) {
             if (covers(write.path, path)) {
                 value = within(write.value, pathSteps(path).slice(pathSteps(write.path).length));
@@ -64,9 +68,26 @@ export class WorkingCopy {
 
     set(path: string, value: JsonValue): void {
         this.writes.push({ path, value: cloneJson(value) });
+        this.remember(path);
     }
 
     delete(path: string): void {
         this.writes.push({ path });
+        this.remember(path);
+    }
+
+    /** True when a write is at the path, above it or below it */
+    private touches(path: string): boolean {
+        if (this.writes.length === 0) return false;
+        if (this.parents.has(path) || this.written.has('$')) return true;
+        for (let at = path.indexOf('.'); at >= 0; at = path.indexOf('.', at + 1)) {
+            if (this.written.has(path.slice(0, at))) return true;
+        }
+        return this.written.has(path);
+    }
+
+    private remember(path: string): void {
+        this.written.add(path);
+        for (let at = path.indexOf('.'); at >= 0; at = path.indexOf('.', at + 1)) this.parents.add(path.slice(0, at));
     }
 }

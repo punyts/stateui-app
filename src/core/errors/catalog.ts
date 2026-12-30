@@ -295,8 +295,10 @@ export const ERROR_CATALOG = {
     'SUI-LOGIC-EXPRESSION': { template: 'Expression at {path} does not compile: {name}' },
     'SUI-LOGIC-GAP': { template: 'Table at {path} has no row for {name}' },
     'SUI-LOGIC-UNREACHABLE': { template: 'Row {path} never wins: the rows above it cover every value it matches', severity: 'warning' },
+    'SUI-LOGIC-OVERLAP': { template: 'Table at {path} matches "unique" but its rows overlap at {name}' },
+    'SUI-LOGIC-EXAMPLE': { template: 'Example at {path}: the table gives another value for {name}' },
     'SUI-LOGIC-SIZE': {
-        template: 'Table at {path} has {actual} cells, more than {limit}, so its rows are matched in order and gaps are not checked',
+        template: 'Table at {path} has {actual} values (cells × outputs), more than {limit}, so its cells are worked out on first use and gaps are not checked',
         severity: 'warning'
     },
     'SUI-LOGIC-FUNCTION': { template: 'The value at {path} names the function {name}, which this server does not run, so it fails when it runs', severity: 'warning' },

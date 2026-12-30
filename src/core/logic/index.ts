@@ -8,9 +8,9 @@ export { nextCron, nextCronText, parseCron } from './cron.js';
 export type { Cron } from './cron.js';
 export type { LogicEngine, LogicUnitPlace } from './engine.js';
 export { expressionPaths } from './writtenPaths.js';
-export { MAX_TABLE_CELLS, OTHER_VALUE, compileTable, tableColumns } from './table.js';
+export { MAX_TABLE_VALUES, OTHER_VALUE, buildTable, clearBuiltTables, lookupTable, tableColumns } from './table.js';
 export { canonicalJson, requestToken } from './effects.js';
-export type { CompiledTable, TableColumn, TableProblem } from './table.js';
+export type { BuiltTable, TableColumn, TableHit, TableProblem } from './table.js';
 export { MODULE_UNIT_SEPARATOR, instantiateModule, readModule } from './modules.js';
 export type { InstantiateModuleOptions, InstantiateModuleResult, ReadModuleResult } from './modules.js';
 export { queryRecords } from './query.js';
@@ -81,6 +81,9 @@ export type {
     LogicRevision,
     RequestMethod,
     LogicTableRow,
+    LogicTableMatch,
+    LogicTableGenerate,
+    LogicTableExample,
     LogicTraceEvent,
     LogicTraceOutcome,
     LogicTraceRun,
