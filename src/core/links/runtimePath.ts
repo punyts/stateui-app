@@ -5,7 +5,8 @@ export const RUNTIME_PATHS = {
     assets: '$.runtime.assets',
     empty: '$.runtime.empty',
     sync: '$.runtime.sync',
-    requests: '$.runtime.requests'
+    requests: '$.runtime.requests',
+    view: '$.runtime.view'
 } as const;
 
 /**

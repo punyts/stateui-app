@@ -164,4 +164,38 @@ describe('logicFor', () => {
         // Assert
         expect(browser).toEqual({});
     });
+
+    it('should let a browser rule watch and read $.runtime.view, the window the mount follows', () => {
+        // Arrange
+        const logic = { rules: { phone: { runs: 'browser', when: { path: '$.runtime.view.below.md', if: '$.runtime.view.below.md' }, do: [{ command: 'set', target: '$.work.narrow', value: true }] } }, work: { narrow: false } };
+
+        // Act
+        const result = readLogic(logic);
+
+        // Assert
+        expect(result.errors).toEqual([]);
+        expect(result.logic.rules?.['phone']?.when).toMatchObject({ path: '$.runtime.view.below.md' });
+    });
+
+    it('should refuse a unit that reads $.runtime.view without runs browser with SUI-LOGIC-RUNS', () => {
+        // Arrange
+        const rule = { when: { path: '$.data.items' }, do: [{ command: 'set', target: '$.data.wide', value: '{{ !$.runtime.view.below.md }}' }] };
+
+        // Act
+        const absent = readLogic({ rules: { wide: rule } });
+        const server = readLogic({ rules: { wide: { ...rule, runs: 'server' } } });
+
+        // Assert
+        expect(absent.errors.map((error) => [error.code, error.statePath])).toEqual([['SUI-LOGIC-RUNS', '$.logic.rules.wide']]);
+        expect(server.errors.map((error) => [error.code, error.statePath])).toEqual([['SUI-LOGIC-RUNS', '$.logic.rules.wide']]);
+        expect(server.errors[0]?.message).toContain('$.runtime.view');
+    });
+
+    it('should refuse a write to $.runtime.view with SUI-LOGIC-PATH', () => {
+        // Act
+        const result = readLogic({ rules: { narrow: { runs: 'browser', when: { path: '$.data.items' }, do: [{ command: 'set', target: '$.runtime.view.below.md', value: true }] } } });
+
+        // Assert
+        expect(result.errors.map((error) => error.code)).toEqual(['SUI-LOGIC-PATH']);
+    });
 });

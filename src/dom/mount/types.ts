@@ -13,6 +13,7 @@ import type { AppMode } from '../../core/validate/index.js';
 import type { AppHost } from '../embed/types.js';
 import type { DispatchHooks } from '../on/index.js';
 import type { SystemHooks } from '../theme/system.js';
+import type { Breakpoint } from '../../core/layout/breakpoints.js';
 
 /** The shape of the store `mountApp` builds */
 export interface AppState {
@@ -57,6 +58,11 @@ export interface AppState {
         sync: { mode: AppMode; status: string; waiting: number };
         /** The requests that wait for the owner, as the host's sync client knows them, by id (docs/design/statenet-requests.md) */
         requests: JsonObject;
+        /**
+         * The window the app is shown in: `below` says for each breakpoint whether the window is narrower than it, on the
+         * scale of `hideBelow` and `showBelow`. The mount follows it with media queries; browser logic reads it
+         */
+        view: { below: Record<Breakpoint, boolean> };
         /** True for an app mounted inside another's component (`MountOptions.embedded`): it leaves the document title alone */
         embedded?: boolean;
         /**

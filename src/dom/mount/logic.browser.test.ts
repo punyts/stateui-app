@@ -82,6 +82,34 @@ describe('browser logic', () => {
     }
     const document_ = (): Document => globalThis.document;
 
+    it('should write the window to $.runtime.view and run a browser rule when it crosses a breakpoint', async () => {
+        // Arrange
+        const below = new Map<string, boolean>([['(width < 1024px)', true], ['(width < 1280px)', true]]);
+        const listeners = new Map<string, () => void>();
+        const matchMedia = (query: string) => ({
+            get matches() {
+                return below.get(query) ?? false;
+            },
+            addEventListener: (_type: 'change', listener: () => void) => listeners.set(query, listener),
+            removeEventListener: () => listeners.delete(query)
+        });
+        const logic = { rules: { phone: { runs: 'browser', when: { path: '$.runtime.view.below.md' }, do: [{ command: 'set', target: '#count.text', value: "{{ $.runtime.view.below.md ? 'phone' : 'wide' }}" }] } } };
+        host = document_().body.appendChild(document_().createElement('div'));
+        app = mountApp(host, documentWith(logic), library, { matchMedia }, { mode: 'standalone' });
+        expect(app.errors.filter((error) => error.severity !== 'warning')).toEqual([]);
+        const start: unknown = JSON.parse(JSON.stringify(app.store!.get('$.runtime.view.below')));
+
+        // Act
+        below.set('(width < 768px)', true);
+        listeners.get('(width < 768px)')?.();
+        await flush();
+
+        // Assert
+        expect(start).toEqual({ sm: false, md: false, lg: true, xl: true });
+        expect(app.store!.get('$.runtime.view.below.md')).toBe(true);
+        expect(app.store!.get('$.app.children.count.text')).toBe('phone');
+    });
+
     it('should run a rule for the store own writes and tag the logic writes', async () => {
         // Arrange
         const mounted = mount(documentWith(COUNT));

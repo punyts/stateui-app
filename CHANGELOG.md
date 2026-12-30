@@ -1,6 +1,12 @@
 # Changelog
 
 ## Unreleased
+- **Logic can act by window width: `$.runtime.view.below`.** The mount writes `$.runtime.view.below.<sm | md | lg | xl>`,
+  true while the window is narrower than that breakpoint (the scale of `hideBelow` and `showBelow`), and follows it
+  with media queries, so nothing reads layout. Browser logic watches and reads it: a rule opens a phone-only sheet only
+  `"if": "$.runtime.view.below.md"`. A unit that names it without `runs: "browser"` is `SUI-LOGIC-RUNS`; a write to it
+  is `SUI-LOGIC-PATH`. It is not a link target. Tests: `src/core/logic/runs.test.ts`, `src/dom/theme/system.test.ts`,
+  `src/dom/mount/logic.browser.test.ts`.
 - **Family readers must name a shared dataset binding.** Fix: `readBlueprint` refuses a `readers` whose binding is
   missing, a person binding or another family, and a plain binding of a member name (`<family>--<id>`). Covered by
   `blueprint.test.ts`.

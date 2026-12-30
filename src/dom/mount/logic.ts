@@ -17,7 +17,7 @@ import type { AppDocument, JsonValue, Node } from '../../core/types.js';
  * The logic's working values (`$.work`), the events nodes raise (`$.raised`, dom/on/raised.ts) and the app's look and
  * language (`$.theme.active`, `$.locale`) are watched too, so a rule, machine or compute triggers on one
  */
-const WATCHED = ['$.app.$all', '$.data.$all', '$.work.$all', '$.raised.$all', '$.theme.active.$all', '$.locale'];
+const WATCHED = ['$.app.$all', '$.data.$all', '$.work.$all', '$.raised.$all', '$.theme.active.$all', '$.locale', '$.runtime.view.$all'];
 /** Also watched in an app with screens */
 const SCREEN_WATCHED = ['$.screens.$all', '$.route.$all'];
 const WRITE = { origin: LOGIC_ORIGIN };

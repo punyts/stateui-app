@@ -25,6 +25,7 @@ import { applePlatform, createDispatcher, markKeyShortcuts, raisedKeyEvents, use
 import { ariaShortcut, chordLabel, keyBindings } from '../../core/keys/index.js';
 import type { DispatchHooks } from '../on/index.js';
 import type { SystemHooks } from '../theme/system.js';
+import { followView, viewBelow } from '../theme/system.js';
 import { ensureAppRoot } from '../app/index.js';
 import { nodeThemeMapper } from '../theme/index.js';
 import type { ComponentToken } from '../../core/theme/index.js';
@@ -111,7 +112,7 @@ function randomDevice(): string {
     return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
-function initialState(document: AppDocument, app: Node, mode: AppMode, screens: Record<string, Node> | undefined, embedded: boolean, device: string, apple: boolean): AppState {
+function initialState(document: AppDocument, app: Node, mode: AppMode, screens: Record<string, Node> | undefined, embedded: boolean, device: string, apple: boolean, view: AppState['runtime']['view']): AppState {
     const route = initialRoute(document);
     return {
         ...(screens === undefined ? {} : { screens }),
@@ -133,6 +134,7 @@ function initialState(document: AppDocument, app: Node, mode: AppMode, screens: 
             sync: { mode, status: mode === 'standalone' ? 'standalone' : 'connecting', waiting: 0 },
             requests: {},
             keys: keyList(app, screens, apple),
+            view,
             ...(embedded ? { embedded: true } : {})
         }
     };
@@ -360,7 +362,7 @@ export function mountApp(
         screenTrees = { ...screenTrees, [name]: links.tree };
     }
     const apple = applePlatform(host.ownerDocument.defaultView);
-    const state = initialState(document, extracted.tree, mode, screenTrees, options.embedded === true, options.device ?? randomDevice(), apple);
+    const state = initialState(document, extracted.tree, mode, screenTrees, options.embedded === true, options.device ?? randomDevice(), apple, { below: viewBelow(hooks) });
     let instanceActive: Record<string, string> = {};
     if (options.layers !== undefined && options.layers.length > 0) {
         const laid = layInstances(
@@ -410,7 +412,7 @@ export function mountApp(
         return failed([...errors, ...linkErrors]);
     }
 
-    const disposers: (() => void)[] = [];
+    const disposers: (() => void)[] = [followView(hooks, (name, below) => store.set(`${RUNTIME_PATHS.view}.below.${name}`, below as never))];
     const started: StartedContext = { ...context, store };
     for (const [name, step] of steps) {
         try {

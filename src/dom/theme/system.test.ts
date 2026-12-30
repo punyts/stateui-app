@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { followSystem, resolveSystem, systemMode, systemMotion } from './system.js';
+import { followSystem, followView, resolveSystem, systemMode, systemMotion, viewBelow } from './system.js';
 import type { MediaQueryLike, SystemHooks } from './system.js';
 
 interface FakeMedia {
@@ -90,6 +90,33 @@ describe('system', () => {
         expect(changed.mock.calls).toEqual([['mode'], ['motion']]);
         expect(media.listeners(DARK)).toBe(0);
         expect(media.listeners(REDUCED)).toBe(0);
+    });
+
+    it('should say for each breakpoint whether the window is narrower than it', () => {
+        // Arrange
+        const media = fakeMedia({ '(width < 768px)': true, '(width < 1024px)': true, '(width < 1280px)': true });
+
+        // Act
+        const below = viewBelow(media.hooks);
+
+        // Assert
+        expect(below).toEqual({ sm: false, md: true, lg: true, xl: true });
+    });
+
+    it('should call back with the breakpoint the window crossed and stop after the dispose function runs', () => {
+        // Arrange
+        const media = fakeMedia();
+        const changed = vi.fn();
+        const stop = followView(media.hooks, changed);
+
+        // Act
+        media.set('(width < 768px)', true);
+        stop();
+        media.set('(width < 480px)', true);
+
+        // Assert
+        expect(changed.mock.calls).toEqual([['md', true]]);
+        expect(media.listeners('(width < 768px)')).toBe(0);
     });
 
     it('should read the environment in this module only', () => {

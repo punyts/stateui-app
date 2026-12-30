@@ -35,6 +35,15 @@ function isLogicRoot(steps: readonly (string | undefined)[]): boolean {
     if (root === 'locale') return steps.length === 1;
     return root === 'theme' && next === 'active';
 }
+/**
+ * Whether a trigger may watch the path's steps: a root logic writes (`isLogicRoot`), or `$.runtime.view`, the window the
+ * mount follows (which breakpoints it is below). Logic reads that branch and never writes it, and only in the browser
+ */
+function isWatchRoot(steps: readonly (string | undefined)[]): boolean {
+    return isLogicRoot(steps) || (steps[0] === 'runtime' && steps[1] === 'view');
+}
+/** A unit that names `$.runtime.view`, which only a browser has */
+const VIEW_PATH = /\$\.runtime\.view(?![A-Za-z0-9_-])/;
 /** The section of `logic` that names the working values and their starting values */
 const WORK_KEY = 'work';
 /** A working value's name: a letter, then letters, digits and `_` */
@@ -257,6 +266,10 @@ class Reader {
                 const reason = 'a node command acts on the nodes a browser shows, so its unit says runs: "browser"';
                 this.errors.push(buildError('SUI-LOGIC-RUNS', { path, reason, statePath: path }));
             }
+            if (VIEW_PATH.test(JSON.stringify(value))) {
+                const reason = '$.runtime.view is the window a browser shows the app in, so its unit says runs: "browser"';
+                this.errors.push(buildError('SUI-LOGIC-RUNS', { path, reason, statePath: path }));
+            }
             return undefined;
         }
         const side = value['runs'];
@@ -272,6 +285,7 @@ class Reader {
             if (edge) refuse(path, Object.hasOwn(value, 'browser') ? 'a browser effect asks the window, so it runs in the browser' : 'a request effect calls the browser edge as the person, so it runs in the browser');
             const nodeCommand = /"command":"node-command"/.test(JSON.stringify(value));
             if (nodeCommand) refuse(path, 'a node command acts on the nodes a browser shows, so it runs in the browser');
+            if (VIEW_PATH.test(JSON.stringify(value))) refuse(path, '$.runtime.view is the window a browser shows the app in, so it runs in the browser');
             return edge ? undefined : 'server';
         }
         if (group === 'effects' && !edge) refuse(path, "an effect's connection secrets are on the server");
@@ -414,7 +428,7 @@ class Reader {
             if (typeof text === 'string' && text.startsWith('#')) {
                 const reference = this.triggerReference(text, `${path}.path`);
                 if (reference !== undefined) trigger.path = reference;
-            } else if (!pattern || !isLogicRoot(pattern.steps.map((step) => (step.kind === 'literal' ? step.text : '*')))) {
+            } else if (!pattern || !isWatchRoot(pattern.steps.map((step) => (step.kind === 'literal' ? step.text : '*')))) {
                 this.errors.push(buildError('SUI-LOGIC-PATH', { target: String(text), path: `${path}.path`, statePath: `${path}.path` }));
             } else {
                 trigger.path = pattern.source;
