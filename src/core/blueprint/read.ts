@@ -138,6 +138,19 @@ class Reader {
             if (!isKeyName(name)) this.shape(at, `binding name "${name}" must be a key name`);
             this.binding(binding, at);
         }
+        // a family's readers are listed by another shared dataset binding of the app: one missing admits nobody
+        for (const [name, binding] of Object.entries(value)) {
+            if (!isObject(binding) || typeof binding['dataset'] !== 'string') continue;
+            if (binding['each'] === undefined && binding['dataset'].includes('--')) {
+                this.shape(`${path}.${name}.dataset`, 'a double dash names a member of a dataset family, which only its family binding (each) opens');
+            }
+            const readers = binding['readers'];
+            if (binding['each'] === undefined || typeof readers !== 'string' || !READERS.test(readers)) continue;
+            const listing = value[readers.slice(0, readers.indexOf('.'))];
+            if (!isObject(listing) || typeof listing['dataset'] !== 'string' || listing['each'] !== undefined) {
+                this.shape(`${path}.${name}.readers`, `names "${readers.slice(0, readers.indexOf('.'))}", which is no dataset binding of this app without each`);
+            }
+        }
     }
 
     binding(value: JsonValue, path: string): void {

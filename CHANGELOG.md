@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+- **Family readers must name a shared dataset binding.** Fix: `readBlueprint` refuses a `readers` whose binding is
+  missing, a person binding or another family, and a plain binding of a member name (`<family>--<id>`). Covered by
+  `blueprint.test.ts`.
 - **Lookup tables are built up front.** A table's cells are worked out when it is built (`buildTable`), once per
   version and shared by a hash: an index map per key input, rows painted last to first, numbers in a `Float64Array` and
   other values in a pool, `{{ }}` outputs over key inputs folded into the cells. A lookup is an address into stored

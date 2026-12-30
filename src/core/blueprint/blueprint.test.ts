@@ -335,4 +335,20 @@ describe('readBlueprint dataset families', () => {
         // Assert
         expect(errors).toEqual(['SUI-BLUEPRINT-SHAPE $.uses.data.a.each', 'SUI-BLUEPRINT-SHAPE $.uses.data.b.readers', 'SUI-BLUEPRINT-SHAPE $.uses.data.c.readers']);
     });
+
+    it('should report readers no shared dataset binding lists and a member bound without its family', () => {
+        // Arrange
+        const json = storeWith('uses.data', {
+            mine: { model: 'room', scope: 'person' },
+            a: { dataset: 'room-messages', each: '$.app.room', readers: 'roms.members' },
+            b: { dataset: 'room-messages', each: '$.app.room', readers: 'mine.members' },
+            c: { dataset: 'room-messages--ra' }
+        });
+
+        // Act
+        const errors = errorsOf(json);
+
+        // Assert
+        expect(errors).toEqual(['SUI-BLUEPRINT-SHAPE $.uses.data.a.readers', 'SUI-BLUEPRINT-SHAPE $.uses.data.b.readers', 'SUI-BLUEPRINT-SHAPE $.uses.data.c.dataset']);
+    });
 });
