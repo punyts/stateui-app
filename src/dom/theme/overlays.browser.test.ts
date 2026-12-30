@@ -402,8 +402,8 @@ describe('theme overlays in Chromium', () => {
             app.dispose();
 
             // Assert
-            // The colour scheme, reduced motion and the narrow width of the theme's presentation
-            expect(registered).toBe(3);
+            // The colour scheme, reduced motion and the narrow width of the theme's presentation, and the four breakpoints of $.runtime.view.below
+            expect(registered).toBe(7);
             expect(media.listeners()).toBe(0);
         });
     });
