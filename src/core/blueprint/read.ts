@@ -10,6 +10,12 @@ import { isLanguageCode } from '../locale/languageCode.js';
 import type { AppBlueprint } from './types.js';
 import { VERSION_KEY, versionProblems } from '../versions/hash.js';
 
+/** Where a family binding reads the id of the member it opens (`uses.data.<binding>.each`): a path under $.app or $.data */
+const EACH_PATH = /^\$\.(app|data)(\.[A-Za-z_][A-Za-z0-9_-]*)+$/;
+
+/** Who reads a family's member (`uses.data.<binding>.readers`): `<binding>.<field>`, a field of the record with the member's id */
+const READERS = /^[A-Za-z_][A-Za-z0-9_]*\.[A-Za-z_][A-Za-z0-9_]*$/;
+
 const BLUEPRINT_KEYS = ['title', 'archetype', 'uses', 'start', 'app', 'screens', 'logic', 'locale', 'locales', 'ephemeral', VERSION_KEY];
 const USES_KEYS = ['themes', 'data', 'logic', 'external'];
 
@@ -137,8 +143,17 @@ class Reader {
     binding(value: JsonValue, path: string): void {
         if (!this.object(value, path, 'a binding')) return;
         if (Object.hasOwn(value, 'dataset')) {
-            if (!this.knownKeys(value, ['dataset'], path)) return;
+            if (!this.knownKeys(value, ['dataset', 'each', 'readers'], path)) return;
             if (!isPartName(value['dataset'])) this.shape(`${path}.dataset`, 'must be a dataset part name');
+            const each = value['each'];
+            const own = `$.data.${path.slice(path.lastIndexOf('.') + 1)}`;
+            if (each !== undefined && (typeof each !== 'string' || !EACH_PATH.test(each) || each === own || each.startsWith(`${own}.`))) {
+                this.shape(`${path}.each`, 'must be a state path under $.app or $.data (not this binding) holding the id of the member dataset to open');
+            }
+            const readers = value['readers'];
+            if (readers !== undefined && (each === undefined || typeof readers !== 'string' || !READERS.test(readers))) {
+                this.shape(`${path}.readers`, 'must be <binding>.<field> of a family binding: the field of the record with the member id that lists the parties who read the member');
+            }
             return;
         }
         if (Object.hasOwn(value, 'model')) {

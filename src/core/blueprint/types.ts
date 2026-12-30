@@ -43,9 +43,19 @@ export interface FieldDeclaration {
 
 export type ParamDeclaration = FieldDeclaration;
 
-/** An app name binds an owner dataset */
+/**
+ * An app name binds an owner dataset. With `each`, the dataset is a family: the binding shows one member dataset
+ * (`<dataset>--<id>`), the one whose id the state path `each` holds, opened at run time with the family's model and its
+ * own readers (docs/design/stateui-hard-ip-gaps.md, G1); empty while the path holds no id
+ */
 export interface DatasetBinding {
     dataset: string;
+    each?: string;
+    /**
+     * A family only: `<binding>.<field>`, the field of the record with the member's id in another bound dataset that lists
+     * the parties who read the member. Fixed when the member is made; without it the member is read as the family is
+     */
+    readers?: string;
 }
 
 /** An app name holds each person's own records of a model */
@@ -198,6 +208,11 @@ export interface ModelField {
     units?: string;
     /** The authority keeps the value in `$.server`: it never syncs to devices, is never logged and is never embedded */
     sensitive?: boolean;
+    /**
+     * The authority sets the value when a record is added and refuses any other: `actor` the party of the person who adds
+     * it (a reference or string field), `now` the time (a dateTime or string field). A change never alters it
+     */
+    stamp?: 'actor' | 'now';
     /** A composed model's field only: the value picked from a source, `<source>.<field path>` */
     from?: string;
     /** A composed model's field only: an `@punyts/expression` over the sources (`$.order.price * $.order.quantity`) */

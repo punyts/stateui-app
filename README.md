@@ -738,6 +738,12 @@ the owner's parts. `src/core/blueprint/` holds their types and the blueprint rea
   record of the answer model for structured output: string, url and reference fields are strings, date and dateTime
   strings with a format, array a list of strings, code one of its set's codes, quantity `{ value, unit }`; object,
   any, sensitive and composed fields cannot be answered.
+- **Stamped fields.** A model field may say `stamp: 'actor'` (a `reference` or `string` field) or `stamp: 'now'`
+  (`dateTime` or `string`): the server sets it when a record is added, to the party of the writer or the time, and
+  refuses any other value or a later change. `stampedFields(model)` lists them; `FIELD_STAMPS` is the closed list.
+- **Dataset families.** A dataset binding with `each` (a `$.app` or `$.data` path) shows the member `<dataset>--<id>`
+  whose id the path holds, made at run time with the family's model; `readers` (`<binding>.<field>`) names the
+  record field of another binding that lists the parties who read member `<id>`.
 - **Declarations.** Screen params, module params and model fields are `{ type, default?, required?, validators? }`, with
   `type` one of `FIELD_TYPES` (`string`, `number`, `integer`, `boolean`, `array`, `object`, `any`, `url`) and the
   library's closed validator names.

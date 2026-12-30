@@ -17,7 +17,13 @@ import { VERSION_KEY, versionProblems } from '../versions/hash.js';
 export const MODEL_LOCAL_KEY = '@local';
 const MODEL_KEYS = ['summary', 'purposes', 'fits', 'roleOf', 'relates', 'classifies', 'extends', 'composes', 'fields', 'subtypes', MODEL_LOCAL_KEY, VERSION_KEY];
 /** The keys a model field may have beyond the typed declaration's */
-const MODEL_FIELD_KEYS = ['label', 'description', 'model', 'reference', 'units', 'sensitive', 'from', 'expression'];
+const MODEL_FIELD_KEYS = ['label', 'description', 'model', 'reference', 'units', 'sensitive', 'stamp', 'from', 'expression'];
+
+/** What the authority stamps into a field when a record is added: the party of the person who adds it, or the time */
+export const FIELD_STAMPS = ['actor', 'now'] as const;
+
+/** The field types each stamp fits: a party is a reference or its id as a string, a time a dateTime or its text */
+const STAMP_TYPES: Readonly<Record<(typeof FIELD_STAMPS)[number], readonly ModelFieldType[]>> = { actor: ['reference', 'string'], now: ['dateTime', 'string'] };
 /** Which of the extra keys each model type needs: the one it must have */
 const TARGET_KEY: Partial<Record<ModelFieldType, 'model' | 'reference' | 'units'>> = { reference: 'model', code: 'reference', quantity: 'units' };
 
@@ -114,6 +120,13 @@ function fieldProblems(value: JsonValue, path: string): DeclarationProblem[] {
     }
     if (value['sensitive'] !== undefined && typeof value['sensitive'] !== 'boolean') problems.push({ path: `${path}.sensitive`, reason: 'must be true or false' });
     if (value['sensitive'] === true && value['embed'] === true) problems.push({ path: `${path}.embed`, reason: 'a sensitive field is never embedded' });
+    const stamp = value['stamp'];
+    if (stamp !== undefined) {
+        if (stamp !== 'actor' && stamp !== 'now') problems.push({ path: `${path}.stamp`, reason: `must be one of ${FIELD_STAMPS.join(', ')}` });
+        else if (!STAMP_TYPES[stamp].includes(type as ModelFieldType)) problems.push({ path: `${path}.stamp`, reason: `a ${stamp} stamp needs a ${STAMP_TYPES[stamp].join(' or ')} field` });
+        if (value['sensitive'] === true) problems.push({ path: `${path}.stamp`, reason: 'a stamped field is never sensitive' });
+        if (value['default'] !== undefined) problems.push({ path: `${path}.default`, reason: 'a stamped field takes its value from the authority, not a default' });
+    }
     const declaration: JsonObject = {};
     for (const [key, item] of Object.entries(value)) {
         if (!MODEL_FIELD_KEYS.includes(key)) declaration[key] = item;
@@ -439,7 +452,8 @@ export function checkRecord(model: ModelPart, record: JsonValue, key = '', conte
     for (const [name, declaration] of Object.entries(fields)) {
         const value = record[name];
         if (isAbsent(value)) {
-            if (declaration.required === true && declaration.default === undefined) errors.push(fieldError(key, name, 'is required'));
+            // a stamped field is filled by the authority when the record is added
+            if (declaration.required === true && declaration.default === undefined && declaration.stamp === undefined) errors.push(fieldError(key, name, 'is required'));
             continue;
         }
         const reason = misfit(declaration, value, context);
@@ -576,6 +590,18 @@ export function fillModelParams(model: ModelPart, values: Readonly<Record<string
         return value;
     };
     return fill(model as unknown as JsonValue) as unknown as ModelPart;
+}
+
+/**
+ * The fields of a model (and of its subtypes) the authority stamps when a record is added, by name: `actor` the party of
+ * the person who adds it, `now` the time (docs/design/stateui-hard-ip-gaps.md, G1)
+ */
+export function stampedFields(model: ModelPart): Record<string, (typeof FIELD_STAMPS)[number]> {
+    const stamped: Record<string, (typeof FIELD_STAMPS)[number]> = {};
+    for (const fields of [model.fields, ...Object.values(model.subtypes ?? {}).map((subtype) => subtype.fields)]) {
+        for (const [name, field] of Object.entries(fields)) if (field.stamp !== undefined && stamped[name] === undefined) stamped[name] = field.stamp;
+    }
+    return stamped;
 }
 
 /** The fields of a model (and of its subtypes) marked `sensitive`, whose values the authority keeps in `$.server` */

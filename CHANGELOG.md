@@ -1,6 +1,14 @@
 # Changelog
 
 ## Unreleased
+- **Stamped model fields.** A model field takes `stamp: 'actor'` (a `reference` or `string` field: the party of the
+  person who adds the record) or `stamp: 'now'` (`dateTime` or `string`: the time it was added). `FIELD_STAMPS` and
+  `stampedFields(model)` are exported; a stamped field is never sensitive, has no default and is not required of a
+  writer. Tests: `models/model.test.ts` (stamp tests).
+- **Dataset families in `uses.data`.** A dataset binding takes `each` (a `$.app` or `$.data` path outside the binding)
+  and `readers` (`<binding>.<field>`, only with `each`): the binding shows the member `<dataset>--<id>` whose id the
+  path holds, made at run time with the family's model and read by the parties the readers field of record `<id>`
+  lists. Tests: `blueprint/blueprint.test.ts` ("readBlueprint dataset families").
 - **Durable timers in logic: `at`, `every` and a long `after`.** A trigger takes `at` (an ISO date-time, a `{{ }}`, or a record field path such as `$.data.reminders.{id}.due`, one job per record, moved or dropped when the field changes) or `every` (a five-field cron schedule in UTC: `parseCron`, `nextCron`, `nextCronText`); `after` on the server reaches `MAX_JOB_DELAY` (366 days). A host with `LogicHost.jobs` (`LogicJobs`: `sync`, `set`, `drop`) gets every timer as a `LogicJob` (id `<unit>#<transition>[@<captures>]`, a spec that tells a changed job) and fires it with `LogicEngine.fire(id, run)` (`fired`, `skipped`, `failed`, `unknown`); the run key is `$trigger.run`, its due time `$trigger.due`. Without jobs, `at` and `every` are held within a day. The browser lane refuses `at`, `every` and an `after` past a day (SUI-LOGIC-RUNS); new codes SUI-LOGIC-TIME and SUI-LOGIC-CRON. Test: `src/core/logic/jobs.test.ts`.
 
 - **Prompt parts.** A new part kind `prompts` (`PromptPart`: `instructions`, the `answer` model's name and a `model` strength of `PROMPT_MODELS`: fast, balanced or strong), hashed and versioned like the other library parts. `readPrompt` checks one (`SUI-PROMPT-SHAPE`); `answerSchema(model, references)` gives the JSON schema of a record of the answer model for a model's structured output, a code field one of its set's codes and a quantity's unit one of its unit set's, and refuses object, any, sensitive and composed fields at `$.answer.<field>`. `SUI-PROMPT-REFERENCE` warns of an answer model the owner lacks. Test: `src/core/models/prompt.test.ts`.

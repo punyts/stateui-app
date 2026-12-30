@@ -208,7 +208,9 @@ export {
     resolveModel,
     RESOLVE_FAILURES,
     roundNumber,
-    sensitiveFields
+    sensitiveFields,
+    stampedFields,
+    FIELD_STAMPS
 } from './models/index.js';
 export type { BundledKind, ComposeResult, ComposedSourceLookup, ConvertResult, LensContext, LensResult, ReadBundleResult, ReadLensResult, ReadModelResult, ReadReferenceResult, RecordContext, ResolveFailure, ResolveModelResult } from './models/index.js';
 export {

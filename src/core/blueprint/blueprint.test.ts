@@ -305,3 +305,34 @@ describe('readBlueprint icons', () => {
         expect(errors).toEqual(['SUI-BLUEPRINT-SHAPE $.icons']);
     });
 });
+
+describe('readBlueprint dataset families', () => {
+    it('should read a family binding that opens the member a state path names, read by the parties a record lists', () => {
+        // Arrange
+        const json = storeWith('uses.data', {
+            rooms: { dataset: 'rooms' },
+            messages: { dataset: 'room-messages', each: '$.app.room', readers: 'rooms.members' }
+        });
+
+        // Act
+        const errors = readBlueprint(json).errors;
+
+        // Assert
+        expect(errors).toEqual([]);
+    });
+
+    it('should report an each path inside the binding itself and readers without each or not a binding field', () => {
+        // Arrange
+        const json = storeWith('uses.data', {
+            a: { dataset: 'room-messages', each: '$.data.a.room' },
+            b: { dataset: 'room-messages', readers: 'rooms.members' },
+            c: { dataset: 'room-messages', each: '$.app.room', readers: '$.data.rooms' }
+        });
+
+        // Act
+        const errors = errorsOf(json);
+
+        // Assert
+        expect(errors).toEqual(['SUI-BLUEPRINT-SHAPE $.uses.data.a.each', 'SUI-BLUEPRINT-SHAPE $.uses.data.b.readers', 'SUI-BLUEPRINT-SHAPE $.uses.data.c.readers']);
+    });
+});

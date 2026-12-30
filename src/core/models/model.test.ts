@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ModelPart } from '../blueprint/types.js';
 import type { BuildError } from '../errors/index.js';
 import type { JsonValue } from '../types.js';
-import { applyDefaults, checkDataset, checkRecord, inferModel, localFields, readModel } from './model.js';
+import { applyDefaults, checkDataset, checkRecord, inferModel, localFields, readModel, stampedFields } from './model.js';
 
 /** A product: a required name, a price in a range, a status from a list, a date as a patterned string and tags */
 const PRODUCT = Object.freeze({
@@ -127,6 +127,45 @@ describe('readModel', () => {
 
         // Assert
         expect(messages).toEqual(['Model at $.fields.price.embed is not valid: only a string field can be embedded', 'Model at $.fields.tag.embed is not valid: must be true or false']);
+    });
+
+    it('should take a stamp of the actor on a reference or string field and of the time on a dateTime, and refuse others', () => {
+        // Arrange
+        const json = {
+            fields: {
+                sender: { type: 'reference', model: 'common.party.party', stamp: 'actor', required: true },
+                sentAt: { type: 'dateTime', stamp: 'now' },
+                by: { type: 'string', stamp: 'actor' },
+                count: { type: 'number', stamp: 'now' },
+                kind: { type: 'string', stamp: 'later' },
+                secret: { type: 'string', stamp: 'actor', sensitive: true },
+                when: { type: 'dateTime', stamp: 'now', default: '2026-01-01T00:00Z' }
+            }
+        } as unknown as JsonValue;
+
+        // Act
+        const result = readModel(json);
+
+        // Assert
+        expect(result.errors.map((error) => error.message)).toEqual([
+            'Model at $.fields.count.stamp is not valid: a now stamp needs a dateTime or string field',
+            'Model at $.fields.kind.stamp is not valid: must be one of actor, now',
+            'Model at $.fields.secret.stamp is not valid: a stamped field is never sensitive',
+            'Model at $.fields.when.default is not valid: a stamped field takes its value from the authority, not a default'
+        ]);
+    });
+
+    it('should list the stamped fields and not require a stamped field in a record', () => {
+        // Arrange
+        const model = { fields: { body: { type: 'string', required: true }, sender: { type: 'string', stamp: 'actor', required: true }, sentAt: { type: 'dateTime', stamp: 'now' } } } as ModelPart;
+
+        // Act
+        const stamped = stampedFields(model);
+        const errors = checkRecord(model, { body: 'Hello' }, 'm1');
+
+        // Assert
+        expect(stamped).toEqual({ sender: 'actor', sentAt: 'now' });
+        expect(errors).toEqual([]);
     });
 
     it('should refuse a model that is not an object or has no fields', () => {
