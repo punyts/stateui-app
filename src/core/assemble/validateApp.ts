@@ -31,6 +31,8 @@ function partOf(path: string, document: AppDocument, blueprint: AppBlueprint, ap
         const theme = blueprint.uses?.themes?.[0];
         if (theme !== undefined) return { kind: 'themes', name: theme };
     }
+    // the theme validator reports a copied theme's errors once, under its own `$.appThemes.{name}`
+    if (root === 'appThemes' && name !== undefined && blueprint.uses?.themes?.includes(name) === true) return { kind: 'themes', name };
     if (root === 'data' && name !== undefined) {
         const binding = blueprint.uses?.data?.[name];
         if (binding !== undefined && 'dataset' in binding) return { kind: 'data', name: binding.dataset };
