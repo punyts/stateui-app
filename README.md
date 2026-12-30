@@ -529,6 +529,12 @@ browser, the server) keeps its own, and a page starts again from the declared va
   that long after the machine entered the state; an `after` transition that stays in its state repeats. `after` may be an
   expression (`{{ }}`) of milliseconds, read each time the machine enters `from`: below 0 is 0, and a value that is not
   a number or is past `MAX_DELAY` leaves the timer unarmed.
+- **Durable timers: `at`, `every` and a long `after`.** `at` fires at a time: an ISO date-time, a `{{ }}`, or a record
+  field path (`"$.data.reminders.{id}.due"`), one job per record, moved when the field changes and dropped with the record.
+  `every` is a five-field cron schedule in UTC (`"0 9 * * 1-5"`; `parseCron`, `nextCron`). On the server an `after` reaches
+  `MAX_JOB_DELAY` (366 days). A host with `LogicHost.jobs` receives each timer as a `LogicJob` and fires it with
+  `engine.fire(id, run)`; `$trigger.run` is the run's key, the same on a retry, and `$trigger.due` its time. A host
+  without jobs holds `at` and `every` within a day. The browser lane refuses `at`, `every` and an `after` past a day.
 - **A trigger on a node's state.** `path` may be a node reference, `#name.property`: the state of the one node
   whose id (its `@id`, otherwise its key) is `name`, so a rule or a machine transition follows the node when it
   moves in the tree. `{ "when": { "path": "#addBook.pressed" }, "do": [ … ] }` runs on every press of that button, in
