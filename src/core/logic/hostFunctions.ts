@@ -1,4 +1,5 @@
 import { MESH_FUNCTIONS } from './meshes.js';
+import { MAIL_FUNCTIONS } from './mail.js';
 import { RECURRENCE_FUNCTIONS } from './recurrence.js';
 import { isObject } from '../resolve/merge.js';
 import { compileSafePattern } from '../shape/safePattern.js';
@@ -311,5 +312,6 @@ export const HOST_FUNCTIONS: Readonly<Record<string, (...args: unknown[]) => unk
     checkDigits,
     fill,
     ...MESH_FUNCTIONS,
-    ...RECURRENCE_FUNCTIONS
+    ...RECURRENCE_FUNCTIONS,
+    ...MAIL_FUNCTIONS
 };

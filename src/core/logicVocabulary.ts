@@ -86,7 +86,8 @@ export const LOGIC_COMMAND_SHAPES: Readonly<Record<LogicCommandName, LogicComman
 const HOST_FUNCTION_NAMES = [
     'matches', 'contains', 'countWhere', 'sumWhere', 'dateOf', 'addDays', 'daysBetween', 'at', 'ancestors', 'criticalPath', 'checkDigits', 'fill',
     'loft', 'revolve', 'mirror', 'combine', 'customOf', 'scatter', 'sculpt', 'displace', 'blend', 'posedBones', 'reach', 'heading',
-    'route', 'overlaps', 'hits', 'nextOccurrence', 'occurrences', 'recurrences', 'recurrenceText'
+    'route', 'overlaps', 'hits', 'nextOccurrence', 'occurrences', 'recurrences', 'recurrenceText',
+    'mailBuild', 'mailRead', 'base64urlEncode', 'base64urlDecode'
 ] as const;
 
 /** The names a logic expression may call a function by: the fixed library and the engine's `lookup` */

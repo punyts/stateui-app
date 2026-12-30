@@ -241,6 +241,8 @@ export const ERROR_CATALOG = {
     },
     'SUI-BUILD-TOKENDESC': { template: 'Semantic token "{name}" needs a one-line description in {file}' },
     'SUI-LOGIC-SHAPE': { template: 'Logic at {path} is not valid: {name}' },
+    'SUI-LOGIC-MAIL-BUILD': { template: 'A mail message could not be built: {reason}' },
+    'SUI-LOGIC-MAIL-READ': { template: 'A mail message could not be read: {reason}' },
     'SUI-BLUEPRINT-SHAPE': { template: 'Blueprint at {path} is not valid: {name}' },
     'SUI-MODEL-SHAPE': { template: 'Model at {path} is not valid: {name}' },
     'SUI-PATTERN-SHAPE': { template: 'Pattern {file} is not valid at {path}: {reason}' },
