@@ -6,7 +6,8 @@ import { captureNames, compilePattern, fillCaptures, isStatePath, mayTouch } fro
 import { expressionPaths, writeSteps } from './writtenPaths.js';
 import { MAX_TABLE_CELLS, compileTable } from './table.js';
 import { routeProblem } from '../route/edge.js';
-import { LOGIC_COMMAND_KEYS, LOGIC_COMMAND_SHAPES, LOGIC_COMMANDS, LOGIC_SIDES, MAX_DELAY, MAX_EFFECT_CACHE, REQUEST_METHODS, BROWSER_EFFECTS } from './types.js';
+import { parseCron } from './cron.js';
+import { LOGIC_COMMAND_KEYS, LOGIC_COMMAND_SHAPES, LOGIC_COMMANDS, LOGIC_SIDES, MAX_DELAY, MAX_JOB_DELAY, MAX_EFFECT_CACHE, REQUEST_METHODS, BROWSER_EFFECTS } from './types.js';
 import { isFunctionPath } from '../functions/table.js';
 import { QUERY_AGGREGATES, queryReader } from './query.js';
 import type { FunctionLookup, LogicSide, LogicCommand, LogicCompute, LogicDocument, LogicEffect, LogicMachine, LogicRule, LogicTable, LogicTableInput, LogicTableRow, LogicTransition, LogicTrigger } from './types.js';
@@ -54,7 +55,9 @@ const INPUT_KEYS = ['path', 'value', 'values', 'breaks'];
 const COMPUTE_KEYS = ['inputs', 'run', 'outputs', 'runs'];
 const EFFECT_KEYS = ['request', 'run', 'method', 'route', 'browser', 'status', 'error', 'records', 'window', 'value', 'stream', 'cache', 'revision', 'runs'];
 const UNIT_KEYS = ['machines', 'rules', 'tables', 'computes', 'effects'] as const;
-const TRIGGER_KEYS = ['path', 'result', 'is', 'was', 'if', 'after', 'debounce'];
+const TRIGGER_KEYS = ['path', 'result', 'is', 'was', 'if', 'after', 'at', 'every', 'debounce'];
+/** An ISO 8601 date-time with its offset, as an `at` trigger takes it */
+const DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2})$/;
 const INPUT_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
 /** A node reference a trigger may watch: `#name` and the steps below it, with no `*`, `{capture}` or `{{ }}` */
 const TRIGGER_REFERENCE = /^#[^\s.{}*]+(\.[^\s.{}*]+)*$/;
@@ -274,6 +277,13 @@ class Reader {
             refuse(path, 'a guard protects the data, and a browser can be bypassed');
         }
         const transitions = group === 'machines' && Array.isArray(value['transitions']) ? value['transitions'] : [];
+        // A browser holds timers only while the page is open, so schedules and long waits are the server's
+        const whens: [string, JsonValue | undefined][] = group === 'rules' ? [[`${path}.when`, value['when']]] : transitions.map((transition, index) => [`${path}.transitions.${index}.when`, isObject(transition) ? transition['when'] : undefined]);
+        for (const [at, when] of whens) {
+            if (!isObject(when)) continue;
+            if (Object.hasOwn(when, 'at') || Object.hasOwn(when, 'every')) refuse(at, '"at" and "every" fire when nobody has the app open, so they run on the server');
+            if (typeof when['after'] === 'number' && when['after'] > MAX_DELAY) refuse(`${at}.after`, `a browser holds a timer of at most ${MAX_DELAY} ms; a longer wait runs on the server`);
+        }
         transitions.forEach((transition, index) => {
             const commands = isObject(transition) && Array.isArray(transition['do']) ? transition['do'] : [];
             commands.forEach((command, at) => {
@@ -285,10 +295,35 @@ class Reader {
         return 'browser';
     }
 
-    delay(value: JsonValue | undefined, path: string): number | undefined {
-        if (typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= MAX_DELAY) return value;
-        this.shape(path, `a delay must be a whole number of milliseconds from 1 to ${MAX_DELAY}`);
+    delay(value: JsonValue | undefined, path: string, max = MAX_DELAY): number | undefined {
+        if (typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= max) return value;
+        this.shape(path, `a delay must be a whole number of milliseconds from 1 to ${max}`);
         return undefined;
+    }
+
+    /** An `at` trigger: a date-time, a `{{ }}` expression of one, or a state path to a date-time field; returns its captures */
+    private at(value: JsonValue | undefined, path: string): { at?: string; captures: string[] } {
+        const time = (reason: string): { captures: string[] } => {
+            this.errors.push(buildError('SUI-LOGIC-TIME', { path, reason, statePath: path }));
+            return { captures: [] };
+        };
+        if (typeof value !== 'string' || value.trim() === '') return time('"at" is a date-time, a {{ }} expression of one, or a state path to a date-time field');
+        const whole = /^\{\{([\s\S]+)\}\}$/.exec(value.trim());
+        if (whole) {
+            this.expression((whole[1] as string).trim(), path);
+            return { at: value, captures: [] };
+        }
+        if (value.startsWith('$.')) {
+            const pattern = compilePattern(value);
+            if (!pattern || !isLogicRoot(pattern.steps.map((step) => (step.kind === 'literal' ? step.text : '*')))) {
+                this.errors.push(buildError('SUI-LOGIC-PATH', { target: value, path, statePath: path }));
+                return { captures: [] };
+            }
+            if (pattern.steps.some((step) => step.kind === 'any')) return time('a field path cannot have "*"; use "{name}" for one timer per record');
+            return { at: pattern.source, captures: captureNames(pattern) };
+        }
+        if (!DATE_TIME.test(value) || !Number.isFinite(Date.parse(value))) return time(`"${value}" is not an ISO 8601 date-time with its offset (2027-01-04T09:00:00Z)`);
+        return { at: value, captures: [] };
     }
 
     /**
@@ -326,7 +361,22 @@ class Reader {
         const hasPath = Object.hasOwn(value, 'path');
         const hasResult = Object.hasOwn(value, 'result');
         const hasAfter = Object.hasOwn(value, 'after');
-        if (Number(hasPath) + Number(hasResult) + Number(hasAfter) !== 1) this.shape(path, '"when" needs exactly one of "path", "result" and "after"');
+        const hasAt = Object.hasOwn(value, 'at');
+        const hasEvery = Object.hasOwn(value, 'every');
+        if (Number(hasPath) + Number(hasResult) + Number(hasAfter) + Number(hasAt) + Number(hasEvery) !== 1) this.shape(path, '"when" needs exactly one of "path", "result", "after", "at" and "every"');
+        if (hasAt) {
+            const read = this.at(value['at'], `${path}.at`);
+            if (read.at !== undefined) trigger.at = read.at;
+            captures = read.captures;
+            this.captures = captures;
+        }
+        if (hasEvery) {
+            const text = value['every'];
+            const cron = typeof text === 'string' ? parseCron(text) : '"every" is a cron expression';
+            if (typeof cron === 'string') this.errors.push(buildError('SUI-LOGIC-CRON', { path: `${path}.every`, reason: cron, statePath: `${path}.every` }));
+            else trigger.every = (text as string).trim();
+        }
+        if (Object.hasOwn(value, 'is') && !hasPath && !hasResult) this.shape(`${path}.is`, '"is" needs "path" or "result"');
         if (hasAfter) {
             if (!place.machine) this.shape(`${path}.after`, 'only a machine transition can wait for a time');
             else if (!place.from) this.shape(`${path}.after`, '"after" needs "from" on its transition');
@@ -336,7 +386,8 @@ class Reader {
                 this.expression((whole[1] as string).trim(), `${path}.after`);
                 trigger.after = after as string;
             } else {
-                const ms = this.delay(after, `${path}.after`);
+                // a server keeps the timer as a durable job; a browser unit is held to MAX_DELAY (`side`)
+                const ms = this.delay(after, `${path}.after`, MAX_JOB_DELAY);
                 if (ms !== undefined) trigger.after = ms;
             }
         }

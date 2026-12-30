@@ -14,7 +14,8 @@ import type { CompiledTable } from './table.js';
 import { LogicError, condition, evaluate, resolvePath, resolveValue } from './values.js';
 import type { Scope } from './values.js';
 import { WorkingCopy, covers, placed, within } from './working.js';
-import { MAX_CHAIN_DEPTH, MAX_DELAY } from './types.js';
+import { MAX_CHAIN_DEPTH, MAX_DELAY, MAX_JOB_DELAY } from './types.js';
+import { nextCronText } from './cron.js';
 import { ROUTE_PATH } from '../route/index.js';
 import { cloneJson, isObject } from '../resolve/merge.js';
 import type {
@@ -24,7 +25,9 @@ import type {
     LogicDocument,
     LogicEffectInfo,
     LogicFailure,
+    LogicFireOutcome,
     LogicHost,
+    LogicJob,
     LogicMachine,
     LogicResult,
     LogicTable,
@@ -146,6 +149,12 @@ export interface LogicEngine {
     clearTrace(): void;
     /** Each effect: the token it last acted on, whether a call is running, and how many answers its cache holds */
     effects(): LogicEffectInfo[];
+    /**
+     * Fires a durable job the host keeps (`LogicHost.jobs`) now that it is due: its transition runs when it is still
+     * armed (the machine in `from`, `if` true). `run` is the run's idempotency key, the same on each retry of one run,
+     * which the commands read as `$trigger.run`
+     */
+    fire(id: string, run: string): LogicFireOutcome;
     /** Cancels every timer and running effect, and ignores call and effect answers that arrive later */
     stop(): void;
 }
@@ -450,8 +459,13 @@ function previousAt(at: string, change: LogicChange, current: JsonValue | undefi
 export function createLogicEngine(logic: LogicDocument, host: LogicHost): LogicEngine {
     const units: Unit[] = [];
     const guards: Guard[] = [];
-    const failed = (failure: LogicFailure): void => host.failed?.(failure);
+    const failed = (failure: LogicFailure): void => {
+        failures += 1;
+        host.failed?.(failure);
+    };
     let stopped = false;
+    /** Counts the failures reported, so `fire` can tell whether the run it started failed */
+    let failures = 0;
 
     const runs: LogicTraceRun[] = [];
     let current: LogicTraceRun | undefined;
@@ -965,7 +979,7 @@ export function createLogicEngine(logic: LogicDocument, host: LogicHost): LogicE
     /** Reports a machine's transition or a rule's firing: names, states, the trigger and the count of writes, never values */
     const reportFired = (unit: Unit, hit: Hit, writes: number): void => {
         const when = hit.transition.when;
-        const on = hit.path ?? (when.result !== undefined ? `result ${when.result}` : when.after !== undefined ? `after ${when.after}ms` : 'start');
+        const on = hit.path ?? (when.result !== undefined ? `result ${when.result}` : when.after !== undefined ? `after ${when.after}ms` : when.every !== undefined ? 'every' : when.at !== undefined ? 'at' : 'start');
         if (unit.machine) {
             const from = hit.state ?? '';
             report(REPORT.machine, 'Machine moved', { machine: unit.name, from, to: hit.transition.to ?? from, on, writes });
@@ -1121,9 +1135,233 @@ export function createLogicEngine(logic: LogicDocument, host: LogicHost): LogicE
         }
     };
 
+    const clock = (): number => host.now?.() ?? Date.now();
+    /** Each job set since start, by id, with the spec it was set with; a timed trigger that gives the same spec again is left alone */
+    const jobSpecs = new Map<string, string>();
+    /** The in-memory timers of jobs on a host without durable jobs, by job id */
+    const jobTimers = new Map<string, () => void>();
+
+    /** Places a job: kept by the host's durable jobs, or on `schedule` while it is due within `MAX_DELAY` */
+    const place = (job: LogicJob): void => {
+        jobSpecs.set(job.id, job.spec);
+        if (host.jobs) {
+            host.jobs.set(job);
+            return;
+        }
+        jobTimers.get(job.id)?.();
+        jobTimers.delete(job.id);
+        const wait = Math.max(0, job.due - clock());
+        if (!host.schedule || wait > MAX_DELAY) return;
+        const cancel = host.schedule(wait, () => {
+            jobTimers.delete(job.id);
+            fireJob(job.id, `${job.id}:${job.due}`, job.due);
+            // an `every` that keeps its schedule takes its next time
+            if (job.every !== undefined && jobSpecs.get(job.id) === job.spec) {
+                const next = nextCronText(job.every, Math.max(clock(), job.due));
+                if (next !== undefined) place({ ...job, due: next });
+            }
+        });
+        jobTimers.set(job.id, cancel);
+    };
+    const unplace = (id: string): void => {
+        jobSpecs.delete(id);
+        jobTimers.get(id)?.();
+        jobTimers.delete(id);
+        host.jobs?.drop(id);
+    };
+
+    /** The job id of a timed transition, with the captured values of a record field's `at` */
+    const jobIdOf = (unit: Unit, index: number, captured?: readonly string[]): string =>
+        `${unit.id}#${index}${captured !== undefined && captured.length > 0 ? `@${JSON.stringify(captured)}` : ''}`;
+
+    /** A time as `at` reads it: an ISO date-time, or epoch milliseconds */
+    const timeOf = (value: JsonValue | undefined): number | undefined => {
+        if (typeof value === 'number') return Number.isFinite(value) ? value : undefined;
+        if (typeof value !== 'string') return undefined;
+        const ms = Date.parse(value);
+        return Number.isFinite(ms) ? ms : undefined;
+    };
+
+    /** The concrete paths a record field's `at` names (`$.data.reminders.{id}.due`), with the captured values in order */
+    const expand = (source: string): { path: string; captured: string[] }[] => {
+        const steps = source.slice(2).split('.');
+        const found: { path: string; captured: string[] }[] = [];
+        const walk = (at: number, path: string, captured: string[]): void => {
+            if (at === steps.length) {
+                found.push({ path, captured });
+                return;
+            }
+            const step = steps[at] as string;
+            if (!/^\{[A-Za-z_][A-Za-z0-9_]*\}$/.test(step)) {
+                walk(at + 1, `${path}.${step}`, captured);
+                return;
+            }
+            const value = host.get(path);
+            if (!isObject(value)) return;
+            for (const key of Object.keys(value)) walk(at + 1, `${path}.${key}`, [...captured, key]);
+        };
+        walk(0, '$', []);
+        return found;
+    };
+
+    /** The jobs an `at` or `every` transition wants now */
+    const timedJobs = (unit: Unit, index: number, transition: LogicTransition): LogicJob[] => {
+        const { at, every } = transition.when;
+        if (every !== undefined) {
+            const due = nextCronText(every, clock());
+            return due === undefined ? [] : [{ id: jobIdOf(unit, index), kind: 'every', due, every, spec: `every:${every}` }];
+        }
+        if (at === undefined) return [];
+        const job = (due: number | undefined, captured?: string[]): LogicJob[] => (due === undefined ? [] : [{ id: jobIdOf(unit, index, captured), kind: 'at', due, spec: `at:${due}` }]);
+        const whole = /^\{\{([\s\S]+)\}\}$/.exec(at.trim());
+        if (whole) {
+            try {
+                return job(timeOf(evaluate((whole[1] as string).trim(), { read: (path) => host.get(path), captures: {}, functions, call, resolve }) as JsonValue));
+            } catch (error) {
+                unitFailed(unit, { ...fromOf(stateOf(unit)), reason: (error as Error).message });
+                return [];
+            }
+        }
+        if (!at.startsWith('$.')) return job(timeOf(at));
+        return expand(at).flatMap(({ path, captured }) => job(timeOf(host.get(path)), captured));
+    };
+
+    /** The `after` job of a machine transition armed in `state`, or nothing when its delay is not a number */
+    const afterJob = (unit: Unit, index: number, transition: LogicTransition, state: string | undefined): { job: LogicJob; ms: number } | undefined => {
+        const after = transition.when.after;
+        if (after === undefined || transition.from !== state) return undefined;
+        let ms: number;
+        // a timer held in memory waits at most MAX_DELAY; a durable job up to MAX_JOB_DELAY
+        if (typeof after === 'number') {
+            if (after > (host.jobs ? MAX_JOB_DELAY : MAX_DELAY)) return undefined;
+            ms = after;
+        }
+        else {
+            let value: unknown;
+            try {
+                value = evaluate((/^\{\{([\s\S]+)\}\}$/.exec(after.trim())?.[1] ?? after).trim(), { read: (path) => host.get(path), captures: {}, functions, call, resolve });
+            } catch (error) {
+                unitFailed(unit, { ...fromOf(state), reason: (error as Error).message });
+                return undefined;
+            }
+            if (typeof value !== 'number' || !Number.isFinite(value) || value > (host.jobs ? MAX_JOB_DELAY : MAX_DELAY)) return undefined;
+            ms = Math.max(0, Math.round(value));
+        }
+        return { job: { id: jobIdOf(unit, index), kind: 'after', due: clock() + ms, spec: `after:${state ?? ''}:${ms}` }, ms };
+    };
+
+    const timedUnits = units.filter((unit) => !unit.declared && unit.transitions.some((transition) => transition.when.at !== undefined || transition.when.every !== undefined));
+
+    /**
+     * The `at` jobs again after a run: a time from an expression or a field may have moved, a record with a time field
+     * come or gone. A job whose spec is unchanged is left as it is
+     */
+    const retime = (): void => {
+        if (stopped || timedUnits.length === 0 || (!host.jobs && !host.schedule)) return;
+        for (const unit of timedUnits) {
+            unit.transitions.forEach((transition, index) => {
+                if (transition.when.at === undefined) return;
+                const prefix = jobIdOf(unit, index);
+                const wanted = timedJobs(unit, index, transition);
+                const ids = new Set(wanted.map((job) => job.id));
+                for (const job of wanted) if (jobSpecs.get(job.id) !== job.spec) place(job);
+                for (const id of [...jobSpecs.keys()]) if ((id === prefix || id.startsWith(`${prefix}@`)) && !ids.has(id)) unplace(id);
+            });
+        }
+    };
+
+    /**
+     * At start on a host with durable jobs: every job the logic wants (the `after` of each machine's current state,
+     * every `at` and `every`) given to `jobs.sync`, which keeps a stored job of the same spec as it is
+     */
+    const syncJobs = (): void => {
+        const jobs = host.jobs;
+        if (!jobs) return;
+        const wanted: LogicJob[] = [];
+        for (const unit of units) {
+            if (unit.machine && unit.transitions.some((transition) => transition.when.after !== undefined)) {
+                const state = stateOf(unit);
+                const cancels: (() => void)[] = [];
+                unit.transitions.forEach((transition, index) => {
+                    const armedJob = afterJob(unit, index, transition, state);
+                    if (!armedJob) return;
+                    wanted.push(armedJob.job);
+                    jobSpecs.set(armedJob.job.id, armedJob.job.spec);
+                    cancels.push(() => unplace(armedJob.job.id));
+                });
+                armed.set(unit.id, { state, cancels });
+            }
+        }
+        for (const unit of timedUnits) {
+            unit.transitions.forEach((transition, index) => {
+                for (const job of timedJobs(unit, index, transition)) {
+                    wanted.push(job);
+                    jobSpecs.set(job.id, job.spec);
+                }
+            });
+        }
+        jobs.sync(wanted);
+    };
+
+    /** Places the `at` and `every` jobs on a host without durable jobs, at start */
+    const scheduleTimed = (): void => {
+        if (host.jobs || !host.schedule) return;
+        for (const unit of timedUnits) unit.transitions.forEach((transition, index) => timedJobs(unit, index, transition).forEach(place));
+    };
+
+    /** Fires a job by id (`LogicEngine.fire`), and in memory when a timer of `place` runs */
+    const fireJob = (id: string, runKey: string, due?: number): LogicFireOutcome => {
+        if (stopped) return 'unknown';
+        const match = /^(.+)#(\d+)(?:@(.+))?$/.exec(id);
+        const unit = match ? units.find((each) => each.id === match[1]) : undefined;
+        const index = Number(match?.[2]);
+        const transition = unit?.transitions[index];
+        if (!match || !unit || !transition || (transition.when.after === undefined && transition.when.at === undefined && transition.when.every === undefined)) return 'unknown';
+        const state = stateOf(unit);
+        if (transition.from !== undefined && transition.from !== state) return 'skipped';
+        let captures: Record<string, string> = {};
+        if (match[3] !== undefined) {
+            const at = transition.when.at;
+            const pattern = at === undefined ? undefined : compilePattern(at);
+            let captured: unknown;
+            try {
+                captured = JSON.parse(match[3]);
+            } catch {
+                return 'unknown';
+            }
+            const names = pattern ? captureNames(pattern) : [];
+            if (!Array.isArray(captured) || captured.length !== names.length) return 'unknown';
+            captures = Object.fromEntries(names.map((name, at) => [name, String(captured[at])]));
+            // the record went away, or its time moved since this run was due: nothing to do
+            if (at === undefined || timeOf(host.get(fillCaptures(at, captures))) === undefined) return 'skipped';
+        }
+        const trigger: JsonValue = { run: runKey, ...(due === undefined ? {} : { due: new Date(due).toISOString() }) };
+        const scope: Scope = { read: (path) => host.get(path), trigger, captures, functions, call, resolve };
+        try {
+            if (!passes(transition.when, scope, undefined)) {
+                if (transition.when.after !== undefined) {
+                    armed.delete(unit.id);
+                    arm();
+                }
+                return 'skipped';
+            }
+        } catch (error) {
+            unitFailed(unit, { ...fromOf(state), reason: (error as Error).message });
+            return 'failed';
+        }
+        if (transition.when.after !== undefined) {
+            armed.delete(unit.id);
+            jobSpecs.delete(id);
+        }
+        const before = failures;
+        const kind = transition.when.after !== undefined ? `after ${transition.when.after}ms in ${state ?? '?'}` : transition.when.every !== undefined ? `every ${transition.when.every}` : `at ${due === undefined ? '' : new Date(due).toISOString()}`;
+        run(unit, { transition, index, ...(state === undefined ? {} : { state }), captures, trigger }, 'timer', [kind]);
+        return failures > before ? 'failed' : 'fired';
+    };
+
     /** Re-arms the `after` timers of every machine whose state moved since they were armed */
     const arm = (): void => {
-        if (stopped || !host.schedule) return;
+        if (stopped || (!host.schedule && !host.jobs)) return;
         for (const unit of units) {
             if (!unit.machine || !unit.transitions.some((transition) => transition.when.after !== undefined)) continue;
             const state = stateOf(unit);
@@ -1132,21 +1370,14 @@ export function createLogicEngine(logic: LogicDocument, host: LogicHost): LogicE
             for (const cancel of current?.cancels ?? []) cancel();
             const cancels: (() => void)[] = [];
             unit.transitions.forEach((transition, index) => {
-                const after = transition.when.after;
-                if (after === undefined || transition.from !== state) return;
-                let ms: number;
-                if (typeof after === 'number') ms = after;
-                else {
-                    let value: unknown;
-                    try {
-                        value = evaluate((/^\{\{([\s\S]+)\}\}$/.exec(after.trim())?.[1] ?? after).trim(), { read: (path) => host.get(path), captures: {}, functions, call, resolve });
-                    } catch (error) {
-                        unitFailed(unit, { ...fromOf(state), reason: (error as Error).message });
-                        return;
-                    }
-                    if (typeof value !== 'number' || !Number.isFinite(value) || value > MAX_DELAY) return;
-                    ms = Math.max(0, Math.round(value));
+                const armedJob = afterJob(unit, index, transition, state);
+                if (!armedJob) return;
+                if (host.jobs) {
+                    place(armedJob.job);
+                    cancels.push(() => unplace(armedJob.job.id));
+                    return;
                 }
+                const { ms } = armedJob;
                 const cancel = host.schedule?.(ms, () => {
                     if (stopped || stateOf(unit) !== state) return;
                     armed.delete(unit.id);
@@ -1166,6 +1397,7 @@ export function createLogicEngine(logic: LogicDocument, host: LogicHost): LogicE
             });
             armed.set(unit.id, { state, cancels });
         }
+        retime();
     };
 
     /** Fires one hit as a chain of its own with its results, then re-arms timers */
@@ -1274,6 +1506,8 @@ export function createLogicEngine(logic: LogicDocument, host: LogicHost): LogicE
                 }
             }
             if (options.derive !== false) derive();
+            syncJobs();
+            scheduleTimed();
             arm();
             settle();
         },
@@ -1293,6 +1527,7 @@ export function createLogicEngine(logic: LogicDocument, host: LogicHost): LogicE
         },
         guard,
         refusal,
+        fire: (id, runKey) => fireJob(id, runKey),
         trace: () => JSON.parse(JSON.stringify(runs)) as LogicTraceRun[],
         clearTrace() {
             runs.length = 0;
@@ -1302,7 +1537,10 @@ export function createLogicEngine(logic: LogicDocument, host: LogicHost): LogicE
             stopped = true;
             effects?.stop();
             for (const cancel of debounced.values()) cancel();
-            for (const { cancels } of armed.values()) for (const cancel of cancels) cancel();
+            // durable jobs stay with the host: a stopped engine leaves them for the next start; in-memory timers end
+            for (const cancel of jobTimers.values()) cancel();
+            jobTimers.clear();
+            if (!host.jobs) for (const { cancels } of armed.values()) for (const cancel of cancels) cancel();
             debounced.clear();
             armed.clear();
         }
