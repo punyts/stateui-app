@@ -251,6 +251,29 @@ export function pageBrowser(host: Element, live?: LiveAdapter, scope?: string): 
     };
 }
 
+/**
+ * Waits until a registration's worker is active. `serviceWorker.ready` would wait only for a worker whose scope covers
+ * this page, so a worker in another folder would hang it; this follows the registration's own worker instead
+ */
+function activated(registration: ServiceWorkerRegistration): Promise<void> {
+    if (registration.active !== null) return Promise.resolve();
+    const worker = registration.installing ?? registration.waiting;
+    if (worker === null) return Promise.reject(new Error('the worker did not install'));
+    return new Promise((resolve, reject) => {
+        const watch = (): void => {
+            if (worker.state === 'activated') {
+                worker.removeEventListener('statechange', watch);
+                resolve();
+            } else if (worker.state === 'redundant') {
+                worker.removeEventListener('statechange', watch);
+                reject(new Error('the worker did not install'));
+            }
+        };
+        worker.addEventListener('statechange', watch);
+        watch();
+    });
+}
+
 /** The `push` browser effect: subscribes the window's browser to Web Push, or with `off` ends its subscription */
 async function pushSubscription(view: Window, asked: Record<string, JsonValue>): Promise<JsonValue> {
     const worker = asked['worker'];
@@ -273,7 +296,7 @@ async function pushSubscription(view: Window, asked: Record<string, JsonValue>):
     const permission = await notices.requestPermission();
     if (permission !== 'granted') throw new Error('the person did not allow notifications');
     const registration = await workers.register(url.href);
-    await workers.ready;
+    await activated(registration);
     const padded = key.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (key.length % 4)) % 4);
     const bytes = Uint8Array.from(view.atob(padded), (char) => char.charCodeAt(0));
     const subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes });
