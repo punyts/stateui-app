@@ -304,10 +304,10 @@ export const ERROR_CATALOG = {
     'SUI-LOGIC-CYCLE': { template: 'Logic at {path} feeds itself ({name}), so it would never settle' },
     'SUI-LOGIC-NODE-COMMAND': { template: 'Logic at {path} runs "{command}" on {target}, which {reason}' },
     'SUI-LOGIC-RUNS': { template: 'Logic at {path} must run on the server, not in the browser: {reason}' },
-    'SUI-LOGIC-TEXT-PATH': {
-        template: 'Value {target} at {path} is a text template, so it gives the path as text; use a record source (the key record with the path) to read the value there',
     'SUI-LOGIC-TIME': { template: 'Time at {path} is not valid: {reason}' },
     'SUI-LOGIC-CRON': { template: 'Schedule at {path} is not a cron expression: {reason}' },
+    'SUI-LOGIC-TEXT-PATH': {
+        template: 'Value {target} at {path} is a text template, so it gives the path as text; use a record source (the key record with the path) to read the value there',
         severity: 'warning'
     },
     'SUI-IMAGE-SHAPE': { template: 'Raster image at {path} is not valid: {reason}' },
