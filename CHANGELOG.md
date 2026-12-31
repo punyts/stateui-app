@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+
+- **The core runtime package's gate is 297,600 bytes.** The hard IP catalog's refusal codes and relay paths grew `core` to 297,058 bytes gzipped; the error catalog ships in `core` because validation needs it. Covered by `npm run build:runtime-bundle`.
 - **A request effect never calls an app's hard IP relay.** `isRelayPath` finds `/apps/<app>/hardip` and paths under it,
   however encoded or cased; `routeProblem` refuses such a route, `edgeCall` refuses a filled path of one, and
   `relayRequests` refuses one unless the call carries `hardIp: true`, which only `relayPrimitive` sets
