@@ -21,7 +21,7 @@ describe('generateLayoutBase', () => {
 
         // Assert
         expect(base).toContain(':host {\n    display: block;\n    container-type: var(--layout-contain, inline-size);\n}');
-        expect(base).toContain('[layout-host] {\n    display: block;\n    container-type: var(--layout-contain, inline-size);\n}');
+        expect(base).toContain('[layout-host] {\n    display: block;\n    container-type: var(--layout-contain, inline-size);\n    --layout-stacked-basis: initial;\n}');
     });
 
     it('should stack the children of a layout host without a layout as a column with the default gap, at low specificity', () => {
@@ -139,7 +139,7 @@ describe('generateLayoutSheet', () => {
         const sheet = generateLayoutSheet('row');
 
         // Assert
-        expect(sheet).toContain('[layout=row] > sui-node > [basis] {\n        flex-basis: attr(basis type(<length-percentage>));\n    }');
+        expect(sheet).toContain('[layout=row] > sui-node > [basis] {\n        flex-basis: var(--layout-stacked-basis, attr(basis type(<length-percentage>)));\n    }');
         expect(sheet).toContain('[layout=row] > sui-node > [min-width] {\n        min-width: attr(min-width type(<length-percentage>));\n    }');
         expect(sheet).toContain('[layout=row] > sui-node > [max-width] {\n        max-width: min(attr(max-width type(<length-percentage>)), 100%);\n    }');
         expect(generateLayoutSheet('column')).toContain('[layout=column] > sui-node > [min-width]');
