@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { cloneJson, isObject } from '../resolve/merge.js';
 import type { JsonObject, JsonValue } from '../types.js';
-import { createLogicEngine, nextCronText, parseCron, readLogic } from './index.js';
-import type { LogicDocument, LogicHost, LogicJob, LogicWrite } from './index.js';
+import { nextCronText, parseCron } from '../hardip/timer/index.js';
+import type { TimerJob } from '../hardip/timer/index.js';
+import { createLogicEngine, readLogic } from './index.js';
+import type { LogicDocument, LogicHost, LogicWrite } from './index.js';
 
 const T0 = Date.parse('2027-01-04T08:00:00Z');
 
@@ -16,9 +18,9 @@ function walk(state: JsonValue, path: string): JsonValue | undefined {
 }
 
 /** A host over plain JSON with durable jobs kept in a map, as a server keeps them */
-function jobsHost(initial: JsonObject, options: { stored?: Map<string, LogicJob> } = {}) {
+function jobsHost(initial: JsonObject, options: { stored?: Map<string, TimerJob> } = {}) {
     const state = { root: cloneJson(initial) as JsonValue };
-    const stored = options.stored ?? new Map<string, LogicJob>();
+    const stored = options.stored ?? new Map<string, TimerJob>();
     const clock = { now: T0 };
     const apply = (write: LogicWrite): void => {
         const steps = write.path.slice(2).split('.');
@@ -34,10 +36,10 @@ function jobsHost(initial: JsonObject, options: { stored?: Map<string, LogicJob>
     const host: LogicHost = {
         get: (path) => walk(state.root, path),
         commit: (writes) => writes.forEach(apply),
-        now: () => clock.now,
+        clock: { now: () => clock.now, wake: () => () => undefined },
         jobs: {
             sync: (jobs) => {
-                const keep = new Map<string, LogicJob>();
+                const keep = new Map<string, TimerJob>();
                 for (const job of jobs) {
                     const had = stored.get(job.id);
                     keep.set(job.id, had !== undefined && had.spec === job.spec ? had : job);
@@ -214,7 +216,7 @@ describe('createLogicEngine: durable jobs', () => {
         const timers: { ms: number; run: () => void }[] = [];
         const memory = jobsHost(DATA);
         const { jobs: _jobs, ...rest } = memory.host;
-        const engine = createLogicEngine(LOGIC, { ...rest, schedule: (ms, run) => (timers.push({ ms, run }), () => undefined) });
+        const engine = createLogicEngine(LOGIC, { ...rest, clock: { now: () => memory.clock.now, wake: (at, run) => (timers.push({ ms: at - memory.clock.now, run }), () => undefined) } });
 
         // Act
         engine.start();

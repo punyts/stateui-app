@@ -8,6 +8,7 @@ import type { JsonObject, JsonValue, Node } from '../types.js';
 import { FunctionTable, catalogOf } from '../functions/index.js';
 import type { FunctionCode } from '../functions/index.js';
 import { hostFunctions } from '../functions/fixtures/hostFunctions.js';
+import type { Clock } from '../hardip/timer/index.js';
 import { validateDocument } from '../validate/index.js';
 import {
     LOGIC_COMMAND_SHAPES,
@@ -1007,9 +1008,9 @@ function fakeClock() {
     let now = 0;
     let timers: { at: number; run: () => void; id: number }[] = [];
     let next = 0;
-    const schedule = (ms: number, run: () => void): (() => void) => {
+    const wake = (at: number, run: () => void): (() => void) => {
         const id = (next += 1);
-        timers.push({ at: now + ms, run, id });
+        timers.push({ at, run, id });
         return () => {
             timers = timers.filter((timer) => timer.id !== id);
         };
@@ -1025,7 +1026,8 @@ function fakeClock() {
         }
         now = until;
     };
-    return { schedule, advance, pending: () => timers.length };
+    const clock: Clock = { now: () => now, wake };
+    return { clock, advance, pending: () => timers.length };
 }
 
 describe('createLogicEngine: deriving rules at start', () => {
@@ -1862,7 +1864,7 @@ describe('createLogicEngine: timers', () => {
     it('should fire an after transition once its machine has stayed in from that long', () => {
         // Arrange
         const clock = fakeClock();
-        const memory = memoryHost({ app: { toast: { text: '' } } }, { schedule: clock.schedule });
+        const memory = memoryHost({ app: { toast: { text: '' } } }, { clock: clock.clock });
         const engine = createLogicEngine(TOAST, memory.host);
         engine.start();
 
@@ -1882,7 +1884,7 @@ describe('createLogicEngine: timers', () => {
     it('should cancel an after timer when its machine leaves the state', () => {
         // Arrange
         const clock = fakeClock();
-        const memory = memoryHost({ app: { toast: { text: '' } } }, { schedule: clock.schedule });
+        const memory = memoryHost({ app: { toast: { text: '' } } }, { clock: clock.clock });
         const engine = createLogicEngine(TOAST, memory.host);
         engine.start();
         userChange(memory, engine, '$.app.toast.text', 'Saved');
@@ -1899,7 +1901,7 @@ describe('createLogicEngine: timers', () => {
     it('should read an after expression each time its machine enters from, and leave it unarmed when it is no number', () => {
         // Arrange: a leap starts at a time of the run's own, kept in data
         const clock = fakeClock();
-        const memory = memoryHost({ data: { wait: 400 } }, { schedule: clock.schedule });
+        const memory = memoryHost({ data: { wait: 400 } }, { clock: clock.clock });
         const logic = {
             machines: {
                 run: {
@@ -1935,7 +1937,7 @@ describe('createLogicEngine: timers', () => {
 
     it('should arm an after timer on start for the state a machine is already in', () => {
         const clock = fakeClock();
-        const memory = memoryHost({ app: { toast: { text: 'Old', phase: 'shown' } } }, { schedule: clock.schedule });
+        const memory = memoryHost({ app: { toast: { text: 'Old', phase: 'shown' } } }, { clock: clock.clock });
         const engine = createLogicEngine(TOAST, memory.host);
 
         engine.start();
@@ -1947,7 +1949,7 @@ describe('createLogicEngine: timers', () => {
     it('should fire a debounced trigger once after the changes stop, with the last value', () => {
         // Arrange
         const clock = fakeClock();
-        const memory = memoryHost({ app: { search: '' }, data: { searches: 0, last: '' } }, { schedule: clock.schedule });
+        const memory = memoryHost({ app: { search: '' }, data: { searches: 0, last: '' } }, { clock: clock.clock });
         const logic = {
             rules: {
                 search: {
@@ -1979,7 +1981,7 @@ describe('createLogicEngine: timers', () => {
 
     it('should cancel its timers when stopped', () => {
         const clock = fakeClock();
-        const memory = memoryHost({ app: { toast: { text: '' } } }, { schedule: clock.schedule });
+        const memory = memoryHost({ app: { toast: { text: '' } } }, { clock: clock.clock });
         const engine = createLogicEngine(TOAST, memory.host);
         engine.start();
         userChange(memory, engine, '$.app.toast.text', 'Saved');

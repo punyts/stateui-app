@@ -1,17 +1,10 @@
 import type { RouteScreens } from '../route/index.js';
 import type { FunctionEntry } from '../functions/types.js';
 import type { JsonObject, JsonValue } from '../types.js';
+import type { Clock } from '../hardip/timer/clock.js';
+import type { TimerJob } from '../hardip/timer/jobs.js';
 
 export { LOGIC_ORIGIN } from '../types.js';
-
-/**
- * The longest delay of a `debounce` trigger, and of an `after` timer held in memory (a host without durable jobs, such
- * as a browser): 24 hours
- */
-export const MAX_DELAY = 24 * 60 * 60 * 1000;
-
-/** The longest delay of an `after` transition on a host with durable jobs (`LogicHost.jobs`): 366 days */
-export const MAX_JOB_DELAY = 366 * 24 * 60 * 60 * 1000;
 
 /** The longest chain: writes of a transition that trigger more transitions, at most this many levels deep */
 export const MAX_CHAIN_DEPTH = 8;
@@ -574,15 +567,16 @@ export interface LogicHost {
     failed?(failure: LogicFailure): void;
     /** A new record key; it must not be integer-like */
     newKey?(): string;
-    /** Runs `run` after `ms` milliseconds; returns the function that cancels it. Without it timers never fire */
-    schedule?(ms: number, run: () => void): () => void;
+    /**
+     * The node's clock (the timer primitive's adapter): the time, and the wake-ups of debounce and in-memory timers.
+     * Without it timers never fire and the time is `Date.now`
+     */
+    clock?: Clock;
     /**
      * Durable timers: with it `after`, `at` and `every` are kept as jobs, which the host fires through
-     * `LogicEngine.fire` (a server). Without it they run on `schedule` while within `MAX_DELAY`
+     * `LogicEngine.fire` (a server). Without it they are held in memory on `clock` (`MemoryTimers`)
      */
     jobs?: LogicJobs;
-    /** The clock, epoch milliseconds; `Date.now` without it */
-    now?(): number;
     /** The document's screens, which `navigate` moves `$.route` between; without it every `navigate` fails */
     screens?(): RouteScreens | undefined;
     /** Loads another page of the app's origin (`navigate` with a `/…` target); without it such a `navigate` fails */
@@ -614,35 +608,15 @@ export interface LogicHost {
     guard?(change: LogicChange): string | undefined;
 }
 
-/**
- * A durable timer of the logic (`LogicHost.jobs`): an `after` transition armed in its `from` state, an `at` time or
- * an `every` schedule. The host keeps it, fires it when it is due (`LogicEngine.fire`), at least once, and for
- * `every` keeps it for its next time
- */
-export interface LogicJob {
-    /** `<unit id>#<transition index>`, then `@<captured values as JSON>` for a record field's `at`: unique in the logic */
-    id: string;
-    kind: 'after' | 'at' | 'every';
-    /** When it is due, epoch milliseconds */
-    due: number;
-    /** The cron expression of an `every` job, from which the host computes its next time (`nextCronText`) */
-    every?: string;
-    /**
-     * What the due time was computed from: a stored job with the same id and spec keeps its own due time when the logic
-     * starts again (an `after` keeps counting across a restart; a fired `at` stays done)
-     */
-    spec: string;
-}
-
 /** Where a host keeps the logic's durable timers; its calls may store asynchronously, in the order they were made */
 export interface LogicJobs {
     /**
      * At start: the jobs the logic wants. The host keeps each it has with the same id and spec as it is (due, done or
      * not), adds or replaces the others, and drops the jobs not listed
      */
-    sync(jobs: readonly LogicJob[]): void;
+    sync(jobs: readonly TimerJob[]): void;
     /** Adds a job, or replaces the one with its id */
-    set(job: LogicJob): void;
+    set(job: TimerJob): void;
     /** Drops a job */
     drop(id: string): void;
 }

@@ -23,3 +23,4 @@ export {
 } from './theme/index.js';
 export type { MediaQueryLike, SystemHooks, ThemeStore } from './theme/index.js';
 export { streamCompressor, webpCodec } from './images/index.js';
+export { browserClock } from './hardip/timer/index.js';

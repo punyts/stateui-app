@@ -4,8 +4,6 @@ export type { CommandContext } from './commands.js';
 export { createLogicIndex } from './documentIndex.js';
 export type { LogicIndex, LogicIndexScreens } from './documentIndex.js';
 export { createLogicEngine, logicRunOrder } from './engine.js';
-export { nextCron, nextCronText, parseCron } from './cron.js';
-export type { Cron } from './cron.js';
 export type { LogicEngine, LogicUnitPlace } from './engine.js';
 export { expressionPaths } from './writtenPaths.js';
 export { MAX_TABLE_VALUES, OTHER_VALUE, buildTable, clearBuiltTables, lookupTable, tableColumns } from './table.js';
@@ -28,8 +26,6 @@ export {
     LOGIC_ORIGIN,
     LOGIC_SIDES,
     MAX_CHAIN_DEPTH,
-    MAX_DELAY,
-    MAX_JOB_DELAY,
     NOTICE_MAX_TO,
     MAX_EFFECT_CACHE,
     MAX_STREAM_EVENTS,
@@ -50,7 +46,6 @@ export type {
     LogicDocument,
     LogicFailure,
     LogicHost,
-    LogicJob,
     LogicJobs,
     LogicNotice,
     LogicBadge,

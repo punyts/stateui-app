@@ -10,6 +10,7 @@ import type { LeaveAdapter } from '../../core/route/index.js';
 import { metadataPaths } from '../../core/meta/metadataPaths.js';
 import { LOCALE_ORIGIN } from '../locale/origin.js';
 import { installBrowserLogic } from './browserLogic.js';
+import { browserClock } from '../hardip/timer/browserClock.js';
 import { isRoutePath, writeRoute } from './screens.js';
 import type { AppDocument, JsonValue, Node } from '../../core/types.js';
 
@@ -162,10 +163,7 @@ export function startBrowserLogic(options: BrowserLogicOptions): (() => void) | 
         initial: index.initial,
         records: index.records,
         notify: (name, payload) => options.raise(`${NOTIFY_PREFIX}${name}`, payload),
-        schedule(ms, run) {
-            const timer = setTimeout(run, ms);
-            return () => clearTimeout(timer);
-        },
+        clock: browserClock(),
         failed(failure) {
             report.error('Logic failed', { kind: failure.kind, name: failure.name, from: failure.from, command: failure.command, reason: failure.reason });
             options.raise(LOGIC_FAILED_EVENT, { ...failure } as unknown as JsonValue);

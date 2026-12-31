@@ -14,8 +14,10 @@ import type { BuiltTable, TableHit } from './table.js';
 import { LogicError, condition, evaluate, resolvePath, resolveValue } from './values.js';
 import type { Scope } from './values.js';
 import { WorkingCopy, covers, placed, within } from './working.js';
-import { MAX_CHAIN_DEPTH, MAX_DELAY, MAX_JOB_DELAY } from './types.js';
-import { nextCronText } from './cron.js';
+import { MAX_CHAIN_DEPTH } from './types.js';
+import { afterCap, atDue, everyDue } from '../hardip/timer/due.js';
+import type { TimerJob } from '../hardip/timer/jobs.js';
+import { MemoryTimers } from '../hardip/timer/memoryTimers.js';
 import { ROUTE_PATH } from '../route/index.js';
 import { cloneJson, isObject } from '../resolve/merge.js';
 import type {
@@ -27,7 +29,6 @@ import type {
     LogicFailure,
     LogicFireOutcome,
     LogicHost,
-    LogicJob,
     LogicMachine,
     LogicResult,
     LogicTable,
@@ -478,7 +479,7 @@ function previousAt(at: string, change: LogicChange, current: JsonValue | undefi
  * A trigger path may be a node reference (`#addBook.pressed`). The host resolves it (`LogicHost.resolve`) when the
  * engine is made and again when the screen shown (`$.route.screen`) changes; see `resolveReferences` below.
  *
- * Time comes from the host (`schedule`). A `debounce` trigger restarts its timer on each matching change and fires
+ * Time comes from the host's clock (`LogicHost.clock`, the timer primitive's `Clock`). A `debounce` trigger restarts its timer on each matching change and fires
  * with the last one. An `after` transition is armed while its machine is in `from`: the engine compares each machine's
  * state with the state its timers were armed for after every start, change, timer and answer, and re-arms when it
  * moved. A timer that fires checks the machine's state again
@@ -1106,7 +1107,7 @@ export function createLogicEngine(logic: LogicDocument, host: LogicHost): LogicE
         debounced.get(key)?.();
         // The pattern that matched: a trigger reference may resolve to another path by the time the timer fires
         const source = (unit.patterns[hit.index] as PathPattern).source;
-        const cancel = host.schedule?.(ms, () => {
+        const cancel = host.clock?.wake(host.clock.now() + ms, () => {
             debounced.delete(key);
             if (stopped) return;
             const state = stateOf(unit);
@@ -1194,47 +1195,21 @@ export function createLogicEngine(logic: LogicDocument, host: LogicHost): LogicE
         }
     };
 
-    const clock = (): number => host.now?.() ?? Date.now();
+    const clock = (): number => host.clock?.now() ?? Date.now();
     /** Each job set since start, by id, with the spec it was set with; a timed trigger that gives the same spec again is left alone */
     const jobSpecs = new Map<string, string>();
-    /** The in-memory timers of jobs on a host without durable jobs, by job id */
-    const jobTimers = new Map<string, () => void>();
+    /** The jobs held in memory on a host without durable jobs (the timer primitive's `MemoryTimers`) */
+    const memoryTimers = host.clock && !host.jobs ? new MemoryTimers(host.clock) : undefined;
 
-    /** Places a job: kept by the host's durable jobs, or on `schedule` while it is due within `MAX_DELAY` */
-    const place = (job: LogicJob): void => {
+    /** Places a job: kept by the host's durable jobs, or in memory on the host's clock */
+    const place = (job: TimerJob): void => {
         jobSpecs.set(job.id, job.spec);
-        if (host.jobs) {
-            host.jobs.set(job);
-            return;
-        }
-        jobTimers.get(job.id)?.();
-        jobTimers.delete(job.id);
-        const wait = Math.max(0, job.due - clock());
-        if (!host.schedule) return;
-        // a job further out than a timer may wait comes back after MAX_DELAY, while the logic still has it
-        if (wait > MAX_DELAY) {
-            const cancel = host.schedule(MAX_DELAY, () => {
-                jobTimers.delete(job.id);
-                if (jobSpecs.get(job.id) === job.spec) place(job);
-            });
-            jobTimers.set(job.id, cancel);
-            return;
-        }
-        const cancel = host.schedule(wait, () => {
-            jobTimers.delete(job.id);
-            fireJob(job.id, `${job.id}:${job.due}`, job.due);
-            // an `every` that keeps its schedule takes its next time
-            if (job.every !== undefined && jobSpecs.get(job.id) === job.spec) {
-                const next = nextCronText(job.every, Math.max(clock(), job.due));
-                if (next !== undefined) place({ ...job, due: next });
-            }
-        });
-        jobTimers.set(job.id, cancel);
+        if (host.jobs) host.jobs.set(job);
+        else memoryTimers?.set(job, (due, run) => void fireJob(due.id, run, due.due));
     };
     const unplace = (id: string): void => {
         jobSpecs.delete(id);
-        jobTimers.get(id)?.();
-        jobTimers.delete(id);
+        memoryTimers?.drop(id);
         host.jobs?.drop(id);
     };
 
@@ -1243,12 +1218,7 @@ export function createLogicEngine(logic: LogicDocument, host: LogicHost): LogicE
         `${unit.id}#${index}${captured !== undefined && captured.length > 0 ? `@${JSON.stringify(captured)}` : ''}`;
 
     /** A time as `at` reads it: an ISO date-time, or epoch milliseconds */
-    const timeOf = (value: JsonValue | undefined): number | undefined => {
-        if (typeof value === 'number') return Number.isFinite(value) ? value : undefined;
-        if (typeof value !== 'string') return undefined;
-        const ms = Date.parse(value);
-        return Number.isFinite(ms) ? ms : undefined;
-    };
+    const timeOf = atDue;
 
     /** The concrete paths a record field's `at` names (`$.data.reminders.{id}.due`), with the captured values in order */
     const expand = (source: string): { path: string; captured: string[] }[] => {
@@ -1273,14 +1243,14 @@ export function createLogicEngine(logic: LogicDocument, host: LogicHost): LogicE
     };
 
     /** The jobs an `at` or `every` transition wants now */
-    const timedJobs = (unit: Unit, index: number, transition: LogicTransition): LogicJob[] => {
+    const timedJobs = (unit: Unit, index: number, transition: LogicTransition): TimerJob[] => {
         const { at, every } = transition.when;
         if (every !== undefined) {
-            const due = nextCronText(every, clock());
+            const due = everyDue(every, clock());
             return due === undefined ? [] : [{ id: jobIdOf(unit, index), kind: 'every', due, every, spec: `every:${every}` }];
         }
         if (at === undefined) return [];
-        const job = (due: number | undefined, captured?: string[]): LogicJob[] => (due === undefined ? [] : [{ id: jobIdOf(unit, index, captured), kind: 'at', due, spec: `at:${due}` }]);
+        const job = (due: number | undefined, captured?: string[]): TimerJob[] => (due === undefined ? [] : [{ id: jobIdOf(unit, index, captured), kind: 'at', due, spec: `at:${due}` }]);
         const whole = /^\{\{([\s\S]+)\}\}$/.exec(at.trim());
         if (whole) {
             try {
@@ -1295,13 +1265,14 @@ export function createLogicEngine(logic: LogicDocument, host: LogicHost): LogicE
     };
 
     /** The `after` job of a machine transition armed in `state`, or nothing when its delay is not a number */
-    const afterJob = (unit: Unit, index: number, transition: LogicTransition, state: string | undefined): { job: LogicJob; ms: number } | undefined => {
+    const afterJob = (unit: Unit, index: number, transition: LogicTransition, state: string | undefined): { job: TimerJob; ms: number } | undefined => {
         const after = transition.when.after;
         if (after === undefined || transition.from !== state) return undefined;
         let ms: number;
         // a timer held in memory waits at most MAX_DELAY; a durable job up to MAX_JOB_DELAY
+        const cap = afterCap(host.jobs !== undefined);
         if (typeof after === 'number') {
-            if (after > (host.jobs ? MAX_JOB_DELAY : MAX_DELAY)) return undefined;
+            if (after > cap) return undefined;
             ms = after;
         }
         else {
@@ -1312,7 +1283,7 @@ export function createLogicEngine(logic: LogicDocument, host: LogicHost): LogicE
                 unitFailed(unit, { ...fromOf(state), reason: (error as Error).message });
                 return undefined;
             }
-            if (typeof value !== 'number' || !Number.isFinite(value) || value > (host.jobs ? MAX_JOB_DELAY : MAX_DELAY)) return undefined;
+            if (typeof value !== 'number' || !Number.isFinite(value) || value > cap) return undefined;
             ms = Math.max(0, Math.round(value));
         }
         return { job: { id: jobIdOf(unit, index), kind: 'after', due: clock() + ms, spec: `after:${state ?? ''}:${ms}` }, ms };
@@ -1325,7 +1296,7 @@ export function createLogicEngine(logic: LogicDocument, host: LogicHost): LogicE
      * come or gone. A job whose spec is unchanged is left as it is
      */
     const retime = (): void => {
-        if (stopped || timedUnits.length === 0 || (!host.jobs && !host.schedule)) return;
+        if (stopped || timedUnits.length === 0 || (!host.jobs && !host.clock)) return;
         for (const unit of timedUnits) {
             unit.transitions.forEach((transition, index) => {
                 if (transition.when.at === undefined) return;
@@ -1345,7 +1316,7 @@ export function createLogicEngine(logic: LogicDocument, host: LogicHost): LogicE
     const syncJobs = (): void => {
         const jobs = host.jobs;
         if (!jobs) return;
-        const wanted: LogicJob[] = [];
+        const wanted: TimerJob[] = [];
         for (const unit of units) {
             if (unit.machine && unit.transitions.some((transition) => transition.when.after !== undefined)) {
                 const state = stateOf(unit);
@@ -1373,7 +1344,7 @@ export function createLogicEngine(logic: LogicDocument, host: LogicHost): LogicE
 
     /** Places the `at` and `every` jobs on a host without durable jobs, at start */
     const scheduleTimed = (): void => {
-        if (host.jobs || !host.schedule) return;
+        if (host.jobs || !host.clock) return;
         for (const unit of timedUnits) unit.transitions.forEach((transition, index) => timedJobs(unit, index, transition).forEach(place));
     };
 
@@ -1440,7 +1411,7 @@ export function createLogicEngine(logic: LogicDocument, host: LogicHost): LogicE
 
     /** Re-arms the `after` timers of every machine whose state moved since they were armed */
     const arm = (): void => {
-        if (stopped || (!host.schedule && !host.jobs)) return;
+        if (stopped || (!host.clock && !host.jobs)) return;
         for (const unit of units) {
             if (!unit.machine || !unit.transitions.some((transition) => transition.when.after !== undefined)) continue;
             const state = stateOf(unit);
@@ -1457,7 +1428,7 @@ export function createLogicEngine(logic: LogicDocument, host: LogicHost): LogicE
                     return;
                 }
                 const { ms } = armedJob;
-                const cancel = host.schedule?.(ms, () => {
+                const cancel = host.clock?.wake(host.clock.now() + ms, () => {
                     if (stopped || stateOf(unit) !== state) return;
                     armed.delete(unit.id);
                     const scope: Scope = { read: (path) => host.get(path), captures: {}, functions, call, resolve };
@@ -1617,8 +1588,7 @@ export function createLogicEngine(logic: LogicDocument, host: LogicHost): LogicE
             effects?.stop();
             for (const cancel of debounced.values()) cancel();
             // durable jobs stay with the host: a stopped engine leaves them for the next start; in-memory timers end
-            for (const cancel of jobTimers.values()) cancel();
-            jobTimers.clear();
+            memoryTimers?.clear();
             if (!host.jobs) for (const { cancels } of armed.values()) for (const cancel of cancels) cancel();
             debounced.clear();
             armed.clear();
