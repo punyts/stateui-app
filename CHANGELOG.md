@@ -1,6 +1,20 @@
 # Changelog
 
 ## Unreleased
+- **`CallRefused` takes a catalog code.** Breaking. `new CallRefused(code, details)` builds its message with
+  `buildError` from the catalog, so a refusal names paths, names and limits, never values (no answer status, provider
+  text, URL or record key in the message). `code` and `status` (the API's answer status) are fields, and `shown()`
+  gives `{ code, message, status? }` for a route; a failed effect's `error.value` is that. New codes: `SUI-HTTP-ADDRESS`,
+  `-REDIRECT`, `-STATUS`, `-ANSWER`, `-ANSWER-LIST`, `-SIZE`, `-TIMEOUT`, `-FAILED`, `-REPLACED`, `-SCOPE`, `-PARAM`,
+  `-REQUEST`, `-MAP`, `-FEED`, `-SIGN-IN`, `-SIGN-IN-REFUSED`, `-UNKNOWN`, `-MISSING`, `-MANAGE`, `-OFF`, `-NODE`,
+  `-CONNECTION`, `-ENDPOINT`, `-HOOK`, `-COUNT`, `-LEAVE`, `-FORM`; `SUI-RUN-RATE`; `SUI-MAIL-REQUEST`, `-RECIPIENT`,
+  `-SEND`; `SUI-ASK-REQUEST`, `-PROMPT`, `-MODEL`, `-BUDGET`, `-FAILED`, `-ANSWER`; `SUI-RENDER-REQUEST`, `-FAILED`,
+  `-KEEP`; `SUI-MEDIA-FILE`; `SUI-HISTORY-REQUEST`, `-DATA` (new prefixes `SUI-MAIL`, `SUI-ASK`, `SUI-RENDER`,
+  `SUI-HISTORY`). `directRefusal(connection)` gives the first `SUI-HTTP-DIRECT-SECRET` as a refusal, and
+  `signInRefused(status, error)` a token endpoint's refusal naming only an RFC 6749 error code. `feedEveryProblem`,
+  `readRenderRequest` and the media link reasons are phrases for a `{reason}`. Fix: `delivery.test.ts` typechecks.
+  Tests: `src/core/hardip/http/address.test.ts`, `direct.test.ts`, `feed.test.ts`, `mapping.test.ts`,
+  `src/core/errors/errors.test.ts`.
 - **A stacked row's items drop their basis.** Fix: a row that `collapseBelow` stacks into a column gave each item
   its `basis` as a height, so a list beside a reader (`basis: 24rem`) became a 24rem-high box that scrolled on a phone
   with the screen empty below it. The stacked row sets `--layout-stacked-basis: auto` for its own items; each layout

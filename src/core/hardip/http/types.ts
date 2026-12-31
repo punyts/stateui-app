@@ -1,3 +1,6 @@
+import { buildError } from '../../errors/buildError.js';
+import type { ErrorCode } from '../../errors/catalog.js';
+import type { ErrorDetails } from '../../errors/types.js';
 import type { SignedRequest } from '../crypto/signatures.js';
 
 /** How a connection signs in to its API; the secret parts are kept apart, on the edge */
@@ -155,8 +158,33 @@ export function templateNames(template: string): string[] {
     return [...template.matchAll(/\{([^{}]*)\}/g)].map((match) => match[1] as string).filter((name) => !name.startsWith('secret.') && name !== APP_PAGE);
 }
 
-/** A call refused before it went out, or an answer that broke a limit: its message is safe to show the app's owner */
-export class CallRefused extends Error {}
+/** What a refusal carries beside its code: the names, paths and limits its message names, and the API's answer status */
+export interface RefusalDetails extends ErrorDetails {
+    /** The status the API answered, when the refusal is about it: shown to the person, never in the message */
+    readonly status?: number;
+}
+
+/**
+ * A call refused before it went out, or an answer that broke a limit. Its message is the catalog's template for
+ * `code` (`buildError`), filled with names, paths and limits, never values, so it is safe to show and to log.
+ * `status` keeps the API's answer status for the person to see
+ */
+export class CallRefused extends Error {
+    readonly code: ErrorCode;
+    readonly status?: number;
+
+    constructor(code: ErrorCode, details: RefusalDetails = {}) {
+        super(buildError(code, details).message);
+        this.name = 'CallRefused';
+        this.code = code;
+        if (details.status !== undefined) this.status = details.status;
+    }
+
+    /** What a route shows of the refusal: its code, message and the API's status, when there is one */
+    shown(): { readonly code: ErrorCode; readonly message: string; readonly status?: number } {
+        return { code: this.code, message: this.message, ...(this.status !== undefined && { status: this.status }) };
+    }
+}
 
 /** One call out, as a transport sends it: the URL already checked by the core */
 export interface HttpCall {

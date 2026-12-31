@@ -6,7 +6,7 @@ export function fill(template: string, params: Readonly<Record<string, unknown>>
     if (template.includes(`{${APP_PAGE}}`)) return fillPage(template, params, encode);
     return template.replace(/\{([A-Za-z_][A-Za-z0-9_]*)\}/g, (_mark, name: string) => {
         const value = params[name];
-        if (value === undefined || value === null || typeof value === 'object') throw new CallRefused(`The request has no param "${name}".`);
+        if (value === undefined || value === null || typeof value === 'object') throw new CallRefused('SUI-HTTP-PARAM', { name });
         return encode(String(value));
     });
 }
@@ -18,8 +18,8 @@ export function fill(template: string, params: Readonly<Record<string, unknown>>
 function fillPage(template: string, params: Readonly<Record<string, unknown>>, encode: (value: string) => string): string {
     const mark = `{${APP_PAGE}}`;
     const page = params[APP_PAGE];
-    if (typeof page !== 'string') throw new CallRefused(`Only an app that runs has a page to come back to: ${mark} is filled when an app calls.`);
-    if (!template.startsWith(mark) || template.indexOf(mark, 1) >= 0) throw new CallRefused(`${mark} starts a value, once.`);
+    if (typeof page !== 'string') throw new CallRefused('SUI-HTTP-REQUEST', { reason: `only an app that runs has a page to come back to: ${mark} is filled when an app calls` });
+    if (!template.startsWith(mark) || template.indexOf(mark, 1) >= 0) throw new CallRefused('SUI-HTTP-REQUEST', { reason: `${mark} starts a value, once` });
     const rest = fill(template.slice(mark.length), params, encode);
     const base = new URL(page);
     let url: URL | undefined;
@@ -29,7 +29,7 @@ function fillPage(template: string, params: Readonly<Record<string, unknown>>, e
         url = undefined;
     }
     if (url === undefined || !/^([/?#]|$)/.test(rest) || url.origin !== base.origin || !(url.pathname === base.pathname || url.pathname.startsWith(`${base.pathname}/`))) {
-        throw new CallRefused(`What follows ${mark} stays on the app's page: /screens/<name>, a query or nothing.`);
+        throw new CallRefused('SUI-HTTP-REQUEST', { reason: `what follows ${mark} stays on the app's page: /screens/<name>, a query or nothing` });
     }
     return url.href;
 }
@@ -40,7 +40,7 @@ export function fillBody(template: unknown, params: Readonly<Record<string, unkn
         const whole = /^\{([A-Za-z_][A-Za-z0-9_]*)\}$/.exec(template);
         if (whole !== null) {
             const value = params[whole[1] as string];
-            if (value === undefined) throw new CallRefused(`The request has no param "${whole[1]}".`);
+            if (value === undefined) throw new CallRefused('SUI-HTTP-PARAM', { name: whole[1] as string });
             return value;
         }
         return fill(template, params);
@@ -56,13 +56,13 @@ export function urlOf(connection: Pick<HttpConnection, 'baseUrl'>, endpoint: End
     // A param of `.` or `..` would climb out of the endpoint's path (encoding leaves dots as they are): refused
     const path = fill(endpoint.path, params, (value) => {
         const encoded = encodeURIComponent(value);
-        if (/^\.{1,2}$/.test(encoded)) throw new CallRefused('A path param may not be . or ..');
+        if (/^\.{1,2}$/.test(encoded)) throw new CallRefused('SUI-HTTP-REQUEST', { reason: 'a path param is not . or ..' });
         return encoded;
     });
     const basePath = base.pathname.replace(/\/+$/, '');
     const url = new URL(base.origin + basePath + path + base.search);
-    if (url.origin !== base.origin) throw new CallRefused('An endpoint may only call its connection\'s own host.');
-    if (basePath !== '' && url.pathname !== basePath && !url.pathname.startsWith(`${basePath}/`)) throw new CallRefused('An endpoint may only call under its connection\'s base path.');
+    if (url.origin !== base.origin) throw new CallRefused('SUI-HTTP-SCOPE', { reason: "an endpoint calls only its connection's own host" });
+    if (basePath !== '' && url.pathname !== basePath && !url.pathname.startsWith(`${basePath}/`)) throw new CallRefused('SUI-HTTP-SCOPE', { reason: "an endpoint calls only under its connection's base path" });
     for (const [key, value] of Object.entries(endpoint.query ?? {})) url.searchParams.set(key, fill(value, params));
     return url;
 }
@@ -87,7 +87,7 @@ export const secretNames = (template: string): string[] => [...template.matchAll
 export function fillHeader(template: string, params: Readonly<Record<string, unknown>>, secrets: CallSecrets, connection: Pick<HttpConnection, 'name'>): string {
     const withSecrets = template.replace(/\{secret\.([A-Za-z0-9_-]+)\}/g, (_mark, name: string) => {
         const value = name === 'key' ? secrets.key : secrets.named(name);
-        if (value === undefined) throw new CallRefused(`The connection "${connection.name}" has no secret "${name}" yet.`);
+        if (value === undefined) throw new CallRefused('SUI-HTTP-SIGN-IN', { name: connection.name, reason: `it has no secret "${name}" yet` });
         // A secret's braces must not be read as a param
         return value.replace(/[{}]/g, (brace) => (brace === '{' ? '\u0000' : '\u0001'));
     });
@@ -96,11 +96,11 @@ export function fillHeader(template: string, params: Readonly<Record<string, unk
 
 /** A media body's bytes: the file its place names, the key filled from the params */
 async function mediaBodyOf(body: MediaBody, params: Readonly<Record<string, unknown>>, media: MediaStore | undefined): Promise<{ readonly body: Uint8Array; readonly type: string }> {
-    if (media === undefined) throw new CallRefused('This node cannot send a stored file.');
+    if (media === undefined) throw new CallRefused('SUI-HTTP-NODE', { reason: 'send a stored file' });
     const key = fill(body.key, params);
-    if (!/^[A-Za-z0-9_-]{1,200}$/.test(key)) throw new CallRefused('The key of the file to send is not a record key.');
+    if (!/^[A-Za-z0-9_-]{1,200}$/.test(key)) throw new CallRefused('SUI-MEDIA-FILE', { reason: 'the key of the file to send is not a record key' });
     const file = await media.file({ dataset: body.dataset, key, field: body.field });
-    if (file === undefined) throw new CallRefused(`There is no file at ${body.dataset}.${key}.${body.field}.`);
+    if (file === undefined) throw new CallRefused('SUI-MEDIA-FILE', { reason: `the record of ${body.dataset} has no file in ${body.field}` });
     return { body: file.bytes, type: file.type };
 }
 
@@ -112,7 +112,7 @@ export async function bodyOf(endpoint: Endpoint, params: Readonly<Record<string,
     if (kind === 'text') return { body: fill(typeof endpoint.body === 'string' ? endpoint.body : JSON.stringify(endpoint.body), params), type: 'text/plain; charset=utf-8' };
     const filled = fillBody(endpoint.body, params);
     if (kind === 'form') {
-        if (filled === null || typeof filled !== 'object' || Array.isArray(filled)) throw new CallRefused('A form body is an object of fields.');
+        if (filled === null || typeof filled !== 'object' || Array.isArray(filled)) throw new CallRefused('SUI-HTTP-REQUEST', { reason: 'a form body is an object of fields' });
         const form = new URLSearchParams();
         for (const [key, value] of Object.entries(filled as Record<string, unknown>)) if (value !== undefined && value !== null) form.set(key, typeof value === 'object' ? JSON.stringify(value) : String(value));
         return { body: form.toString(), type: 'application/x-www-form-urlencoded' };
@@ -144,11 +144,11 @@ export async function prepareCall(
     for (const [name, template] of Object.entries({ ...connection.headers, ...endpoint.headers })) headers[name] = fillHeader(template, params, secrets, connection);
     const auth = connection.auth;
     if (auth.kind === 'key') {
-        if (secrets.key === undefined) throw new CallRefused(`The connection "${connection.name}" has no key yet.`);
+        if (secrets.key === undefined) throw new CallRefused('SUI-HTTP-SIGN-IN', { name: connection.name, reason: 'it has no key yet' });
         if (auth.in === 'header') headers[auth.name] = (auth.prefix ?? '') + secrets.key;
         else url.searchParams.set(auth.name, secrets.key);
     } else if (auth.kind === 'oauth-client' || auth.kind === 'oauth-code') {
-        if (secrets.bearer === undefined) throw new CallRefused(`The connection "${connection.name}" is not signed in.`);
+        if (secrets.bearer === undefined) throw new CallRefused('SUI-HTTP-SIGN-IN', { name: connection.name, reason: 'it is not signed in' });
         headers['Authorization'] = `Bearer ${secrets.bearer}`;
     }
     const body = await bodyOf(endpoint, params, options.media);

@@ -41,7 +41,7 @@ function csvRows(text: string): string[][] {
 
 /** The value of one page's answer: JSON, text or CSV records by the endpoint's `answer` */
 export function pageValue(endpoint: Endpoint, answer: HttpAnswer): unknown {
-    if (answer.status < 200 || answer.status >= 300) throw new CallRefused(`The API answered ${answer.status}.`);
+    if (answer.status < 200 || answer.status >= 300) throw new CallRefused('SUI-HTTP-STATUS', { status: answer.status });
     const kind = endpoint.answer ?? 'json';
     if (kind === 'text' || kind === 'media') return answer.body;
     if (kind === 'csv') {
@@ -53,7 +53,7 @@ export function pageValue(endpoint: Endpoint, answer: HttpAnswer): unknown {
         try {
             return answer.body.trim() === '' ? null : JSON.parse(answer.body);
         } catch {
-            throw new CallRefused('The API answered JSON that does not parse.');
+            throw new CallRefused('SUI-HTTP-ANSWER', { reason: 'its JSON does not parse' });
         }
     }
     return answer.body;
@@ -62,7 +62,7 @@ export function pageValue(endpoint: Endpoint, answer: HttpAnswer): unknown {
 /** The records of one page's value: at the endpoint's `records` path (a CSV answer is its records) */
 export function pageRecords(endpoint: Endpoint, value: unknown): unknown[] {
     const at = endpoint.answer === 'csv' && (endpoint.records ?? '') === '' ? value : valueAt(value, endpoint.records);
-    if (!Array.isArray(at)) throw new CallRefused(`The answer has no list at "${endpoint.records ?? ''}".`);
+    if (!Array.isArray(at)) throw new CallRefused('SUI-HTTP-ANSWER-LIST', { path: endpoint.records ?? '' });
     return at;
 }
 
@@ -90,9 +90,21 @@ export function answerOf(endpoint: Endpoint, answers: HttpAnswer | readonly Http
 
 /** A media answer's bytes kept in the workspace's media store: their media record, which names them by hash */
 export async function keptMedia(endpoint: Endpoint, answer: HttpAnswer, media: MediaStore | undefined): Promise<Record<string, unknown>> {
-    if (answer.status < 200 || answer.status >= 300) throw new CallRefused(`The API answered ${answer.status}.`);
-    if (media === undefined) throw new CallRefused('This node cannot keep an answer as a file.');
+    if (answer.status < 200 || answer.status >= 300) throw new CallRefused('SUI-HTTP-STATUS', { status: answer.status });
+    if (media === undefined) throw new CallRefused('SUI-HTTP-NODE', { reason: 'keep an answer as a file' });
     const kept = await media.keep(endpoint.name, answer.bytes ?? new TextEncoder().encode(answer.body));
-    if (kept.kind !== 'kept') throw new CallRefused(`The answer was not kept: ${kept.kind}.`);
+    if (kept.kind !== 'kept') throw new CallRefused('SUI-HTTP-ANSWER', { reason: `it was not kept (${kept.kind})` });
     return kept.record;
+}
+
+/** The OAuth 2 error codes (RFC 6749) a token endpoint answers: a closed list, so a refusal may name one */
+const OAUTH_ERRORS = ['invalid_request', 'invalid_client', 'invalid_grant', 'unauthorized_client', 'unsupported_grant_type', 'invalid_scope'] as const;
+
+/**
+ * A token endpoint's refusal (`SUI-HTTP-SIGN-IN-REFUSED`): the OAuth error code when it is one of RFC 6749's, never
+ * the provider's other text, and the answer's status
+ */
+export function signInRefused(status: number, error: unknown): CallRefused {
+    const known = (OAUTH_ERRORS as readonly unknown[]).includes(error) ? (error as string) : 'the token endpoint gave no known OAuth error';
+    return new CallRefused('SUI-HTTP-SIGN-IN-REFUSED', { reason: known, status });
 }

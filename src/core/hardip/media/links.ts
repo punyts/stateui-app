@@ -26,14 +26,14 @@ const FIELD = /^[A-Za-z_][A-Za-z0-9_]{0,39}$/;
 export function mediaFileRefProblem(place: unknown): string | undefined {
     const asked = (place !== null && typeof place === 'object' ? place : {}) as Record<string, unknown>;
     const { dataset, key, field } = asked;
-    if (typeof dataset !== 'string' || typeof key !== 'string' || typeof field !== 'string' || !KEY.test(key) || !DATASET.test(dataset) || !FIELD.test(field)) return 'A link names a file by { dataset, key, field }.';
+    if (typeof dataset !== 'string' || typeof key !== 'string' || typeof field !== 'string' || !KEY.test(key) || !DATASET.test(dataset) || !FIELD.test(field)) return 'a link names a file by { dataset, key, field }';
     return undefined;
 }
 
 /** The whole minutes a link works for, default `DEFAULT_LINK_MINUTES`; a reason when it is not 1 to `MAX_LINK_MINUTES` */
 export function linkMinutes(minutes: unknown = DEFAULT_LINK_MINUTES): number | { readonly reason: string } {
     const span = Math.round(Number(minutes));
-    return span >= 1 && span <= MAX_LINK_MINUTES ? span : { reason: `A link works for 1 to ${MAX_LINK_MINUTES} minutes.` };
+    return span >= 1 && span <= MAX_LINK_MINUTES ? span : { reason: `a link works for 1 to ${MAX_LINK_MINUTES} minutes` };
 }
 
 /**

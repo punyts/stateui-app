@@ -108,18 +108,18 @@ export function checkUrl(url: string, rules: AddressRules = {}): URL {
     try {
         parsed = new URL(url);
     } catch {
-        throw new CallRefused('That is not a URL.');
+        throw new CallRefused('SUI-HTTP-ADDRESS', { reason: 'it is not a URL' });
     }
-    if (parsed.protocol !== 'https:' && !(rules.allowHttp === true && parsed.protocol === 'http:')) throw new CallRefused('Only https addresses can be called.');
-    if (parsed.username !== '' || parsed.password !== '') throw new CallRefused('A URL may not carry a user or password: give the key to the connection instead.');
+    if (parsed.protocol !== 'https:' && !(rules.allowHttp === true && parsed.protocol === 'http:')) throw new CallRefused('SUI-HTTP-ADDRESS', { reason: 'only https addresses are called' });
+    if (parsed.username !== '' || parsed.password !== '') throw new CallRefused('SUI-HTTP-ADDRESS', { reason: 'a URL carries no user or password; give the key to the connection' });
     const host = parsed.hostname.replace(/^\[|\]$/g, '');
-    if (ipFamily(host) !== 0 && rules.allowPrivate !== true && isBlockedAddress(host)) throw new CallRefused('That address is not on the public internet.');
-    if (rules.allowPrivate !== true && /(^|\.)(localhost|local|internal)$/i.test(host)) throw new CallRefused('That address is not on the public internet.');
+    if (ipFamily(host) !== 0 && rules.allowPrivate !== true && isBlockedAddress(host)) throw new CallRefused('SUI-HTTP-ADDRESS', { reason: 'it is not on the public internet' });
+    if (rules.allowPrivate !== true && /(^|\.)(localhost|local|internal)$/i.test(host)) throw new CallRefused('SUI-HTTP-ADDRESS', { reason: 'it is not on the public internet' });
     return parsed;
 }
 
 /** An answer refused when it is a redirect: a connection's call never follows one */
 export function refuseRedirect<T extends { readonly status: number }>(answer: T): T {
-    if (answer.status >= 300 && answer.status < 400) throw new CallRefused(`The API answered ${answer.status} (a redirect); redirects are not followed.`);
+    if (answer.status >= 300 && answer.status < 400) throw new CallRefused('SUI-HTTP-REDIRECT', { reason: 'the API answered a redirect', status: answer.status });
     return answer;
 }

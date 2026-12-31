@@ -5,6 +5,7 @@ import type { JsonObject, JsonValue } from '../types.js';
 import { pathSteps } from '@punyts/state';
 import { covers } from './working.js';
 import { EdgeFailure, edgeCall } from '../route/edge.js';
+import { CallRefused } from '../hardip/http/types.js';
 import { edgeAnswer } from './request.js';
 import { MAX_EFFECT_CACHE, MAX_HISTORY_STEPS, MAX_STREAM_EVENTS } from './types.js';
 import type { LogicChange, LogicEdgeCall, LogicEffect, LogicEffectAnswer, LogicEffectError, LogicEffectInfo, LogicEffectStatus, LogicFailure, LogicHost, LogicWrite } from './types.js';
@@ -114,7 +115,7 @@ function runOf(effect: LogicEffect): string {
  * `host.effect`), or for a request effect the browser edge route through `host.request`. An answer whose token is no
  * longer the effect's is dropped; a current one commits the records merged by key, the window rows in the answer's
  * order with `total`, the value and `status` together, and removes the `error`. A failure writes `status` `error` with
- * the reason, and the `error` (`LogicEffectError`). A change to a record of `records.into` rewrites the window rows that
+ * the reason, and the `error` (`LogicEffectError`; a refused call's value is its code, message and the API's status). A change to a record of `records.into` rewrites the window rows that
  * hold its key
  */
 export function createEffectRunner(effects: Readonly<Record<string, LogicEffect>>, deps: EffectDeps): EffectRunner {
@@ -133,7 +134,8 @@ export function createEffectRunner(effects: Readonly<Record<string, LogicEffect>
     const failedWrites = (state: EffectState, token: string, error: unknown): LogicWrite[] => {
         const reason = error instanceof Error ? error.message : String(error);
         const code = error instanceof EdgeFailure ? error.status : undefined;
-        const value = error instanceof EdgeFailure ? error.value : undefined;
+        // A refused call keeps its catalog code and the API's status beside the reason, for the app to show
+        const value = error instanceof EdgeFailure ? error.value : error instanceof CallRefused ? (error.shown() as unknown as JsonValue) : undefined;
         // The error before the status, as an answer's value comes before its ready: who waits on the status finds it
         return [...errorWrites(state, { reason, ...(code === undefined ? {} : { status: code }), ...(value === undefined ? {} : { value }) }), status(state, { token, state: 'error', reason })];
     };

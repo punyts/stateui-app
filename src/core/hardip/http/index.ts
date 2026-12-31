@@ -1,7 +1,7 @@
 export * from './types.js';
 export { CALL_TIMEOUT_MS, MAX_ANSWER_BYTES, checkUrl, ipFamily, isBlockedAddress, refuseRedirect } from './address.js';
-export { answerOf, answersRecords, keptMedia, pageRecords, pageValue } from './answer.js';
-export { directProblems } from './direct.js';
+export { answerOf, answersRecords, keptMedia, pageRecords, pageValue, signInRefused } from './answer.js';
+export { directProblems, directRefusal } from './direct.js';
 export { MAX_FEED_RECORDS, MIN_FEED_MINUTES, feedEveryProblem, feedKey, readFeed } from './feed.js';
 export type { FeedPages } from './feed.js';
 export {

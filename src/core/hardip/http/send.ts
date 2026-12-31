@@ -19,7 +19,7 @@ const sleep: Sleep = (ms, signal) =>
         const timer = setTimeout(resolve, ms);
         signal?.addEventListener('abort', () => {
             clearTimeout(timer);
-            reject(new CallRefused('The call was replaced by a newer one.'));
+            reject(new CallRefused('SUI-HTTP-REPLACED'));
         }, { once: true });
     });
 
@@ -80,7 +80,7 @@ export async function readPages(endpoint: Endpoint, baseUrl: string, call: (page
             const link = nextLink(last.headers['link']);
             if (link === undefined) break;
             const at = new URL(link, baseUrl);
-            if (at.origin !== new URL(baseUrl).origin) throw new CallRefused('A next page on another host is not read.');
+            if (at.origin !== new URL(baseUrl).origin) throw new CallRefused('SUI-HTTP-SCOPE', { reason: 'a next page on another host is not read' });
             next = { at };
         } else if (paging.kind === 'cursor') {
             const cursor = valueAt(value, paging.next);
@@ -92,7 +92,7 @@ export async function readPages(endpoint: Endpoint, baseUrl: string, call: (page
             next = { query: { [paging.param ?? (paging.kind === 'page' ? 'page' : 'offset')]: String(paging.kind === 'page' ? pageNumber : read) } };
         }
         last = refuseRedirect(await call(next));
-        if (last.status < 200 || last.status >= 300) throw new CallRefused(`The API answered ${last.status}.`);
+        if (last.status < 200 || last.status >= 300) throw new CallRefused('SUI-HTTP-STATUS', { status: last.status });
         answers.push(last);
     }
     // A page or offset that came back empty is the end: it adds no records
@@ -114,7 +114,7 @@ export async function followRedirects(url: string, send: (url: string) => Promis
         const answer = await send(at);
         const location = answer.headers['location'];
         if (answer.status < 300 || answer.status >= 400 || location === undefined) return { url: at, answer };
-        if (hop >= MAX_REDIRECTS) throw new CallRefused(`The address redirected more than ${MAX_REDIRECTS} times.`);
+        if (hop >= MAX_REDIRECTS) throw new CallRefused('SUI-HTTP-REDIRECT', { reason: `the address redirected more than ${MAX_REDIRECTS} times` });
         at = new URL(location, at).href;
     }
 }

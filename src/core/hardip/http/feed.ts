@@ -16,9 +16,9 @@ export const feedKey = (value: unknown): string | undefined => recordKeyOf(value
 /** Why a cron text may not drive a feed: it does not parse, or its next two runs are less than `MIN_FEED_MINUTES` apart */
 export function feedEveryProblem(every: string, now = Date.now()): string | undefined {
     const first = nextCronText(every, now);
-    if (typeof first !== 'number') return 'every is a cron text, such as */15 * * * *.';
+    if (typeof first !== 'number') return 'every is a cron text, such as */15 * * * *';
     const second = nextCronText(every, first);
-    if (typeof second === 'number' && second - first < MIN_FEED_MINUTES * 60_000) return `A feed runs at most once each ${MIN_FEED_MINUTES} minutes.`;
+    if (typeof second === 'number' && second - first < MIN_FEED_MINUTES * 60_000) return `a feed runs at most once each ${MIN_FEED_MINUTES} minutes`;
     return undefined;
 }
 
@@ -44,7 +44,7 @@ export async function readFeed(
     progress: (pages: number) => void = () => undefined
 ): Promise<FeedPages> {
     const sync = endpoint.sync;
-    if (sync === undefined) throw new CallRefused(`The endpoint "${endpoint.name}" is not a feed.`);
+    if (sync === undefined) throw new CallRefused('SUI-HTTP-FEED', { reason: `the endpoint "${endpoint.name}" is not a feed` });
     let cursor = saved;
     let pages = 0;
     let written = 0;
@@ -54,14 +54,14 @@ export async function readFeed(
         progress(pages);
         const value = pageValue(endpoint, answer);
         const items = valueAt(value, sync.items);
-        if (!Array.isArray(items)) throw new CallRefused(`The answer has no list at "${sync.items}".`);
+        if (!Array.isArray(items)) throw new CallRefused('SUI-HTTP-ANSWER-LIST', { path: sync.items });
         const records: Record<string, unknown> = {};
         for (const item of items) {
             const key = feedKey(valueAt(item, sync.key));
             if (key !== undefined) records[key] = mapRecord(sync.map, item);
         }
         written += Object.keys(records).length;
-        if (written > MAX_FEED_RECORDS) throw new CallRefused(`A run of a feed writes at most ${MAX_FEED_RECORDS} records.`);
+        if (written > MAX_FEED_RECORDS) throw new CallRefused('SUI-HTTP-FEED', { reason: `a run writes at most ${MAX_FEED_RECORDS} records` });
         if (Object.keys(records).length > 0) await write(records);
         const next = valueAt(value, sync.cursor);
         if (next === undefined || next === null || next === '' || next === false || String(next) === cursor) break;

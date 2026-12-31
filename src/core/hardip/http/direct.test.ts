@@ -1,4 +1,4 @@
-import { directProblems } from './direct.js';
+import { directProblems, directRefusal } from './direct.js';
 import type { HttpConnection } from './types.js';
 
 const connection = (auth: HttpConnection['auth'], headers?: Record<string, string>): HttpConnection => ({
@@ -28,5 +28,18 @@ describe('directProblems', () => {
         expect(problems[1]).toEqual(['SUI-HTTP-DIRECT-SECRET Endpoint "now" at weather/now is direct, so the browser would call it, and its call reads the secret key; secrets stay on the edge: drop direct or the secret']);
         expect(problems[2]?.[0]).toContain('reads the secret oauth');
         expect(problems[3]?.[0]).toContain('reads the secret token');
+    });
+
+    it('should give the first problem as a refusal, and none for a connection without one', () => {
+        // Arrange
+        const keyed = connection({ kind: 'key', in: 'header', name: 'X-Key' });
+
+        // Act
+        const refused = directRefusal(keyed);
+        const open = directRefusal(connection({ kind: 'none' }));
+
+        // Assert
+        expect(refused).toMatchObject({ code: 'SUI-HTTP-DIRECT-SECRET', message: directProblems(keyed)[0]?.message });
+        expect(open).toBeUndefined();
     });
 });

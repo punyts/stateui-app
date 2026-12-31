@@ -4,7 +4,7 @@ import { CallRefused, type HttpAnswer, type HttpCall, type HttpTransport } from 
 /** A response's body as bytes, at most `limit`: a `Content-Length` above it is not read, and a stream over it is cancelled */
 async function boundedBytes(response: Response, limit: number): Promise<Uint8Array> {
     const length = Number(response.headers.get('Content-Length') ?? NaN);
-    const tooLarge = (): CallRefused => new CallRefused(`The answer is larger than ${limit / 1_000_000} MB.`);
+    const tooLarge = (): CallRefused => new CallRefused('SUI-HTTP-SIZE', { limit: limit / 1_000_000 });
     if (Number.isFinite(length) && length > limit) {
         await response.body?.cancel().catch(() => undefined);
         throw tooLarge();
@@ -52,7 +52,7 @@ export const fetchTransport: HttpTransport = {
                 ...(call.body !== undefined && { body: call.body as BodyInit })
             });
         } catch {
-            throw new CallRefused(timeout.aborted ? `The API did not answer within ${(call.timeoutMs ?? CALL_TIMEOUT_MS) / 1000} seconds.` : 'The call failed.');
+            throw (timeout.aborted ? new CallRefused('SUI-HTTP-TIMEOUT', { limit: (call.timeoutMs ?? CALL_TIMEOUT_MS) / 1000 }) : new CallRefused('SUI-HTTP-FAILED', { reason: 'the API was not reached' }));
         }
         const headers: Record<string, string> = {};
         response.headers.forEach((value, name) => {

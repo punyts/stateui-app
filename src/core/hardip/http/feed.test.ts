@@ -36,7 +36,7 @@ describe('feeds and pages', () => {
 
         // Assert
         expect(read).toHaveLength(2);
-        await expect(offHost).rejects.toThrow('A next page on another host is not read.');
-        await expect(redirect).rejects.toThrow('redirects are not followed');
+        await expect(offHost).rejects.toMatchObject({ code: 'SUI-HTTP-SCOPE', message: expect.stringContaining('a next page on another host') });
+        await expect(redirect).rejects.toMatchObject({ code: 'SUI-HTTP-REDIRECT', status: 302 });
     });
 });

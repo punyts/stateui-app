@@ -1,6 +1,6 @@
 import { webCrypto } from '../../../dom/hardip/crypto/webCrypto.js';
 import { createCrypto } from '../crypto/crypto.js';
-import { bodyValue, deliveredRecords, deliveryKey } from './hook.js';
+import { bodyValue, deliveredRecords, deliveryKey, type DatasetDelivery } from './hook.js';
 
 const crypto = createCrypto(webCrypto(), 'server');
 
@@ -16,11 +16,12 @@ describe('hooks', () => {
             deliver: { kind: 'dataset', dataset: 'orders', records: 'items', map: { total: '$.amount * 2' }, key: "'o' + $.id" },
             secretSet: true
         };
-        const unkeyed = { ...hook, deliver: { kind: 'dataset', dataset: 'orders' } };
+        // A delivery with no records path, map or key
+        const unkeyed: DatasetDelivery = {};
 
         // Act
         const keyed = deliveredRecords(hook.deliver, '7', { items: [{ id: 1, amount: 2 }, { id: 2, amount: 5 }] });
-        const plain = deliveredRecords(unkeyed.deliver, '7', { id: 1 });
+        const plain = deliveredRecords(unkeyed, '7', { id: 1 });
 
         // Assert
         expect(keyed).toEqual({ o1: { total: 4 }, o2: { total: 10 } });

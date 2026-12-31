@@ -1,4 +1,5 @@
-import { checkUrl, isBlockedAddress } from './address.js';
+import { checkUrl, isBlockedAddress, refuseRedirect } from './address.js';
+import { CallRefused } from './types.js';
 
 describe('address rules', () => {
     it('should block this machine, private, link-local and reserved addresses in IPv4 and IPv6, and an IPv4-mapped one', () => {
@@ -35,5 +36,24 @@ describe('address rules', () => {
         expect(taken).toBe('https://api.example.com/v1?q=1');
         expect(passed).toEqual([]);
         expect(loopback).toBe('127.0.0.1:8080');
+    });
+
+    it('should refuse with a catalog code, a message without the address, and the answer status apart', () => {
+        // Arrange
+        const secretish = 'https://user:hunter2@api.example.com/x';
+
+        // Act
+        const userInfo = (): URL => checkUrl(secretish);
+        let redirected: unknown;
+        try {
+            refuseRedirect({ status: 301, contentType: '', body: '', headers: {} });
+        } catch (error) {
+            redirected = error;
+        }
+
+        // Assert
+        expect(userInfo).toThrow(expect.objectContaining({ code: 'SUI-HTTP-ADDRESS', message: expect.not.stringContaining('hunter2') }));
+        expect(redirected).toBeInstanceOf(CallRefused);
+        expect((redirected as CallRefused).shown()).toEqual({ code: 'SUI-HTTP-REDIRECT', message: 'The redirect is not followed: the API answered a redirect', status: 301 });
     });
 });

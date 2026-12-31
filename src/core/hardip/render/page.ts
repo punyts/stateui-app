@@ -55,12 +55,12 @@ export function readRenderRequest(request: unknown): { readonly request: RenderR
     const asked = (request !== null && typeof request === 'object' ? request : {}) as Record<string, unknown>;
     const node = asked['node'];
     const screen = typeof node === 'string' ? NODE_PATH.exec(node)?.[1] : undefined;
-    if (screen === undefined || typeof node !== 'string') return { reason: 'A pdf request names the state path of a document or slide deck under a screen: { node: "$.screens.<screen>.root…" }.' };
+    if (screen === undefined || typeof node !== 'string') return { reason: 'a pdf request names the state path of a document or slide deck under a screen: { node: "$.screens.<screen>.root…" }' };
     const paper = asked['paper'] ?? 'letter';
-    if (!(PAPERS as readonly unknown[]).includes(paper)) return { reason: `A paper is one of ${PAPERS.join(', ')}.` };
+    if (!(PAPERS as readonly unknown[]).includes(paper)) return { reason: `a paper is one of ${PAPERS.join(', ')}` };
     const orientation = asked['orientation'];
-    if (orientation !== undefined && !(ORIENTATIONS as readonly unknown[]).includes(orientation)) return { reason: 'An orientation is portrait or landscape.' };
+    if (orientation !== undefined && !(ORIENTATIONS as readonly unknown[]).includes(orientation)) return { reason: 'an orientation is portrait or landscape' };
     const name = asked['name'] ?? DEFAULT_PDF_NAME;
-    if (typeof name !== 'string' || !FILE_NAME.test(name)) return { reason: 'A pdf name is up to 120 letters, digits, spaces, dots, _ and -.' };
+    if (typeof name !== 'string' || !FILE_NAME.test(name)) return { reason: 'a pdf name is up to 120 letters, digits, spaces, dots, _ and -' };
     return { request: { node, screen, paper: paper as Paper, landscape: orientation === 'landscape', name: name.toLowerCase().endsWith('.pdf') ? name : `${name}.pdf` } };
 }

@@ -18,7 +18,7 @@ describe('mapping and calling', () => {
         expect(mapped).toEqual({ title: 'Ship it', late: true });
         expect(valueAt({ data: { items: [1] } }, 'data.items')).toEqual([1]);
         expect(() => checkMap({ title: '$.name +' })).toThrow();
-        expect(() => mapFromLines('no equals here')).toThrow('is not field = expression');
+        expect(() => mapFromLines('no equals here')).toThrow(expect.objectContaining({ code: 'SUI-HTTP-MAP' }));
     });
 
     it('should retry an idempotent call on 429 and 5xx, honouring Retry-After, and never a POST', async () => {
@@ -68,9 +68,9 @@ describe('mapping and calling', () => {
 
         // Assert
         expect(fine).toBe('https://api.example/v1/users/a.b/keys');
-        expect(up).toThrow('. or ..');
-        expect(here).toThrow('. or ..');
+        expect(up).toThrow(expect.objectContaining({ code: 'SUI-HTTP-REQUEST' }));
+        expect(here).toThrow(expect.objectContaining({ code: 'SUI-HTTP-REQUEST' }));
         expect(encoded).toBe('/v1/users/%252e%252e/keys');
-        expect(out).toThrow('base path');
+        expect(out).toThrow(expect.objectContaining({ code: 'SUI-HTTP-SCOPE' }));
     });
 });

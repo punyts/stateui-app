@@ -11,13 +11,13 @@ const FIELD = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/;
 /** A field map's text checked: each field a name, each expression one that parses; the map as kept */
 export function checkMap(map: Readonly<Record<string, string>>): Record<string, string> {
     const entries = Object.entries(map).filter(([field]) => field.trim() !== '');
-    if (entries.length > MAX_MAP_FIELDS) throw new CallRefused(`A map has at most ${MAX_MAP_FIELDS} fields.`);
+    if (entries.length > MAX_MAP_FIELDS) throw new CallRefused('SUI-HTTP-MAP', { reason: `a map has at most ${MAX_MAP_FIELDS} fields` });
     const checked: Record<string, string> = {};
     for (const [rawField, rawExpression] of entries) {
         const field = rawField.trim();
         const expression = String(rawExpression).trim();
-        if (!FIELD.test(field) || /^\d+$/.test(field)) throw new CallRefused(`"${field}" is not a field name.`);
-        if (expression === '' || expression.length > MAX_EXPRESSION) throw new CallRefused(`The field ${field} needs an expression of at most ${MAX_EXPRESSION} characters.`);
+        if (!FIELD.test(field) || /^\d+$/.test(field)) throw new CallRefused('SUI-HTTP-MAP', { reason: 'a field name is a letter or _, then letters, digits and _' });
+        if (expression === '' || expression.length > MAX_EXPRESSION) throw new CallRefused('SUI-HTTP-MAP', { reason: `the field ${field} needs an expression of at most ${MAX_EXPRESSION} characters` });
         checkExpression(expression, field);
         checked[field] = expression;
     }
@@ -29,7 +29,7 @@ export function checkExpression(expression: string, field: string): void {
     try {
         Expression(expression);
     } catch {
-        throw new CallRefused(`The expression of ${field} does not parse.`);
+        throw new CallRefused('SUI-HTTP-MAP', { reason: `the expression of ${field} does not parse` });
     }
 }
 
@@ -83,7 +83,7 @@ export function mapFromLines(text: string): Record<string, string> {
         const trimmed = line.trim();
         if (trimmed === '') continue;
         const at = trimmed.indexOf('=');
-        if (at < 0) throw new CallRefused(`"${trimmed.slice(0, 40)}" is not field = expression.`);
+        if (at < 0) throw new CallRefused('SUI-HTTP-MAP', { reason: 'each line is field = expression' });
         map[trimmed.slice(0, at).trim()] = trimmed.slice(at + 1).trim();
     }
     return map;
