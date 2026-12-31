@@ -22,10 +22,29 @@ export class EdgeFailure extends Error {
     }
 }
 
+/** A step as the edge reads it: decoded (when it decodes) and lower-cased */
+function stepOf(step: string): string {
+    try {
+        return decodeURIComponent(step).toLowerCase();
+    } catch {
+        return step.toLowerCase();
+    }
+}
+
+/**
+ * True for a path of an app's hard IP relay (`/apps/<app>/hardip` and any path under it), however its steps are
+ * encoded or cased. Only the browser's own primitives call the relay (`relayPrimitive`): a request effect never
+ * does, so one app's logic never posts to another app's relay
+ */
+export function isRelayPath(path: string): boolean {
+    const steps = (path.split(/[?#]/)[0] ?? '').split('/').map(stepOf);
+    return steps[0] === '' && steps[1] === 'apps' && steps[3] === 'hardip';
+}
+
 /**
  * Why a route is not a path of the browser edge, or undefined when it is: it starts with one `/`, and each step is
  * unreserved URL text (not `.` or `..`) or a whole `{name}` step. No scheme, host, query, fragment or backslash, so a
- * request effect never leaves the page's origin
+ * request effect never leaves the page's origin. A route of an app's hard IP relay (`isRelayPath`) is refused
  */
 export function routeProblem(route: JsonValue | undefined): string | undefined {
     if (typeof route !== 'string' || route === '') return '"route" must be a path of the browser edge, such as "/apps/{app}/screens"';
@@ -39,6 +58,7 @@ export function routeProblem(route: JsonValue | undefined): string | undefined {
             return '"route" steps are letters, digits and "._~-", or a whole "{name}" step filled from the request';
         }
     }
+    if (isRelayPath(route)) return '"route" is an app\'s hard IP relay, which only the browser\'s own primitives call';
     return undefined;
 }
 
@@ -67,7 +87,7 @@ function sendsQuery(method: RequestMethod): boolean {
  * field of that name (text or a number, URL-encoded), and the other fields as the query (`GET`, `DELETE`; a `null`
  * field is left out) or as the JSON body (the other methods; a request that is not an object is the body as it is).
  * Throws an `EdgeFailure` when a step's field is missing, is not text or a number, or is `.` or `..` (which would
- * resolve out of the route)
+ * resolve out of the route), or when the filled path is an app's hard IP relay (`isRelayPath`)
  */
 export function edgeCall(effect: Pick<LogicEffect, 'method' | 'route'>, request: JsonValue): LogicEdgeCall {
     const method = effect.method ?? 'GET';
@@ -88,6 +108,7 @@ export function edgeCall(effect: Pick<LogicEffect, 'method' | 'route'>, request:
             return encodeURIComponent(String(value));
         })
         .join('/');
+    if (isRelayPath(path)) throw new EdgeFailure('the route is an app\'s hard IP relay, which a request effect never calls');
     if (sendsQuery(method)) {
         const query = new URLSearchParams();
         for (const [name, value] of Object.entries(fields ?? {})) {

@@ -95,6 +95,22 @@ describe('the browser logic and the hard IP primitives', () => {
         expect(relayedAnswer).toEqual({ days: 7 });
     });
 
+    it("should put the edge's refusal of a relayed call in the effect's error, as a server-lane effect has it", async () => {
+        // Arrange
+        const refusal = { code: 'SUI-HTTP-UNBOUND', message: 'The app\'s browser logic does not call the endpoint "week" of "weather", so the edge does not relay it' };
+        const request = async (): Promise<LogicEdgeAnswer> => ({ status: 400, value: refusal });
+        const { store, stop } = start({ effects: { call: { ...HTTP_LOGIC.effects.call, error: '$.data.error' } } }, { ask: null }, { request, hardIp: { appId: 'app1' } });
+
+        // Act
+        store.set('$.data.ask', { connection: 'weather', endpoint: 'week' } as never);
+        await until(() => store.get('$.data.error') !== undefined);
+        const error = JSON.parse(JSON.stringify(store.get('$.data.error'))) as JsonValue;
+        stop();
+
+        // Assert
+        expect(error).toEqual({ reason: refusal.message, value: refusal });
+    });
+
     it('should have no http host function when the page names no app', async () => {
         // Arrange
         vi.stubGlobal('fetch', vi.fn());

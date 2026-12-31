@@ -1,6 +1,19 @@
 # Changelog
 
 ## Unreleased
+- **A request effect never calls an app's hard IP relay.** `isRelayPath` finds `/apps/<app>/hardip` and paths under it,
+  however encoded or cased; `routeProblem` refuses such a route, `edgeCall` refuses a filled path of one, and
+  `relayRequests` refuses one unless the call carries `hardIp: true`, which only `relayPrimitive` sets
+  (`LogicEdgeCall.hardIp`). One app's logic can no longer post to another app's relay. Tests:
+  `src/core/logic/request.test.ts`, `src/dom/hardip/relay.test.ts`.
+- **The browser relay's refusals keep their code.** `relayPrimitive` fails with an `EdgeFailure` whose value is the edge's
+  `{ code, message, status? }`, so a client-lane effect's `error` is `{ reason, value: { code, message, status? } }`, as a
+  server-lane refusal's is. Tests: `src/dom/hardip/relay.test.ts`, `src/dom/mount/logic.hardip.test.ts`.
+- **A client-lane effect may run a function that runs on the client.** `readLogic` refuses `runs: "client"` on a function
+  effect only when its function's entry does not run on the client, so a browser `http` effect (relayed through the edge)
+  is kept and `cryptoHmac` still refused. Test: `src/core/logic/runs.test.ts`.
+- **`SUI-HTTP-UNBOUND`.** The catalog code of a relayed `http` call whose connection and endpoint the app's client-lane
+  logic does not name.
 - **Fix: a model asset can be placed.** A link may target an asset's record (`$.runtime.assets.<name>.file`, `.textures`, `.records.<key>`), which the model node a model asset expands into links; it was refused as `SUI-LINK-TARGET`, so no app could place a model asset. Covered by `src/core/links/links.test.ts` ("should accept the record of an asset as a target, and not $.runtime.assets itself").
 - **`CallRefused` takes a catalog code.** Breaking. `new CallRefused(code, details)` builds its message with
   `buildError` from the catalog, so a refusal names paths, names and limits, never values (no answer status, provider

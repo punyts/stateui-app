@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { EdgeFailure } from '../../core/route/edge.js';
 import { boundedText, readEvents, relayPrimitive, relayRequests } from './relay.js';
 
 /** A response whose body streams `chunks` (text), with the given headers */
@@ -51,6 +52,27 @@ describe('relayRequests', () => {
         // Assert
         await expect(answer).rejects.toThrow("the route leaves the page's origin");
         expect(fetch).not.toHaveBeenCalled();
+    });
+
+    it("should refuse a path of an app's hard IP relay, encoded or not, unless the call is the browser's own relay", async () => {
+        // Arrange
+        const fetch = vi.fn(() => Promise.resolve(streamed(['{}'])));
+        vi.stubGlobal('fetch', fetch);
+        const request = relayRequests('https://edge.example/');
+        const signal = new AbortController().signal;
+
+        // Act
+        const plain = request({ method: 'POST', path: '/apps/other/hardip', body: {} }, signal);
+        const encoded = request({ method: 'POST', path: '/apps/other/%68ardip/x', body: {} }, signal);
+        const dotted = request({ method: 'POST', path: '/x/../apps/other/hardip', body: {} }, signal);
+        const own = await request({ method: 'POST', path: '/apps/mine/hardip', body: {}, hardIp: true }, signal);
+
+        // Assert
+        await expect(plain).rejects.toThrow("the route is an app's hard IP relay, which only the browser's own primitives call");
+        await expect(encoded).rejects.toThrow(/hard IP relay/);
+        await expect(dotted).rejects.toThrow(/hard IP relay/);
+        expect(own.status).toBe(200);
+        expect(fetch).toHaveBeenCalledTimes(1);
     });
 });
 
@@ -139,7 +161,7 @@ describe('relayPrimitive', () => {
         const answer = await relay('http', { connection: 'weather', endpoint: 'now' });
 
         // Assert
-        expect(calls).toEqual([{ method: 'POST', path: '/apps/app%201/hardip', body: { primitive: 'http', request: { connection: 'weather', endpoint: 'now' } } }]);
+        expect(calls).toEqual([{ method: 'POST', path: '/apps/app%201/hardip', body: { primitive: 'http', request: { connection: 'weather', endpoint: 'now' } }, hardIp: true }]);
         expect(answer).toEqual({ value: { temp: 21 } });
     });
 
@@ -152,5 +174,19 @@ describe('relayPrimitive', () => {
 
         // Assert
         await expect(calling).rejects.toThrow('Your access to this app does not include using it.');
+    });
+
+    it("should carry the edge's refusal, its code, message and status, as the failure's value", async () => {
+        // Arrange
+        const refusal = { code: 'SUI-HTTP-STATUS', message: 'The API answered a status that is not a success', status: 503 };
+        const relay = relayPrimitive(async () => ({ status: 400, value: refusal }), 'a');
+
+        // Act
+        const failure = await relay('http', { connection: 'weather', endpoint: 'now' }).catch((error: unknown) => error);
+
+        // Assert
+        expect(failure).toBeInstanceOf(EdgeFailure);
+        expect(failure).toMatchObject({ message: refusal.message, value: refusal });
+        expect((failure as EdgeFailure).status).toBeUndefined();
     });
 });

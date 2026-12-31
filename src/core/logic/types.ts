@@ -375,6 +375,11 @@ export interface LogicEdgeCall {
     body?: JsonValue;
     /** True for a streaming read (`LogicEffect.stream`): the adapter hands each event it hears to `heard` */
     stream?: true;
+    /**
+     * True only for the browser's own hard IP relay (`relayPrimitive`), whose call goes to the app's relay route; a
+     * request effect's call (`edgeCall`) never has it, so the page's adapter refuses its path of a relay
+     */
+    hardIp?: true;
 }
 
 /** The adapter's answer: the HTTP status and the JSON of the response body, absent when it had none */

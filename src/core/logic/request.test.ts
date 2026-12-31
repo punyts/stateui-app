@@ -105,6 +105,20 @@ describe('edgeCall', () => {
         expect(missing).toThrow(EdgeFailure);
         expect(empty).toThrow('the request has no text or number field "app" for the route');
     });
+
+    it("should refuse a route or a filled path of an app's hard IP relay, however it is encoded or cased", () => {
+        // Act
+        const literal = routeProblem('/apps/{app}/hardip');
+        const filled = (): LogicEdgeCall => edgeCall({ method: 'POST', route: '/apps/{app}/{what}' }, { app: 'other', what: 'HardIP' });
+        const encoded = (): LogicEdgeCall => edgeCall({ method: 'POST', route: '/apps/{app}/{what}/x' }, { app: 'other', what: 'hardip' });
+        const other = edgeCall({ method: 'POST', route: '/apps/{app}/{what}' }, { app: 'other', what: 'notes' });
+
+        // Assert
+        expect(literal).toMatch(/hard IP relay/);
+        expect(filled).toThrow(EdgeFailure);
+        expect(encoded).toThrow("the route is an app's hard IP relay, which a request effect never calls");
+        expect(other.path).toBe('/apps/other/notes');
+    });
 });
 
 describe('edgeAnswer', () => {

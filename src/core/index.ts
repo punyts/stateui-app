@@ -61,6 +61,7 @@ export {
     MAX_ROUTE_LENGTH,
     edgeAnswer,
     edgeCall,
+    isRelayPath,
     routeFields,
     routeProblem,
     BLEND_KINDS,

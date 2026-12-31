@@ -247,7 +247,7 @@ class Reader {
     }
 
     /**
-     * The unit's `runs`: absent, `server` or `client`. A client unit may not be a guard, an effect other than a request effect, use `call` or name a
+     * The unit's `runs`: absent, `server` or `client`. A client unit may not be a guard, an effect other than a request effect or one whose function runs on the client, use `call` or name a
      * `$.server` path (`SUI-LOGIC-RUNS`, with the reason), and a request effect may not run on the server. A request
      * effect always runs in the browser, so its paths are checked for `$.server` with or without `runs`. Returns the
      * side when it is given and valid. A unit with a `node-command` must run in the browser and say so
@@ -289,7 +289,10 @@ class Reader {
             if (VIEW_PATH.test(JSON.stringify(value))) refuse(path, '$.runtime.view is the window a browser shows the app in, so it runs in the browser');
             return edge ? undefined : 'server';
         }
-        if (group === 'effects' && !edge) refuse(path, "an effect's connection secrets are on the server");
+        // A function effect runs in the browser only when its function does there (the browser's `http`, which relays)
+        const run = value['run'];
+        const clientFunction = typeof run === 'string' && (this.options.functions?.entry?.(run)?.runs.includes('client') ?? false);
+        if (group === 'effects' && !edge && !clientFunction) refuse(path, "an effect's connection secrets are on the server");
         const list = value['do'];
         if (group === 'rules' && Array.isArray(list) && list.length === 1 && isObject(list[0]) && list[0]['command'] === 'reject') {
             refuse(path, 'a guard protects the data, and a browser can be bypassed');

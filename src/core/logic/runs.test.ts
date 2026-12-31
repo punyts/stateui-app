@@ -63,6 +63,29 @@ describe('readLogic: runs', () => {
         expect(result.logic.effects).toBeUndefined();
     });
 
+    it('should keep a browser effect whose function runs on the client, and refuse one whose function runs on the server only', () => {
+        // Arrange
+        const entry = (runs: readonly ('server' | 'client')[]) => ({ id: 'f', path: '', kind: 'effect' as const, runs, summary: '', inputs: {}, outputs: {} });
+        const functions = {
+            has: () => true,
+            compute: () => undefined,
+            expression: () => undefined,
+            effect: () => undefined,
+            entry: (path: string) => (path === '$.functions.host.http' ? entry(['server', 'client']) : entry(['server']))
+        };
+        const effects = {
+            call: { runs: 'client', request: '$.data.request', run: '$.functions.host.http', status: '$.data.status' },
+            mac: { runs: 'client', request: '$.data.mac', run: '$.functions.host.cryptoHmac', status: '$.data.status' }
+        };
+
+        // Act
+        const result = readLogic({ effects }, { functions: functions as never });
+
+        // Assert
+        expect(result.errors.map((error) => [error.code, error.statePath])).toEqual([['SUI-LOGIC-RUNS', '$.logic.effects.mac']]);
+        expect(Object.keys(result.logic.effects ?? {})).toEqual(['call']);
+    });
+
     it('should refuse a browser machine with a call command, since the server answers it', () => {
         // Arrange
         const machine = {

@@ -355,6 +355,7 @@ export const ERROR_CATALOG = {
     'SUI-HTTP-FAILED': { template: 'The call failed: {reason}' },
     'SUI-HTTP-REPLACED': { template: 'The call was replaced by a newer one' },
     'SUI-HTTP-SCOPE': { template: 'The call leaves its connection: {reason}' },
+    'SUI-HTTP-UNBOUND': { template: 'The app\'s browser logic does not call the endpoint "{name}" of "{target}", so the edge does not relay it' },
     'SUI-HTTP-PARAM': { template: 'The request has no param "{name}"' },
     'SUI-HTTP-REQUEST': { template: 'The request is not valid: {reason}' },
     'SUI-HTTP-MAP': { template: 'The map is not valid: {reason}' },

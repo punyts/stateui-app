@@ -33,7 +33,7 @@ export {
     BROWSER_EFFECTS
 } from './types.js';
 export { edgeAnswer } from './request.js';
-export { EdgeFailure, MAX_ROUTE_LENGTH, edgeCall, routeFields, routeProblem } from '../route/edge.js';
+export { EdgeFailure, MAX_ROUTE_LENGTH, edgeCall, isRelayPath, routeFields, routeProblem } from '../route/edge.js';
 export type {
     LogicAnswer,
     LogicChange,
