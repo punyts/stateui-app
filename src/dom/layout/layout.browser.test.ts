@@ -547,6 +547,17 @@ describe('layout sheets in Chromium', () => {
             }
         });
 
+        it('should drop the basis of a stacked row\'s items, so a fixed width never becomes a height', () => {
+            // Arrange and Act
+            const layout = { type: 'row', collapseBelow: 'md' } as const;
+            const { boxes } = start(panel(layout, four([{ basis: '24rem', shrink: 0 }, { grow: 1 }, undefined, undefined])), 400);
+            const first = rect(boxes()[0] as Element);
+
+            // Assert
+            expect(first.height).toBeLessThan(100);
+            expect(getComputedStyle(boxes()[0] as Element).flexBasis).toBe('auto');
+        });
+
         it.each(['grid', 'row', 'region'] as const)('should never collapse a %s without collapseBelow', (type) => {
             // Arrange and Act
             const layout = type === 'grid' ? { type, cols: 2 } : { type };

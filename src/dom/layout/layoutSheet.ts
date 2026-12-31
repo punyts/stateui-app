@@ -92,7 +92,8 @@ function orderRules(type: LayoutType): string[] {
 function sizeRules(type: LayoutType): string[] {
     const length = (name: string): string => `attr(${name} type(<length-percentage>))`;
     const rules = [
-        ...('basis' in LAYOUTS[type].placement ? [block(item(type, 'basis'), [`flex-basis: ${length('basis')}`])] : []),
+        // A row stacked by collapseBelow sets --layout-stacked-basis: a basis is a width along the row, never a height
+        ...('basis' in LAYOUTS[type].placement ? [block(item(type, 'basis'), [`flex-basis: var(--layout-stacked-basis, ${length('basis')})`])] : []),
         block(item(type, 'min-width'), [`min-width: ${length('min-width')}`]),
         block(item(type, 'max-width'), [`max-width: min(${length('max-width')}, 100%)`])
     ];
@@ -191,8 +192,9 @@ function visibilityRules(type: LayoutType): string[] {
 
 /**
  * The container query that stacks a container as one flex column below a breakpoint. Items keep their key order
- * and the grid placement on them stops applying, because flex items ignore it. It restyles the layout host, whose
- * nearest ancestor container is the component host
+ * and the grid placement on them stops applying, because flex items ignore it. A stacked row's items drop their
+ * basis, the width they start from along the row, which would otherwise become their height. It restyles the layout
+ * host, whose nearest ancestor container is the component host
  */
 function collapseRules(type: LayoutType): string[] {
     return COLLAPSE_BELOW.map((name) => {
@@ -200,7 +202,8 @@ function collapseRules(type: LayoutType): string[] {
             'display: flex',
             'flex-direction: column',
             'flex-wrap: nowrap',
-            'align-items: stretch'
+            'align-items: stretch',
+            ...(type === 'row' ? ['--layout-stacked-basis: auto'] : [])
         ]);
         return `@container (width < ${BREAKPOINTS[name]}px) {\n${indent(rule)}\n}`;
     });
@@ -216,7 +219,8 @@ function collapseRules(type: LayoutType): string[] {
 export function generateLayoutBase(): string {
     return [
         block(':host', ['display: block', 'container-type: var(--layout-contain, inline-size)']),
-        block('[layout-host]', ['display: block', 'container-type: var(--layout-contain, inline-size)']),
+        // --layout-stacked-basis reaches only the items of the stacked row: each layout host inside starts without it
+        block('[layout-host]', ['display: block', 'container-type: var(--layout-contain, inline-size)', '--layout-stacked-basis: initial']),
         // A layout host whose node sets no layout stacks its children as a column with the default gap. :where keeps
         // the rule at the specificity of [layout-host], so a component's own rule (an empty body hidden) still wins
         block('[layout-host]:where(:not([layout]))', ['display: flex', 'flex-direction: column', `gap: ${DEFAULT_GAP}`])
