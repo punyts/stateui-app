@@ -11,11 +11,12 @@ export type KeptFile = { readonly kind: 'kept'; readonly record: Record<string, 
 
 /**
  * The media primitive's adapter (docs/design/stateui-hard-ip-catalog.md): a workspace's stored files, in a bucket or a
- * folder on the edge. It holds no policy: links, limits and served types are the core's
+ * folder on the edge. A call reads a media record's bytes for a media body, and keeps an answer's or a print's bytes as
+ * a new media record. It holds no policy: links, limits and served types are the core's
  */
-export interface ObjectStore {
+export interface MediaStore {
     /** The bytes and type of the media record at a place; undefined when there is none */
     file(place: MediaFileRef): Promise<StoredFile | undefined>;
-    /** Keeps bytes as a new media record named `name` */
+    /** Keeps bytes as a new media record named `name`: the record, or why it was refused (too large, the quota, a type it does not take) */
     keep(name: string, bytes: Uint8Array): Promise<KeptFile>;
 }

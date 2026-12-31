@@ -1,4 +1,5 @@
 import { APP_PAGE, CallRefused, type Endpoint, type HttpCall, type HttpConnection, type MediaBody } from './types.js';
+import type { MediaStore } from '../media/store.js';
 
 /** A `{param}` template filled from the params; a missing one is an error the app's owner can read */
 export function fill(template: string, params: Readonly<Record<string, unknown>>, encode: (value: string) => string = (value) => value): string {
@@ -93,19 +94,8 @@ export function fillHeader(template: string, params: Readonly<Record<string, unk
     return fill(withSecrets, params).replace(/\u0000/g, '{').replace(/\u0001/g, '}');
 }
 
-/**
- * The workspace's media store as a call sees it: the bytes of a media record a dataset holds, for a media body, and an
- * answer's bytes kept as a media record, for a media answer
- */
-export interface MediaAccess {
-    /** The bytes and type of the media record at `field` of the record `key` of `dataset`; undefined when there is none */
-    file(place: MediaBody): Promise<{ readonly bytes: Uint8Array; readonly type: string } | undefined>;
-    /** Keeps bytes in the media store: their media record, or why it was refused (a type it does not take, the quota) */
-    keep(name: string, bytes: Uint8Array): Promise<Record<string, unknown> | string>;
-}
-
 /** A media body's bytes: the file its place names, the key filled from the params */
-async function mediaBodyOf(body: MediaBody, params: Readonly<Record<string, unknown>>, media: MediaAccess | undefined): Promise<{ readonly body: Uint8Array; readonly type: string }> {
+async function mediaBodyOf(body: MediaBody, params: Readonly<Record<string, unknown>>, media: MediaStore | undefined): Promise<{ readonly body: Uint8Array; readonly type: string }> {
     if (media === undefined) throw new CallRefused('This node cannot send a stored file.');
     const key = fill(body.key, params);
     if (!/^[A-Za-z0-9_-]{1,200}$/.test(key)) throw new CallRefused('The key of the file to send is not a record key.');
@@ -115,7 +105,7 @@ async function mediaBodyOf(body: MediaBody, params: Readonly<Record<string, unkn
 }
 
 /** The body of a call, by the endpoint's kind, and the content type it goes with */
-export async function bodyOf(endpoint: Endpoint, params: Readonly<Record<string, unknown>>, media: MediaAccess | undefined): Promise<{ readonly body: string | Uint8Array; readonly type: string } | undefined> {
+export async function bodyOf(endpoint: Endpoint, params: Readonly<Record<string, unknown>>, media: MediaStore | undefined): Promise<{ readonly body: string | Uint8Array; readonly type: string } | undefined> {
     if (endpoint.body === undefined) return undefined;
     const kind = endpoint.bodyKind ?? 'json';
     if (kind === 'media') return mediaBodyOf(endpoint.body as MediaBody, params, media);
@@ -146,7 +136,7 @@ export async function prepareCall(
     endpoint: Endpoint,
     params: Readonly<Record<string, unknown>>,
     secrets: CallSecrets,
-    options: { readonly media?: MediaAccess; readonly page?: PageAt } = {}
+    options: { readonly media?: MediaStore; readonly page?: PageAt } = {}
 ): Promise<HttpCall> {
     const url = options.page?.at ?? urlOf(connection, endpoint, params);
     for (const [key, value] of Object.entries(options.page?.query ?? {})) url.searchParams.set(key, value);

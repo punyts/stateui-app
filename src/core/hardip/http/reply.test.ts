@@ -1,7 +1,8 @@
 import { escapeFor, renderReply, replyKeys } from './reply.js';
-import type { HookReplyTemplate, InboundRequest } from './types.js';
+import type { SignedRequest } from '../crypto/signatures.js';
+import type { HookReplyTemplate } from './types.js';
 
-const form = (text: string, headers: Record<string, string> = {}): InboundRequest => ({
+const form = (text: string, headers: Record<string, string> = {}): SignedRequest => ({
     method: 'POST',
     url: 'https://edge.example/hooks/h1',
     headers: { 'content-type': 'application/x-www-form-urlencoded', ...headers },

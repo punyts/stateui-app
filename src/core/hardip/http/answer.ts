@@ -1,6 +1,6 @@
 import type { LogicEffectAnswer } from '../../logic/types.js';
 import { mapRecord, valueAt } from './mapping.js';
-import type { MediaAccess } from './request.js';
+import type { MediaStore } from '../media/store.js';
 import { CallRefused, type Endpoint, type HttpAnswer } from './types.js';
 
 /** The rows of a CSV text (RFC 4180: quoted fields, doubled quotes, CRLF or LF) */
@@ -89,10 +89,10 @@ export function answerOf(endpoint: Endpoint, answers: HttpAnswer | readonly Http
 }
 
 /** A media answer's bytes kept in the workspace's media store: their media record, which names them by hash */
-export async function keptMedia(endpoint: Endpoint, answer: HttpAnswer, media: MediaAccess | undefined): Promise<Record<string, unknown>> {
+export async function keptMedia(endpoint: Endpoint, answer: HttpAnswer, media: MediaStore | undefined): Promise<Record<string, unknown>> {
     if (answer.status < 200 || answer.status >= 300) throw new CallRefused(`The API answered ${answer.status}.`);
     if (media === undefined) throw new CallRefused('This node cannot keep an answer as a file.');
     const kept = await media.keep(endpoint.name, answer.bytes ?? new TextEncoder().encode(answer.body));
-    if (typeof kept === 'string') throw new CallRefused(`The answer was not kept: ${kept}.`);
-    return kept;
+    if (kept.kind !== 'kept') throw new CallRefused(`The answer was not kept: ${kept.kind}.`);
+    return kept.record;
 }

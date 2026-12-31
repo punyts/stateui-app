@@ -1,7 +1,8 @@
-import { createHash } from 'node:crypto';
+import { webCrypto } from '../../../dom/hardip/crypto/webCrypto.js';
+import { createCrypto } from '../crypto/crypto.js';
 import { bodyValue, deliveredRecords, deliveryKey } from './hook.js';
 
-const sha256 = (data: Uint8Array): string => createHash('sha256').update(data).digest('hex');
+const crypto = createCrypto(webCrypto(), 'server');
 
 const body = Buffer.from('{"id":"o1","amount":12}');
 
@@ -38,16 +39,16 @@ describe('hooks', () => {
         expect(text).toEqual({ text: 'hello' });
     });
 
-    it('should key a request by a provider delivery id, else by the hash of its body', () => {
+    it('should key a request by a provider delivery id, else by the hash of its body', async () => {
         // Arrange
         const other = Buffer.from('{"id":"o2"}');
 
         // Act
-        const github = deliveryKey({ 'x-github-delivery': 'abc-1' }, body, sha256);
-        const sameId = deliveryKey({ 'x-github-delivery': 'abc-1' }, other, sha256);
-        const hashed = deliveryKey({}, body, sha256);
-        const again = deliveryKey({ 'content-type': 'application/json' }, body, sha256);
-        const differs = deliveryKey({}, other, sha256);
+        const github = await deliveryKey({ 'x-github-delivery': 'abc-1' }, body, crypto);
+        const sameId = await deliveryKey({ 'x-github-delivery': 'abc-1' }, other, crypto);
+        const hashed = await deliveryKey({}, body, crypto);
+        const again = await deliveryKey({ 'content-type': 'application/json' }, body, crypto);
+        const differs = await deliveryKey({}, other, crypto);
 
         // Assert
         expect(github).toBe('id:abc-1');

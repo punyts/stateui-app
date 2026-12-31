@@ -1,4 +1,4 @@
-import type { RequestCheck, SignatureScheme, SignedRequest } from '../crypto/signatures.js';
+import type { SignedRequest } from '../crypto/signatures.js';
 
 /** How a connection signs in to its API; the secret parts are kept apart, on the edge */
 export type ConnectionAuth =
@@ -130,11 +130,6 @@ export interface HttpConnection {
     readonly endpoints: readonly Endpoint[];
 }
 
-/** A provider's signature scheme as data, the crypto primitive's (`SignatureScheme`) */
-export type SignatureCheck = SignatureScheme;
-
-/** How a hook checks a request is from its sender: a signature scheme, or a shared token in a header */
-export type HookCheck = RequestCheck;
 
 /**
  * What a hook answers its sender at once, such as TwiML: `body` is a text with `{{ }}` expressions over `$.body` (the
@@ -202,15 +197,12 @@ export interface HttpTransport {
     send(call: HttpCall, signal?: AbortSignal): Promise<HttpAnswer>;
 }
 
-/** An inbound request as a hook's check sees it: the raw body, as the sender signed it */
-export type InboundRequest = SignedRequest;
-
 /**
  * A node's way in: takes requests posted to its hooks and hands each, read up to the limit, to `take`, which answers
  * the status, content type and body to send back. The edge's serves `/hooks/<id>`
  */
 export interface HttpListener {
-    listen(take: (hook: string, request: InboundRequest | 'too-large') => Promise<HookAnswer>): void;
+    listen(take: (hook: string, request: SignedRequest | 'too-large') => Promise<HookAnswer>): void;
 }
 
 /** What a hook answers its sender */
@@ -226,9 +218,3 @@ export interface AddressRules {
     readonly allowHttp?: boolean;
     readonly allowPrivate?: boolean;
 }
-
-/** An HMAC of bytes with a secret, as text in the encoding: the node's crypto */
-export type Hmac = (algorithm: SignatureCheck['algorithm'], secret: string, data: Uint8Array, encoding: SignatureCheck['encoding']) => string;
-
-/** The SHA-256 of bytes as hex: the node's crypto */
-export type Sha256 = (data: Uint8Array) => string;
