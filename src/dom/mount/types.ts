@@ -142,7 +142,7 @@ export interface MountOptions {
      */
     apps?: AppHost;
     /**
-     * Makes the calls of the document's request effects (`LogicEffect.route`). Absent: `fetchRequests` of the page's own
+     * Makes the calls of the document's request effects (`LogicEffect.route`). Absent: `relayRequests` of the page's own
      * origin, the browser edge that served it; for an `embedded` app none (`EMBEDDED_REQUESTS`), so an app inside another
      * never calls a route with the viewer's cookies unless its host passes an adapter
      */

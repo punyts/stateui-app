@@ -12,6 +12,7 @@ export * from './hardip/mail/index.js';
 export * from './hardip/model/index.js';
 export * from './hardip/render/index.js';
 export * from './hardip/media/index.js';
+export * from './hardip/http/index.js';
 export { ASSET_TAXONOMY_ROOTS, COLLIDER_SHAPES, MODEL_ASSET_FILE_TYPE, TEXTURE_ASSET_FILE_TYPES, assetPartProblems, assetSearchWords, isAssetType, isTaxonomyCode, modelTextureNames } from './assets/assetParts.js';
 export type { AssetProblem, AssetTaxonomyRoot } from './assets/assetParts.js';
 export { applyPattern, checkPattern, checkPatternPurposes, fitsParamType, patternComponents, readPattern } from './convention/index.js';

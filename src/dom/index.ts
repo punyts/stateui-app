@@ -4,7 +4,7 @@ export { createNodeLocale, registerLocaleStep, switchLocale } from './locale/ind
 export type { LocaleStepHandle, LocaleStore, NodeLocale, NodeLocaleOptions, NodeLocaleStore } from './locale/index.js';
 export { generateSharedSheet } from './articulation/index.js';
 export { generateLayoutBase, generateLayoutSheet, generateLayoutSheets } from './layout/index.js';
-export { EMBEDDED_REQUESTS, MAX_ANSWER_BYTES, fetchRequests, mountApp, mountSteps, noRequests, pageBrowser, pageLeave, pageOpen, pageRequests, registerMountStep, KEPT_PREFIX, MAX_KEPT_KEY } from './mount/index.js';
+export { EMBEDDED_REQUESTS, mountApp, mountSteps, noRequests, pageBrowser, pageLeave, pageOpen, pageRequests, registerMountStep, KEPT_PREFIX, MAX_KEPT_KEY } from './mount/index.js';
 export { APP_OPEN_EVENT, answerAppRequests } from './embed/index.js';
 export type { AppAsk, AppHost, AppOpenRequest, AttachedApp, EmbeddedApp, EmbeddedState, OpenedApp } from './embed/index.js';
 export { NAVIGATE_EVENT, ROUTE_STEP } from './route/index.js';
@@ -24,3 +24,5 @@ export {
 export type { MediaQueryLike, SystemHooks, ThemeStore } from './theme/index.js';
 export { streamCompressor, webpCodec } from './images/index.js';
 export { browserClock } from './hardip/timer/index.js';
+export { MAX_RELAY_ANSWER_BYTES, relayPath, relayPrimitive, relayRequests } from './hardip/index.js';
+export type { PrimitiveRelay } from './hardip/index.js';

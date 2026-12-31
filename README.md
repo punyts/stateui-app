@@ -618,8 +618,8 @@ browser, the server) keeps its own, and a page starts again from the declared va
   status (`edgeAnswer`). The engine calls the host's `request(call, signal)` adapter (`LogicRequestAdapter`); without
   one the effect fails. A request effect calls as the person, so it runs in the browser: its side defaults to
   `browser`, `runs: "server"` is `SUI-LOGIC-RUNS`, and so is a `$.server` path in any of its paths, with or without
-  `runs`. `mountApp` passes `MountOptions.request`, by default `fetchRequests(origin)` of the page (same-origin
-  cookies, JSON, `redirect: 'error'`, a path that leaves the origin refused, at most `MAX_ANSWER_BYTES` bytes of answer
+  `runs`. `mountApp` passes `MountOptions.request`, by default `relayRequests(origin)` of the page (`src/dom/hardip/relay.ts`: same-origin
+  cookies, JSON, `redirect: 'error'`, a path that leaves the origin refused, at most `MAX_RELAY_ANSWER_BYTES` bytes of answer
   read, by `Content-Length` and then counted on the stream: `boundedText`). An `embedded` app (one inside another)
   gets `EMBEDDED_REQUESTS`, which calls nothing, unless its host passes an adapter (`OpenedApp.options.request`). A
   runtime in a frame gets `noRequests(reason)` unless `RuntimeOptions.request` gives one; an in-page runtime uses the

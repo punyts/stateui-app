@@ -30,7 +30,8 @@ export const ERROR_PREFIXES = [
     'SUI-IMAGE',
     'SUI-MEDIA',
     'SUI-PACKAGE',
-    'SUI-RIG'
+    'SUI-RIG',
+    'SUI-HTTP'
 ] as const;
 
 export interface CatalogEntry {
@@ -337,6 +338,9 @@ export const ERROR_CATALOG = {
     'SUI-MEDIA-SIZE': { template: 'The upload is {actual} bytes; the limit is {limit}' },
     'SUI-MEDIA-PARSE': { template: 'The {name} container is not valid: {reason}' },
     'SUI-MEDIA-CODEC': { template: 'Track {name} uses the codec {target}, which is not taken without transcoding' },
+    'SUI-HTTP-DIRECT-SECRET': {
+        template: 'Endpoint "{name}" at {path} is direct, so the browser would call it, and its call reads the secret {key}; secrets stay on the edge: drop direct or the secret'
+    },
     'SUI-MEDIA-SEGMENT': { template: 'A {name} segment is {actual} bytes; the limit is {limit}' },
     'SUI-MEDIA-SHAPE': { template: 'Media record at {path} is not valid: {reason}' },
     'SUI-RUN-UNRESPONSIVE': { template: 'The preview did not answer the heartbeat' },

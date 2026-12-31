@@ -1,125 +1,8 @@
 import type { JsonValue } from '../../core/types.js';
-import type { LiveAdapter, LogicBrowserAdapter, LogicEdgeAnswer, LogicRequestAdapter, PageAddress } from '../../core/logic/index.js';
+import type { LiveAdapter, LogicBrowserAdapter, LogicRequestAdapter, PageAddress } from '../../core/logic/index.js';
+import { relayRequests } from '../hardip/relay.js';
 import type { LeaveAdapter } from '../../core/route/index.js';
 import { pagePathProblem } from '../../core/route/index.js';
-
-/** The most bytes of a response body a request effect reads; a longer body is answered without a value */
-export const MAX_ANSWER_BYTES = 4 * 1024 * 1024;
-
-/** The body's JSON, or undefined when it is empty or not JSON */
-function bodyJson(text: string): JsonValue | undefined {
-    if (text === '') return undefined;
-    try {
-        return JSON.parse(text) as JsonValue;
-    } catch {
-        return undefined;
-    }
-}
-
-/**
- * The response body as text when it is at most `limit` bytes, else undefined: a `Content-Length` above the limit is
- * not read at all, and the stream is cancelled as soon as more bytes than the limit have come
- */
-export async function boundedText(response: Response, limit = MAX_ANSWER_BYTES): Promise<string | undefined> {
-    const length = Number(response.headers.get('Content-Length') ?? NaN);
-    if (Number.isFinite(length) && length > limit) {
-        await response.body?.cancel().catch(() => undefined);
-        return undefined;
-    }
-    if (response.body === null) return '';
-    const reader = response.body.getReader();
-    const chunks: Uint8Array[] = [];
-    let total = 0;
-    for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        total += value.byteLength;
-        if (total > limit) {
-            await reader.cancel().catch(() => undefined);
-            return undefined;
-        }
-        chunks.push(value);
-    }
-    const bytes = new Uint8Array(total);
-    let offset = 0;
-    for (const chunk of chunks) {
-        bytes.set(chunk, offset);
-        offset += chunk.byteLength;
-    }
-    return new TextDecoder().decode(bytes);
-}
-
-/**
- * Reads a stream of events (`text/event-stream`) to its end, handing each event's data, as JSON, to `heard`. A comment
- * line, a field other than `data` and data that is not JSON are passed over; an event longer than `limit` bytes
- * cancels the stream and fails the read
- */
-export async function readEvents(response: Response, heard: (event: JsonValue) => void, limit = MAX_ANSWER_BYTES): Promise<void> {
-    if (response.body === null) return;
-    const reader = response.body.getReader();
-    const decoder = new TextDecoder();
-    let pending = '';
-    const dispatch = (block: string): void => {
-        const data = block
-            .split('\n')
-            .filter((line) => line.startsWith('data:'))
-            .map((line) => line.slice(line.startsWith('data: ') ? 6 : 5));
-        if (data.length === 0) return;
-        const value = bodyJson(data.join('\n'));
-        if (value !== undefined) heard(value);
-    };
-    for (;;) {
-        const { done, value } = await reader.read();
-        pending += decoder.decode(value, { stream: !done }).replace(/\r\n?/g, '\n');
-        let end = pending.indexOf('\n\n');
-        while (end >= 0) {
-            dispatch(pending.slice(0, end));
-            pending = pending.slice(end + 2);
-            end = pending.indexOf('\n\n');
-        }
-        if (pending.length > limit) {
-            await reader.cancel().catch(() => undefined);
-            throw new Error('an event of the stream is too long');
-        }
-        if (done) break;
-    }
-    dispatch(pending);
-}
-
-/**
- * The request adapter of a page (`MountOptions.request`): a request effect's call goes to `origin` (the page's own, the
- * browser edge) with `fetch`, the page's cookies (`credentials: 'same-origin'`), `Accept: application/json` and a JSON
- * body. It answers with the status and the body's JSON; a body that is empty, not JSON or longer than
- * `MAX_ANSWER_BYTES` bytes (by `Content-Length`, else counted while it is read) gives no value. A call whose path
- * would leave the origin is refused before it is made, and a redirect fails the call (`redirect: 'error'`). A streaming
- * read asks for `text/event-stream` and, when the route answers one, hands each event to `heard` (`readEvents`) and
- * answers with the status once it ends
- */
-export function fetchRequests(origin: string): LogicRequestAdapter {
-    const base = new URL(origin);
-    return async (call, signal, heard): Promise<LogicEdgeAnswer> => {
-        const url = new URL(call.path, base);
-        if (url.origin !== base.origin) throw new Error('the route leaves the page\'s origin');
-        const streaming = call.stream === true && heard !== undefined;
-        const headers: Record<string, string> = { Accept: streaming ? 'text/event-stream' : 'application/json' };
-        if (call.body !== undefined) headers['Content-Type'] = 'application/json';
-        const response = await fetch(url, {
-            method: call.method,
-            headers,
-            credentials: 'same-origin',
-            redirect: 'error',
-            signal,
-            ...(call.body === undefined ? {} : { body: JSON.stringify(call.body) })
-        });
-        if (streaming && response.ok && (response.headers.get('Content-Type') ?? '').startsWith('text/event-stream')) {
-            await readEvents(response, heard);
-            return { status: response.status };
-        }
-        const text = await boundedText(response);
-        const value = text === undefined ? undefined : bodyJson(text);
-        return { status: response.status, ...(value === undefined ? {} : { value }) };
-    };
-}
 
 /** A request adapter that makes no call: a runtime frame, whose origin is not the browser edge's, until its host gives one */
 export function noRequests(reason: string): LogicRequestAdapter {
@@ -132,10 +15,10 @@ export function noRequests(reason: string): LogicRequestAdapter {
  */
 export const EMBEDDED_REQUESTS = noRequests('an app inside another calls no route until its host gives a request adapter');
 
-/** The request adapter of the page `host` is in: `fetchRequests` of its origin, or none outside a window */
+/** The request adapter of the page `host` is in: `relayRequests` of its origin, or none outside a window */
 export function pageRequests(host: Element): LogicRequestAdapter {
     const href = host.ownerDocument.defaultView?.location.href;
-    return href === undefined ? noRequests('the app is not in a window, so no route can be called') : fetchRequests(href);
+    return href === undefined ? noRequests('the app is not in a window, so no route can be called') : relayRequests(href);
 }
 
 /**
