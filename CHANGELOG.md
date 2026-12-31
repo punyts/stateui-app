@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- **Fix: a model asset can be placed.** A link may target an asset's record (`$.runtime.assets.<name>.file`, `.textures`, `.records.<key>`), which the model node a model asset expands into links; it was refused as `SUI-LINK-TARGET`, so no app could place a model asset. Covered by `src/core/links/links.test.ts` ("should accept the record of an asset as a target, and not $.runtime.assets itself").
 - **`CallRefused` takes a catalog code.** Breaking. `new CallRefused(code, details)` builds its message with
   `buildError` from the catalog, so a refusal names paths, names and limits, never values (no answer status, provider
   text, URL or record key in the message). `code` and `status` (the API's answer status) are fields, and `shown()`

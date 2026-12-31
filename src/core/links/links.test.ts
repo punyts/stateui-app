@@ -66,6 +66,21 @@ describe('extractLinks', () => {
         expect(result.errors.map((error) => error.code)).toEqual(['SUI-LINK-TARGET', 'SUI-LINK-TARGET']);
     });
 
+    it('should accept the record of an asset as a target, and not $.runtime.assets itself', () => {
+        // Arrange
+        const tree = { component: 'model', '<-src': '$.runtime.assets.synty.dungeon.chest01.file', '<-textures': '$.runtime.assets.synty.dungeon.chest01.textures', '<-a': '$.runtime.assets' };
+
+        // Act
+        const result = extractLinks(tree);
+
+        // Assert
+        expect(result.links).toEqual([
+            { statePath: '$.app', key: 'src', target: '$.runtime.assets.synty.dungeon.chest01.file', allowMissing: true },
+            { statePath: '$.app', key: 'textures', target: '$.runtime.assets.synty.dungeon.chest01.textures', allowMissing: true }
+        ]);
+        expect(result.errors.map((error) => error.code)).toEqual(['SUI-LINK-TARGET']);
+    });
+
     it('should accept the active theme, its overlay names and the language as targets, and nothing else in $.theme', () => {
         // Arrange
         const tree = { component: 'x', '<-a': '$.theme.active.theme', '<-b': '$.theme.active.mode', '<-c': '$.theme.active.motion', '<-f': '$.locale', '<-d': '$.theme.tokens', '<-e': '$.theme.active.other' };

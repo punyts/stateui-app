@@ -19,6 +19,8 @@ const DATA_TARGET = new RegExp(`^\\$\\.data(\\.${SEGMENT})*$`);
 const SYNC_TARGET = /^\$\.runtime\.sync(\.(mode|status|waiting))?$/;
 /** The requests that wait for the owner, which the host writes (`$.runtime.requests`): an app lists them */
 const REQUESTS_TARGET = /^\$\.runtime\.requests$/;
+/** A record of an asset the app uses (`$.runtime.assets.<name>.file`, `.textures`, `.records.<key>`), which the runtime puts there at mount: a model or an image node links it */
+const ASSETS_TARGET = new RegExp(`^\\$\\.runtime\\.assets(\\.${SEGMENT}){2,}$`);
 /** The active theme and overlays (`$.theme.active.theme`, `mode`, `brand`, `motion`) and the language (`$.locale`): a picker links its value to one, which shows it and switches it */
 const THEME_TARGET = /^\$\.theme\.active\.(theme|mode|brand|motion)$|^\$\.locale$/;
 const ROW_TARGET = new RegExp(`^\\$row(\\.${SEGMENT})*$`);
@@ -39,9 +41,9 @@ interface Reached {
     setting?: string;
 }
 
-/** True for a target a link may have: `$.data`, `$row`, `$.runtime.sync`, `$.runtime.requests`, `$.theme.active.<kind>`, `$.locale`, a node reference (`#name.path`, `.path`) or `$peers` and one */
+/** True for a target a link may have: `$.data`, `$row`, `$.runtime.sync`, `$.runtime.requests`, an asset's record (`$.runtime.assets.<name>.<key>`), `$.theme.active.<kind>`, `$.locale`, a node reference (`#name.path`, `.path`) or `$peers` and one */
 function isLinkTarget(target: string): boolean {
-    return PEERS_TARGET.test(target) || DATA_TARGET.test(target) || ROW_TARGET.test(target) || SYNC_TARGET.test(target) || REQUESTS_TARGET.test(target) || THEME_TARGET.test(target) || NODE_REFERENCE.test(target);
+    return PEERS_TARGET.test(target) || DATA_TARGET.test(target) || ROW_TARGET.test(target) || SYNC_TARGET.test(target) || REQUESTS_TARGET.test(target) || ASSETS_TARGET.test(target) || THEME_TARGET.test(target) || NODE_REFERENCE.test(target);
 }
 
 /** The shape of a root component, if the library has one */
@@ -178,6 +180,10 @@ class Extractor {
         }
         if (DATA_TARGET.test(target) || ROW_TARGET.test(target) || SYNC_TARGET.test(target) || THEME_TARGET.test(target)) {
             this.links.push({ statePath: path, key, target });
+            return;
+        }
+        if (ASSETS_TARGET.test(target)) {
+            this.links.push({ statePath: path, key, target, allowMissing: true });
             return;
         }
         if (PEERS_TARGET.test(target)) {
