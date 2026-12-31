@@ -287,10 +287,16 @@ function isOpen(value: unknown): boolean {
     );
 }
 
+/** A load's `hardIp`: the app id and, when given, a list of connection objects (`browserHostFunctions` checks each one) */
+function isHardIp(value: unknown): boolean {
+    if (!isRecord(value) || !hasOnlyKeys(value, ['appId', 'connections'])) return false;
+    return isText(value['appId'], MAX_NAME_LENGTH) && (value['connections'] === undefined || (Array.isArray(value['connections']) && value['connections'].every(isJsonObject)));
+}
+
 /** The structural check of the fields of each type; the envelope is already known to be sound */
 const FIELD_CHECKS: Record<MessageType, (message: Record<string, unknown>) => boolean> = {
     load: (m) =>
-        hasOnlyKeys(m, ['document', 'state', 'instance', 'defaults', 'mounts', 'icons', 'mode', 'chunks', 'keys', 'active', 'locale', 'open', 'paths']) &&
+        hasOnlyKeys(m, ['document', 'state', 'instance', 'defaults', 'mounts', 'icons', 'mode', 'chunks', 'keys', 'active', 'locale', 'open', 'paths', 'hardIp']) &&
         (m['mode'] === undefined || MODES.includes(m['mode'] as string)) &&
         isJsonObject(m['document']) &&
         isRecord(m['document']['app']) &&
@@ -304,7 +310,8 @@ const FIELD_CHECKS: Record<MessageType, (message: Record<string, unknown>) => bo
         (m['active'] === undefined || isActive(m['active'])) &&
         (m['locale'] === undefined || isLanguageCode(m['locale'])) &&
         (m['open'] === undefined || isOpen(m['open'])) &&
-        (m['paths'] === undefined || isPathsSource(m['paths'])),
+        (m['paths'] === undefined || isPathsSource(m['paths'])) &&
+        (m['hardIp'] === undefined || isHardIp(m['hardIp'])),
     write: (m) =>
         hasOnlyKeys(m, ['writes', 'icons', 'logic']) &&
         (m['logic'] === undefined || typeof m['logic'] === 'boolean') &&

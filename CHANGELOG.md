@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **A load message carries `hardIp`.** Fix: the runtime's message check refused a load with `hardIp` (the app id and its direct connections), so an app shown in the page itself (`surface=page`) never loaded. The check now takes `{ appId, connections? }` and refuses other shapes. Covered by `src/runtime/validate.test.ts` and stateui-mcp's `test/browser.integration.test.ts` (B3a).
+
 - **The core runtime package's gate is 297,600 bytes.** The hard IP catalog's refusal codes and relay paths grew `core` to 297,058 bytes gzipped; the error catalog ships in `core` because validation needs it. Covered by `npm run build:runtime-bundle`.
 - **A request effect never calls an app's hard IP relay.** `isRelayPath` finds `/apps/<app>/hardip` and paths under it,
   however encoded or cased; `routeProblem` refuses such a route, `edgeCall` refuses a filled path of one, and

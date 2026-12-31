@@ -245,6 +245,20 @@ describe('runtime message validator', () => {
         expect(validateMessage(base('key', { key: 'mod+e', extra: 1 })).ok).toBe(false);
     });
 
+    it('should take a load naming the app its hard IP runs for and its direct connections, and refuse other shapes', () => {
+        // Arrange
+        const document = { app: { component: 'panel' } };
+        const appId = '0b6e8c1a-3f1e-4a52-9a43-2f4f1c8f2d10';
+        const connection = { name: 'weather', baseUrl: 'https://api.weather.example', auth: { kind: 'none' }, endpoints: [] };
+
+        // Act and Assert
+        expect(validateMessage(base('load', { document, hardIp: { appId } })).ok).toBe(true);
+        expect(validateMessage(base('load', { document, hardIp: { appId, connections: [connection] } })).ok).toBe(true);
+        for (const hardIp of [{}, { appId: 7 }, { appId, extra: 1 }, { appId, connections: 'weather' }, { appId, connections: ['weather'] }, appId]) {
+            expect(validateMessage(base('load', { document, hardIp })).ok, JSON.stringify(hardIp)).toBe(false);
+        }
+    });
+
     it('should take the paths of a load and a grant only of their shapes', () => {
         // Arrange
         const document = { app: { component: 'panel' } };
