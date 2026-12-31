@@ -1,5 +1,5 @@
 import { MESH_FUNCTIONS } from './meshes.js';
-import { MAIL_FUNCTIONS } from './mail.js';
+import { MAIL_FUNCTIONS } from '../hardip/mail/message.js';
 import { RECURRENCE_FUNCTIONS } from './recurrence.js';
 import { isObject } from '../resolve/merge.js';
 import { compileSafePattern } from '../shape/safePattern.js';

@@ -243,6 +243,7 @@ export const ERROR_CATALOG = {
     'SUI-LOGIC-SHAPE': { template: 'Logic at {path} is not valid: {name}' },
     'SUI-LOGIC-MAIL-BUILD': { template: 'A mail message could not be built: {reason}' },
     'SUI-LOGIC-MAIL-READ': { template: 'A mail message could not be read: {reason}' },
+    'SUI-LOGIC-MAIL-SEND': { template: 'A mail message could not be sent: {reason}' },
     'SUI-LOGIC-CRYPTO-SECRET': { template: 'Crypto {name} needs a private or secret key, which the browser is not given; it runs on the server' },
     'SUI-LOGIC-CRYPTO-KEY': { template: 'The {name} key is not valid: {reason}' },
     'SUI-LOGIC-CRYPTO-INPUT': { template: 'The crypto value {name} is not {target}' },

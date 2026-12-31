@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { FunctionTable, hostCatalog } from '../functions/table.js';
-import { LOGIC_FUNCTION_NAMES } from '../logicVocabulary.js';
-import { MAIL_HOST_FUNCTIONS, MAX_MAIL_PARTS, base64urlDecode, base64urlEncode, mailBuild, mailRead } from './mail.js';
-import type { BuiltMail, MailRefusal, ReadMail } from './mail.js';
-import { evaluate } from './values.js';
+import { FunctionTable, hostCatalog } from '../../functions/table.js';
+import { LOGIC_FUNCTION_NAMES } from '../../logicVocabulary.js';
+import { MAIL_HOST_FUNCTIONS, MAX_MAIL_PARTS, base64urlDecode, base64urlEncode, mailBuild, mailRead } from './message.js';
+import type { BuiltMail, MailRefusal, ReadMail } from './message.js';
+import { evaluate } from '../../logic/values.js';
 
 const PDF = btoa('%PDF-1.4 not really a pdf');
 

@@ -1,7 +1,8 @@
 import type { JsonSchemaDefinition } from '@punyts/core';
-import type { HostFunction } from '../functions/table.js';
-import { isObject } from '../resolve/merge.js';
-import type { JsonObject, JsonValue } from '../types.js';
+import type { HostFunction } from '../../functions/table.js';
+import { isObject } from '../../resolve/merge.js';
+import type { JsonObject, JsonValue } from '../../types.js';
+import { MAIL_ADDRESS as ADDRESS } from './address.js';
 
 /*
  * Mail messages as pure functions (docs/design/stateui-hard-ip-gaps.md, P5): `mailBuild` writes an RFC 5322 message
@@ -143,7 +144,6 @@ export function base64urlDecode(text: unknown): string | null {
 
 const ASCII = /^[\x20-\x7e]*$/;
 const ATOM_PHRASE = /^[A-Za-z0-9!#$%&'*+\-/=?^_`{|}~ ]*$/;
-const ADDRESS = /^[^\s<>()[\]\\,;:@"]+@[^\s<>()[\]\\,;:@"]+$/;
 const MESSAGE_ID = /^<?([^<>\s]+@[^<>\s]+?)>?$/;
 const MEDIA_TYPE = /^[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]*\/[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]*$/;
 const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];

@@ -451,27 +451,6 @@ export interface ReferencePart {
     '@version'?: PartVersion;
 }
 
-/** How strong a model a prompt asks for; the host maps each to one of its models (no provider names in apps) */
-export const PROMPT_MODELS = ['fast', 'balanced', 'strong'] as const;
-
-export type PromptModel = (typeof PROMPT_MODELS)[number];
-
-/**
- * A prompt the server-lane `ask` effect sends to a model: its instructions, the model of the answer (a model part whose
- * fields the answer must fit) and how strong a model it needs. The input comes from the effect's request
- */
-export interface PromptPart {
-    summary?: string;
-    purposes?: string[];
-    /** What the model is told to do with the input, in plain words */
-    instructions: string;
-    /** The model part the answer is a record of; a request may name another */
-    answer?: string;
-    /** Default `fast` */
-    model?: PromptModel;
-    '@version'?: PartVersion;
-}
-
 /** The closed operations of a lens */
 export const LENS_OPERATIONS = ['rename', 'move', 'add', 'remove', 'wrap', 'unwrap', 'convert', 'compute'] as const;
 

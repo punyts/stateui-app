@@ -1,11 +1,31 @@
-import { PROMPT_MODELS } from '../blueprint/types.js';
-import type { ModelField, ModelPart, PromptPart, ReferencePart } from '../blueprint/types.js';
-import { buildError } from '../errors/index.js';
-import type { BuildError } from '../errors/index.js';
-import { isObject } from '../resolve/merge.js';
-import type { JsonObject, JsonValue } from '../types.js';
-import { VERSION_KEY, versionProblems } from '../versions/hash.js';
-import { describedProblems, modelFields } from './model.js';
+import type { ModelField, ModelPart, PartVersion, ReferencePart } from '../../blueprint/types.js';
+import { buildError } from '../../errors/index.js';
+import type { BuildError } from '../../errors/index.js';
+import { isObject } from '../../resolve/merge.js';
+import type { JsonObject, JsonValue } from '../../types.js';
+import { VERSION_KEY, versionProblems } from '../../versions/hash.js';
+import { describedProblems, modelFields } from '../../models/model.js';
+
+/** How strong a model a prompt asks for; the host maps each to one of its models (no provider names in apps) */
+export const PROMPT_MODELS = ['fast', 'balanced', 'strong'] as const;
+
+export type PromptModel = (typeof PROMPT_MODELS)[number];
+
+/**
+ * A prompt the server-lane `ask` effect sends to a model: its instructions, the model of the answer (a model part whose
+ * fields the answer must fit) and how strong a model it needs. The input comes from the effect's request
+ */
+export interface PromptPart {
+    summary?: string;
+    purposes?: string[];
+    /** What the model is told to do with the input, in plain words */
+    instructions: string;
+    /** The model part the answer is a record of; a request may name another */
+    answer?: string;
+    /** Default `fast` */
+    model?: PromptModel;
+    '@version'?: PartVersion;
+}
 
 const PROMPT_KEYS = ['summary', 'purposes', 'instructions', 'answer', 'model', VERSION_KEY];
 

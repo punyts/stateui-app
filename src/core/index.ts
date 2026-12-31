@@ -8,6 +8,10 @@ export type { Archetype, ArchetypeOwns, ArchetypeScope } from './archetype/arche
 export * from './media/index.js';
 export * from './hardip/timer/index.js';
 export * from './hardip/crypto/index.js';
+export * from './hardip/mail/index.js';
+export * from './hardip/model/index.js';
+export * from './hardip/render/index.js';
+export * from './hardip/media/index.js';
 export { ASSET_TAXONOMY_ROOTS, COLLIDER_SHAPES, MODEL_ASSET_FILE_TYPE, TEXTURE_ASSET_FILE_TYPES, assetPartProblems, assetSearchWords, isAssetType, isTaxonomyCode, modelTextureNames } from './assets/assetParts.js';
 export type { AssetProblem, AssetTaxonomyRoot } from './assets/assetParts.js';
 export { applyPattern, checkPattern, checkPatternPurposes, fitsParamType, patternComponents, readPattern } from './convention/index.js';
@@ -46,17 +50,6 @@ export {
     logicFor,
     logicRunOrder,
     queryRecords,
-    MAIL_HOST_FUNCTIONS,
-    MAIL_MESSAGE_SCHEMA,
-    MAIL_READ_SCHEMA,
-    MAX_MAIL_BYTES,
-    MAX_MAIL_DEPTH,
-    MAX_MAIL_PARTS,
-    MAX_MAIL_RECIPIENTS,
-    base64urlDecode,
-    base64urlEncode,
-    mailBuild,
-    mailRead,
     readLogic,
     readModule,
     MAX_TABLE_VALUES,
@@ -156,10 +149,6 @@ export type {
     ReadLogicOptions,
     RecordQuery,
     RecordQueryResult,
-    BuiltMail,
-    MailAddress,
-    MailRefusal,
-    ReadMail,
     ReadLogicResult,
     ReadModuleResult
 } from './logic/index.js';
@@ -170,7 +159,6 @@ export {
     ASSET_TYPES,
     PACK_LICENCES,
     PART_KINDS,
-    PROMPT_MODELS,
     PATTERN_KINDS,
     PATTERN_FIELD_PICKS,
     PATTERN_PARAM_TYPES,
@@ -215,8 +203,6 @@ export {
     isTakeable,
     mayTake,
     readBundle,
-    readPrompt,
-    answerSchema,
     readLens,
     localFields,
     readModel,
@@ -278,8 +264,6 @@ export type {
     DataBinding,
     DatasetBinding,
     BundlePart,
-    PromptPart,
-    PromptModel,
     BundleTerms,
     PackLicence,
     PackPrice,

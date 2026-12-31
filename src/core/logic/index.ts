@@ -12,8 +12,6 @@ export type { BuiltTable, TableColumn, TableHit, TableProblem } from './table.js
 export { MODULE_UNIT_SEPARATOR, instantiateModule, readModule } from './modules.js';
 export type { InstantiateModuleOptions, InstantiateModuleResult, ReadModuleResult } from './modules.js';
 export { queryRecords } from './query.js';
-export { MAIL_HOST_FUNCTIONS, MAIL_MESSAGE_SCHEMA, MAIL_READ_SCHEMA, MAX_MAIL_BYTES, MAX_MAIL_DEPTH, MAX_MAIL_PARTS, MAX_MAIL_RECIPIENTS, base64urlDecode, base64urlEncode, mailBuild, mailRead } from './mail.js';
-export type { BuiltMail, MailAddress, MailRefusal, ReadMail } from './mail.js';
 export type { RecordQuery, RecordQueryResult } from './query.js';
 export { readLogic, tableReads } from './read.js';
 export { logicFor } from './side.js';
