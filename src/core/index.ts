@@ -6,6 +6,7 @@ export * from './runtimeIndex.js';
 export { ANY_ARCHETYPE, ARCHETYPE_OWNS, ARCHETYPES, DEFAULT_ARCHETYPE, componentFits, isArchetype, isArchetypeScope, nameFits, rankByArchetype } from './archetype/archetypes.js';
 export type { Archetype, ArchetypeOwns, ArchetypeScope } from './archetype/archetypes.js';
 export * from './media/index.js';
+export * from './hardip/crypto/index.js';
 export { ASSET_TAXONOMY_ROOTS, COLLIDER_SHAPES, MODEL_ASSET_FILE_TYPE, TEXTURE_ASSET_FILE_TYPES, assetPartProblems, assetSearchWords, isAssetType, isTaxonomyCode, modelTextureNames } from './assets/assetParts.js';
 export type { AssetProblem, AssetTaxonomyRoot } from './assets/assetParts.js';
 export { applyPattern, checkPattern, checkPatternPurposes, fitsParamType, patternComponents, readPattern } from './convention/index.js';
