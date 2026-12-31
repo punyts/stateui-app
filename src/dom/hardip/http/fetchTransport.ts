@@ -1,5 +1,5 @@
-import { CALL_TIMEOUT_MS, MAX_ANSWER_BYTES } from '../../core/hardip/http/address.js';
-import { CallRefused, type HttpAnswer, type HttpCall, type HttpTransport } from '../../core/hardip/http/types.js';
+import { CALL_TIMEOUT_MS, MAX_ANSWER_BYTES } from '../../../core/hardip/http/address.js';
+import { CallRefused, type HttpAnswer, type HttpCall, type HttpTransport } from '../../../core/hardip/http/types.js';
 
 /** A response's body as bytes, at most `limit`: a `Content-Length` above it is not read, and a stream over it is cancelled */
 async function boundedBytes(response: Response, limit: number): Promise<Uint8Array> {

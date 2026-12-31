@@ -26,3 +26,4 @@ export { streamCompressor, webpCodec } from './images/index.js';
 export { browserClock } from './hardip/timer/index.js';
 export { MAX_RELAY_ANSWER_BYTES, relayPath, relayPrimitive, relayRequests } from './hardip/index.js';
 export type { PrimitiveRelay } from './hardip/index.js';
+export type { BrowserHardIp } from './hardip/hostFunctions.js';

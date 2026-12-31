@@ -6,7 +6,7 @@ import { parseShape } from '../shape/index.js';
 import type { Shape } from '../shape/index.js';
 import type { JsonObject, JsonValue, Node } from '../types.js';
 import { FunctionTable, catalogOf } from '../functions/index.js';
-import type { FunctionCode } from '../functions/index.js';
+import type { FunctionCode, FunctionEntry } from '../functions/index.js';
 import { hostFunctions } from '../functions/fixtures/hostFunctions.js';
 import type { Clock } from '../hardip/timer/index.js';
 import { validateDocument } from '../validate/index.js';
@@ -2083,7 +2083,7 @@ describe('createLogicEngine: await durable', () => {
 
     it('should wait for durability by default, and not with await applied', async () => {
         // Arrange
-        const doc = (extra: JsonObject): LogicDocument => ({ machines: { save: { ...(SAVE.machines as JsonObject)['save'] as JsonObject, transitions: [{ from: 'editing', when: { path: '$.app.form.submit' }, do: [{ command: 'save-data', into: '$.data.contacts', value: { name: 'Ada' }, as: 'saved', ...extra }], to: 'saving' }, { from: 'saving', when: { result: 'saved', is: 'accepted' }, to: 'saved' }] } } }) as unknown as LogicDocument;
+        const doc = (extra: JsonObject): LogicDocument => ({ machines: { save: { ...(SAVE.machines as unknown as JsonObject)['save'] as JsonObject, transitions: [{ from: 'editing', when: { path: '$.app.form.submit' }, do: [{ command: 'save-data', into: '$.data.contacts', value: { name: 'Ada' }, as: 'saved', ...extra }], to: 'saving' }, { from: 'saving', when: { result: 'saved', is: 'accepted' }, to: 'saved' }] } } }) as unknown as LogicDocument;
         const never = (): Promise<void> => new Promise<void>(() => undefined);
         const byDefault = memoryHost({ app: { form: {} }, data: { contacts: {} } }, { durable: never });
         const applied = memoryHost({ app: { form: {} }, data: { contacts: {} } }, { durable: never });
@@ -2395,11 +2395,11 @@ describe('createLogicEngine: changes, removals and the trace', () => {
 });
 
 describe('readLogic: functions', () => {
-    const TAX_ENTRY = {
+    const TAX_ENTRY: FunctionEntry = {
         id: '0b8f0d3e-5d0a-4bd7-9a43-2f4ce1b1e0aa',
         path: '$.functions.host.tax',
         kind: 'compute' as const,
-        runs: ['server'] as const,
+        runs: ['server'],
         summary: 'Tax on an amount',
         inputs: { type: 'object', properties: { amount: { type: 'number' }, rate: { type: 'number' } }, required: ['amount'] },
         outputs: { type: 'object', properties: { tax: { type: 'number' } } }

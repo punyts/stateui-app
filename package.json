@@ -43,6 +43,10 @@
             "types": "./dist/dom/hardip/crypto/index.d.ts",
             "default": "./dist/dom/hardip/crypto/index.js"
         },
+        "./hardip/http": {
+            "types": "./dist/dom/hardip/http/index.d.ts",
+            "default": "./dist/dom/hardip/http/index.js"
+        },
         "./runtime-bundle/*": "./dist/runtime-bundle/*"
     },
     "scripts": {

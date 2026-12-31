@@ -541,6 +541,7 @@ export function createRuntime(options: RuntimeCoreOptions): RuntimeCore {
                     ...(options.apps !== undefined && { apps: options.apps }),
                     ...(options.request !== undefined ? { request: options.request } : options.inPage === true ? { request: pageRequests(host) } : { request: FRAME_REQUESTS }),
                     ...(layers.length > 0 && { layers }),
+                    ...(message.hardIp !== undefined && { hardIp: message.hardIp }),
                     ...windowed
                 }
             );

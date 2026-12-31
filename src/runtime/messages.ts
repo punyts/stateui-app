@@ -1,5 +1,6 @@
 import type { AppInstance, MountLayer } from '../core/snapshot/index.js';
 import type { PathsSource } from './mediaUrl.js';
+import type { BrowserHardIp } from '../dom/hardip/hostFunctions.js';
 import type { AppDocument, AppEventName, JsonObject, JsonValue } from '../core/types.js';
 
 export { APP_EVENTS } from '../core/types.js';
@@ -145,6 +146,11 @@ export interface LoadMessage extends Envelope<'load'> {
      * read grant the frame appends (`PathsSource`); absent where the host serves none
      */
     paths?: PathsSource;
+    /**
+     * The app the browser's hard IP primitives run for and its workspace's direct connections (`MountOptions.hardIp`);
+     * absent, the logic has no `$.functions.host.http`
+     */
+    hardIp?: BrowserHardIp;
 }
 
 /** Path writes for `$.data` and `$.app`, with the icons the new revision uses for the first time */

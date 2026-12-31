@@ -11,6 +11,7 @@ import type { LogicBrowserAdapter, LogicRequestAdapter } from '../../core/logic/
 import type { AppDocument, AppEventName, JsonObject, JsonValue, Node } from '../../core/types.js';
 import type { AppMode } from '../../core/validate/index.js';
 import type { AppHost } from '../embed/types.js';
+import type { BrowserHardIp } from '../hardip/hostFunctions.js';
 import type { DispatchHooks } from '../on/index.js';
 import type { SystemHooks } from '../theme/system.js';
 import type { Breakpoint } from '../../core/layout/breakpoints.js';
@@ -147,6 +148,11 @@ export interface MountOptions {
      * never calls a route with the viewer's cookies unless its host passes an adapter
      */
     request?: LogicRequestAdapter;
+    /**
+     * The app the browser's hard IP primitives run for and its workspace's direct connections: with it the logic has
+     * `$.functions.host.http`, relayed through `request` to the edge or, for a direct endpoint, called with `fetch`
+     */
+    hardIp?: BrowserHardIp;
     /**
      * Loads another page of the app's origin, for `navigate` with a `/…` target (`pageLeave` loads it in the window).
      * Absent: such a `navigate` fails, so only an app its host lets be the page leaves it

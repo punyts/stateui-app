@@ -1,8 +1,14 @@
-import type { JsonValue } from '../../core/types.js';
-import type { LogicEffectFunction } from '../../core/logic/index.js';
-import { NO_SECRETS, answerOf, checkUrl, directProblems, prepareCall, readPages, withRetry, type HttpConnection, type HttpTransport } from '../../core/hardip/http/index.js';
-import { fetchTransport } from './fetch.js';
-import type { PrimitiveRelay } from './relay.js';
+import type { JsonValue } from '../../../core/types.js';
+import type { LogicEffectFunction } from '../../../core/logic/types.js';
+// Each module on its own, not the http barrel: the barrel holds the edge's hooks, feeds and replies
+import { checkUrl } from '../../../core/hardip/http/address.js';
+import { answerOf } from '../../../core/hardip/http/answer.js';
+import { directProblems } from '../../../core/hardip/http/direct.js';
+import { NO_SECRETS, prepareCall } from '../../../core/hardip/http/request.js';
+import { readPages, withRetry } from '../../../core/hardip/http/send.js';
+import type { HttpConnection, HttpTransport } from '../../../core/hardip/http/types.js';
+import { fetchTransport } from './fetchTransport.js';
+import type { PrimitiveRelay } from '../relay.js';
 
 /** What the browser's `http` needs: the relay to the edge, and the connections whose `direct` endpoints it may call itself */
 export interface BrowserHttpOptions {

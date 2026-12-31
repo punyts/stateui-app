@@ -11,6 +11,8 @@ import { metadataPaths } from '../../core/meta/metadataPaths.js';
 import { LOCALE_ORIGIN } from '../locale/origin.js';
 import { installBrowserLogic } from './browserLogic.js';
 import { browserClock } from '../hardip/timer/browserClock.js';
+import { browserHostFunctions, withBrowserHostFunctions } from '../hardip/hostFunctions.js';
+import type { BrowserHardIp } from '../hardip/hostFunctions.js';
 import { isRoutePath, writeRoute } from './screens.js';
 import type { AppDocument, JsonValue, Node } from '../../core/types.js';
 
@@ -44,6 +46,8 @@ export interface BrowserLogicOptions {
     side?: LogicSide;
     /** Makes the calls of request effects; without it each fails */
     request?: LogicRequestAdapter;
+    /** The app the browser's hard IP primitives run for, and its direct connections; without it `http` is not on this side */
+    hardIp?: BrowserHardIp;
     /** Loads another page of the app's origin (`navigate` with a `/…` target); without it such a `navigate` fails */
     leave?: LeaveAdapter;
     /** Opens a page of the app's origin in a new tab (`navigate` with `tab: true`); without it such a `navigate` fails */
@@ -116,7 +120,9 @@ export function startBrowserLogic(options: BrowserLogicOptions): (() => void) | 
             return typeof screen === 'string' ? screen : undefined;
         }
     });
-    const { logic: valid } = readLogic(document.logic, { resolve: index.resolve, ...(options.functions ? { functions: options.functions } : {}) });
+    // The browser's own host functions (crypto, and http for an app the page names) before the page's
+    const functions = withBrowserHostFunctions(browserHostFunctions({ ...(options.request ? { request: options.request } : {}), ...(options.hardIp ? { hardIp: options.hardIp } : {}) }), options.functions);
+    const { logic: valid } = readLogic(document.logic, { resolve: index.resolve, functions });
     const logic = options.side === undefined ? valid : logicFor(valid, options.side);
     if (Object.keys(logic).length === 0 && options.side !== undefined) return undefined;
 
@@ -135,7 +141,7 @@ export function startBrowserLogic(options: BrowserLogicOptions): (() => void) | 
     };
 
     const host: LogicHost = {
-        ...(options.functions ? { functions: options.functions } : {}),
+        functions,
         ...(options.request ? { request: options.request } : {}),
         ...(options.leave ? { leave: options.leave } : {}),
         ...(options.open ? { open: options.open } : {}),

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ModelPart, ReferencePart } from '../../blueprint/types.js';
+import type { JsonValue } from '../../types.js';
 import { answerSchema, MAX_PROMPT_INSTRUCTIONS, readPrompt } from './prompt.js';
 
 const SIZES: ReferencePart = { values: { small: { label: 'Small' }, large: { label: 'Large' } } };
@@ -26,7 +27,7 @@ describe('readPrompt', () => {
         ];
 
         // Act
-        const results = prompts.map((json) => readPrompt(json));
+        const results = prompts.map((json) => readPrompt(json as unknown as JsonValue));
 
         // Assert
         expect(results.map((result) => result.prompt)).toEqual([undefined, undefined]);

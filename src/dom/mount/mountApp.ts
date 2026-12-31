@@ -565,6 +565,7 @@ export function mountApp(
                 },
                 ...(functions ? { functions } : {}),
                 request: options.request ?? (options.embedded === true ? EMBEDDED_REQUESTS : pageRequests(host)),
+                ...(options.hardIp !== undefined && { hardIp: options.hardIp }),
                 ...(options.leave !== undefined ? { leave: options.leave } : {}),
                 ...(options.open !== undefined ? { open: options.open } : {}),
                 ...(options.browser !== undefined ? { browser: options.browser } : options.embedded === true ? {} : { browser: pageBrowser(host) }),

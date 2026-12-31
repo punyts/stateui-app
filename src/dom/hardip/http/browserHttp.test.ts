@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import type { HttpCall, HttpConnection, HttpTransport } from '../../core/hardip/http/index.js';
-import { browserHttp } from './http.js';
+import type { HttpCall, HttpConnection, HttpTransport } from '../../../core/hardip/http/types.js';
+import { browserHttp } from './browserHttp.js';
 
 const signal = new AbortController().signal;
 
