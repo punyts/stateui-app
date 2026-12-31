@@ -801,6 +801,29 @@ describe('createLogicEngine', () => {
         expect(memory.get('$.data.deleted')).toBe(2);
     });
 
+    it('should merge the value into every record the filter holds for with save-data and filter', () => {
+        // Arrange
+        const logic: LogicDocument = {
+            rules: {
+                readAll: {
+                    when: { path: '$.data.go' },
+                    do: [{ command: 'save-data', into: '$.data.mail', filter: "$record.folder == 'inbox'", value: { read: true }, as: 'marked', await: 'applied' }]
+                },
+                count: { when: { result: 'marked' }, do: [{ command: 'set', target: '$.data.marked', value: '{{ $result.count }}' }] }
+            }
+        };
+        const mail = { m1: { folder: 'inbox', read: false }, m2: { folder: 'junk', read: false }, m3: { folder: 'inbox' } };
+        const memory = memoryHost({ ...BASE, data: { mail } });
+        const engine = createLogicEngine(logic, memory.host);
+
+        // Act
+        userChange(memory, engine, '$.data.go', true);
+
+        // Assert
+        expect(memory.get('$.data.mail')).toEqual({ m1: { folder: 'inbox', read: true }, m2: { folder: 'junk', read: false }, m3: { folder: 'inbox', read: true } });
+        expect(memory.get('$.data.marked')).toBe(2);
+    });
+
     it('should pull a record into a form', () => {
         const logic: LogicDocument = {
             rules: { edit: { when: { path: '$.data.editing' }, do: [{ command: 'pull-data', from: '$.data.contacts.{{ $trigger }}', target: '#addContact.body' }] } }
@@ -2110,6 +2133,7 @@ describe('createLogicEngine: await durable', () => {
         const read = (command: JsonObject) => readLogic({ rules: { r: { when: { path: '$.data.x' }, do: [command] } } } as JsonValue).errors.map((error) => error.message);
 
         expect(read({ command: 'set', target: '$.data.y', value: 1, await: 'durable' }).join()).toContain('"await" is for save-data and delete-data');
+        expect(read({ command: 'save-data', into: '$.data.y', filter: 'true', key: 'a', value: { done: true } }).join()).toContain('takes no "key"');
         expect(read({ command: 'save-data', into: '$.data.contacts', value: {}, as: 'r', await: 'soon' }).join()).toContain('"await" must be "durable" or "applied"');
         expect(read({ command: 'save-data', into: '$.data.contacts', value: {}, await: 'durable' }).join()).toContain('"await" needs "as"');
     });

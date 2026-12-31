@@ -508,6 +508,7 @@ class Reader {
             if (Object.hasOwn(value, key) && (typeof value[key] !== 'string' || value[key] === '')) this.shape(`${path}.${key}`, `"${key}" must be a non-empty string`);
         }
         if (typeof value['filter'] === 'string') this.expression(value['filter'], `${path}.filter`);
+        if (command === 'save-data' && Object.hasOwn(value, 'filter') && Object.hasOwn(value, 'key')) this.shape(`${path}.key`, '"save-data" with "filter" merges its value into every record the filter holds for, so it takes no "key"');
         if (command === 'query') this.queryGroups(value, path);
         for (const key of ['value', 'key', 'reason', 'sort', 'window'] as const) {
             if (Object.hasOwn(value, key)) this.templates(value[key], `${path}.${key}`);

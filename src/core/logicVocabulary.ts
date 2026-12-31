@@ -69,7 +69,7 @@ export const LOGIC_COMMAND_SHAPES: Readonly<Record<LogicCommandName, LogicComman
     toggle: { needs: ['target'], takes: ['target'] },
     increment: { needs: ['target'], takes: ['target', 'value'] },
     reset: { needs: ['target'], takes: ['target'] },
-    'save-data': { needs: ['into', 'value'], takes: ['into', 'value', 'key', 'as', 'await'] },
+    'save-data': { needs: ['into', 'value'], takes: ['into', 'value', 'key', 'filter', 'as', 'await'] },
     'delete-data': { needs: ['target'], takes: ['target', 'filter', 'as', 'await'] },
     'pull-data': { needs: ['from', 'target'], takes: ['from', 'target'] },
     query: { needs: ['from', 'into'], takes: ['from', 'into', 'filter', 'sort', 'window', 'group', 'aggregate'] },

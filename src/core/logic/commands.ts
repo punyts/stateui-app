@@ -111,6 +111,32 @@ function deleteWhere(command: LogicCommand, filter: string, context: CommandCont
     outcome(context, command, { status: 'accepted', count: keys.length });
 }
 
+/**
+ * `save-data` with `filter`: merges the fields of its value into every record of the data map at `into` the filter
+ * holds for, or into none when a guard refuses any of them
+ */
+function saveWhere(command: LogicCommand, filter: string, context: CommandContext): void {
+    const into = path(command, 'into', context);
+    const map = context.copy.get(into) ?? {};
+    if (!isObject(map)) throw new LogicError(`${into} is not a data map`);
+    const patch = value(command, context);
+    if (!isObject(patch)) throw new LogicError('"save-data" with "filter" needs an object value: the fields to merge');
+    const writes: LogicWrite[] = [];
+    for (const [key, record] of queryRecords(map, { filter }, context.scope).rows) {
+        if (!isObject(record)) continue;
+        writes.push({ path: `${into}.${key}`, value: { ...record, ...patch } });
+    }
+    for (const write of writes) {
+        const reason = context.guard(write);
+        if (reason !== undefined) {
+            outcome(context, command, { status: 'rejected', reason, key: write.path.slice(into.length + 1), count: 0 });
+            return;
+        }
+    }
+    for (const write of writes) context.copy.set(write.path, write.value as JsonValue);
+    outcome(context, command, { status: 'accepted', count: writes.length });
+}
+
 /** `sort`: a field name (`name`, `-name` for descending), or `{ by, direction }` */
 type Runner = (command: LogicCommand, context: CommandContext) => void;
 
@@ -150,6 +176,10 @@ const RUNNERS: Record<LogicCommand['command'], Runner> = {
         for (const write of writes) context.copy.set(write.path, write.value as JsonValue);
     },
     'save-data': (command, context) => {
+        if (command.filter !== undefined) {
+            saveWhere(command, command.filter, context);
+            return;
+        }
         const into = path(command, 'into', context);
         const map = context.copy.get(into);
         if (map !== undefined && !isObject(map)) throw new LogicError(`${into} is not a data map`);
